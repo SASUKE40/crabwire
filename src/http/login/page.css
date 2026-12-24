@@ -1,0 +1,72 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1d2320, #e6ebe7);
+  --soft: light-dark(#5d6862, #9aa69f);
+  --paper: light-dark(#f4f5f1, #141816);
+  --card: light-dark(#ffffff, #1c211e);
+  --line: light-dark(#d5dad3, #353d38);
+  --act: light-dark(#a8431d, #e58a5f);
+  --on-act: light-dark(#ffffff, #1b110c);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  padding: 12vh 1rem 2rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+main {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+h1 { margin: 0 0 1rem; font-size: 1.3rem; line-height: 1.3; overflow-wrap: anywhere; }
+p { margin: 0 0 1rem; overflow-wrap: anywhere; }
+.brand, .note { color: var(--soft); font-size: .875rem; }
+.brand { margin: 0 0 .25rem; }
+form + .note { margin: 1rem 0 0; }
+.error { padding-left: .75rem; border-left: 3px solid var(--act); }
+#status:empty { display: none; }
+form, #methods, #add-passkey { display: grid; gap: .5rem; }
+label { margin-top: .5rem; font-weight: 600; }
+input, textarea, select {
+  width: 100%;
+  padding: .6rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: inherit;
+  font: .95rem/1.4 ui-monospace, monospace;
+}
+textarea { min-height: 10rem; resize: vertical; }
+button, .button {
+  display: block;
+  width: 100%;
+  margin-top: .75rem;
+  padding: .7rem 1rem;
+  border: 1px solid var(--act);
+  border-radius: 4px;
+  background: var(--act);
+  color: var(--on-act);
+  font: 600 1rem/1.2 system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.quiet { background: none; color: var(--act); }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+pre {
+  margin: 0 0 1rem;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow-x: auto;
+  user-select: all;
+}
+.code { font-size: 1.4rem; letter-spacing: .08em; text-align: center; }

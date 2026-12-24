@@ -1,0 +1,249 @@
+use super::*;
+use crate::http::login::tests::{Answer, BASE, app, call, sign_in};
+
+const OWNER_KEY: &str = "owner-key-0123456789-0123456789";
+
+fn owner() -> Caller {
+    Caller::system("mcp")
+}
+
+async fn tool(app: &SharedApp, name: &str, args: Value) -> Result<Value> {
+    Ok(super::call(app, &owner(), name, args).await?.structured)
+}
+
+async fn code(app: &SharedApp, agent: &str) -> String {
+    tool(app, "connect_code", json!({"agent": agent})).await.unwrap()["code"].as_str().unwrap().to_string()
+}
+
+async fn redeem_code(app: &SharedApp, code: &str) -> Answer {
+    call(app, "POST", "/connect", &[], &json!({"code": code}).to_string()).await
+}
+
+#[tokio::test]
+async fn a_code_becomes_one_key() {
+    let app = app(json!({}));
+    let made = tool(&app, "connect_code", json!({"agent": " Helper ", "client": "cli"})).await.unwrap();
+    let code = made["code"].as_str().unwrap();
+    assert!(code.len() == 11 && &code[5..6] == "-");
+    assert_eq!(made["redeem"], format!("POST {BASE}/connect with {{\"code\": \"{code}\"}}"));
+    assert_eq!((&made["agent"], &made["expires_in_s"]), (&json!("helper"), &json!(600)));
+
+    let typed = format!(" {} ", code.to_lowercase().replace('-', " "));
+    let res = redeem_code(&app, &typed).await;
+    assert_eq!((res.status, res.header("cache-control")), (200, "no-store"));
+    let got = res.json();
+    let members: Vec<&String> = got.as_object().unwrap().keys().collect();
+    let want = ["agent", "project", "client", "key_id", "key", "mcp_url", "inbox_events_url", "header", "note"];
+    assert_eq!(members, want);
+    assert_eq!(got["header"], "Authorization: Bearer <key>");
+    assert_eq!(got["mcp_url"], "https://swb.example.com/mcp");
+
+    let key = lookup(&app, got["key"].as_str().unwrap()).unwrap().unwrap();
+    assert_eq!((key.agent.as_str(), key.client.as_deref()), ("helper", Some("cli")));
+    assert_eq!(key.id, got["key_id"].as_str().unwrap());
+    assert_eq!(key.grants, ["agent:helper"]);
+    assert_eq!(agents(&app).unwrap(), ["helper"]);
+    assert!(lookup(&app, "swb_other").unwrap().is_none());
+
+    let again = redeem_code(&app, code).await;
+    assert_eq!((again.status, &again.json()["error"]), (400, &json!("invalid_grant")));
+    for body in ["", "{}", "{\"code\":7}", "[]"] {
+        assert_eq!(call(&app, "POST", "/connect", &[], body).await.status, 400);
+    }
+}
+
+#[tokio::test]
+async fn concurrent_and_late_redemption() {
+    let app = app(json!({}));
+    let one = code(&app, "helper").await;
+    let (a, b) = tokio::join!(redeem_code(&app, &one), redeem_code(&app, &one));
+    assert_eq!(a.status + b.status, 600);
+    let late = code(&app, "helper").await;
+    app.store.with(|c| Ok(c.execute("UPDATE pair_codes SET expires_at=?1", [util::now() - 1.0])?)).unwrap();
+    assert_eq!(redeem_code(&app, &late).await.status, 400);
+}
+
+#[tokio::test]
+async fn names_and_clients_are_checked() {
+    let app = app(json!({}));
+    for agent in ["", "-a", "a_b", "slack", "Memory", &"a".repeat(41)] {
+        assert!(tool(&app, "connect_code", json!({"agent": agent})).await.is_err(), "{agent}");
+    }
+    let long = "x".repeat(121);
+    assert!(tool(&app, "connect_code", json!({"agent": "a", "client": long})).await.is_err());
+}
+
+#[test]
+fn configured_scopes_become_grants() {
+    let app = app(json!({"auth": {"key_scopes": {"helper": ["general", "agent:helper"], "one": "general"}}}));
+    let to = |agent: &str, project: Option<&str>| Grantee {
+        agent: agent.into(),
+        project: project.map(str::to_string),
+        client: None,
+    };
+    assert_eq!(grants(&app, &to("helper", Some("x"))).unwrap(), ["agent:helper", "general", "project:x"]);
+    assert_eq!(grants(&app, &to("one", None)).unwrap(), ["agent:one", "general"]);
+}
+
+#[tokio::test]
+async fn keys_are_listed_and_revoked() {
+    let app = app(json!({}));
+    let (first, token) = issue(&app, "helper", None, None, "claude").unwrap();
+    let (second, _) = issue(&app, "helper", None, Some("cli"), "owner").unwrap();
+    lookup(&app, &token).unwrap().unwrap();
+    let keys = tool(&app, "connect_list", json!({})).await.unwrap()["keys"].clone();
+    assert_eq!((&keys[0]["id"], &keys[1]["id"]), (&json!(second), &json!(first)));
+    assert_eq!((&keys[1]["created_by"], &keys[1]["revoked_at"]), (&json!("claude"), &Value::Null));
+    assert!(keys[1]["last_used_at"].is_string() && keys[0]["last_used_at"].is_null());
+
+    assert!(tool(&app, "connect_revoke", json!({})).await.is_err());
+    assert_eq!(tool(&app, "connect_revoke", json!({"key_id": "ak_no"})).await.unwrap_err().status, 404);
+    assert_eq!(tool(&app, "connect_revoke", json!({"key_id": first})).await.unwrap(), json!({"revoked": 1}));
+    assert!(lookup(&app, &token).unwrap().is_none());
+    assert_eq!(tool(&app, "connect_revoke", json!({"key_id": first})).await.unwrap(), json!({"revoked": 0}));
+    assert_eq!(tool(&app, "connect_revoke", json!({"agent": "Helper"})).await.unwrap(), json!({"revoked": 1}));
+    assert_eq!(tool(&app, "connect_list", json!({})).await.unwrap(), json!({"keys": []}));
+    let all = tool(&app, "connect_list", json!({"include_revoked": true})).await.unwrap();
+    assert_eq!(all["keys"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn delivery_to_an_agent_that_can_sign_in() {
+    let app = app(json!({}));
+    let made = tool(&app, "connect_code", json!({"agent": "codex", "deliver": true})).await.unwrap();
+    let id = made["key_id"].as_str().unwrap();
+    assert_eq!(made["secret"], format!("pairing:{id}"));
+    assert_eq!((&made["next"]["by"], &made["next"]["secret"]), (&json!("you"), &made["secret"]));
+    assert!(made.get("code").is_none() && !made.to_string().contains("swb_"));
+    assert_eq!(claims::waiting_for(&app, "codex").unwrap(), [format!("pairing:{id}")]);
+    tool(&app, "connect_revoke", json!({"key_id": id})).await.unwrap();
+    assert!(claims::waiting_for(&app, "codex").unwrap().is_empty(), "revoked keys are not handed out");
+    let made = tool(&app, "connect_code", json!({"agent": "stranger", "deliver": true})).await.unwrap();
+    assert!(made["code"].is_string());
+}
+
+#[tokio::test]
+async fn an_agent_asks_and_the_owner_approves() {
+    let app = app(json!({}));
+    let body = json!({"agent": "claude-code", "client": "<channel>", "project": null}).to_string();
+    let asked = call(&app, "POST", "/connect/register", &[], &body).await.json();
+    assert_eq!(asked["expires_in_s"], 1800);
+    let poll_path = asked["poll_url"].as_str().unwrap().strip_prefix(BASE).unwrap().to_string();
+    let id = poll_path.strip_prefix("/connect/register/").unwrap();
+    assert!(id.len() == 16 && id.bytes().all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b)));
+    let bearer = format!("Bearer {}", asked["poll_token"].as_str().unwrap());
+    let poll = async || {
+        let res = call(&app, "GET", &poll_path, &[("authorization", &bearer)], "").await;
+        (res.status, res.json())
+    };
+    assert_eq!(poll().await, (202, json!({"status": "pending"})));
+    for auth in ["Bearer wrong", ""] {
+        let res = call(&app, "GET", &poll_path, &[("authorization", auth)], "").await;
+        assert_eq!((res.status, &res.json()["error"]), (404, &json!("not_found")));
+    }
+    let claim = asked["approve_link"].as_str().unwrap().strip_prefix(BASE).unwrap().to_string();
+    let (cookie, csrf) = sign_in(&app).await;
+    let headers = [("cookie", cookie.as_str())];
+    let page = call(&app, "GET", &claim, &headers, "").await.text;
+    assert!(page.contains("agent:claude-code") && page.contains("&lt;channel&gt;") && page.contains("Approve"));
+    let form = format!("token=approve&csrf={csrf}");
+    assert_eq!(call(&app, "POST", &claim, &headers, &form).await.status, 200);
+    assert_eq!(call(&app, "POST", &claim, &headers, &form).await.status, 410);
+
+    let (status, got) = poll().await;
+    assert_eq!((status, &got["status"]), (200, &json!("approved")));
+    let key = redeem_code(&app, got["code"].as_str().unwrap()).await.json();
+    assert_eq!((&key["agent"], &key["client"]), (&json!("claude-code"), &json!("<channel>")));
+    assert_eq!(poll().await, (410, json!({"status": "used"})));
+}
+
+#[tokio::test]
+async fn requests_expire_and_are_checked() {
+    let app = app(json!({}));
+    for body in ["", "[]", "{}", "{\"agent\":\"slack\"}", "{\"agent\":\"a\",\"client\":7}"] {
+        let res = call(&app, "POST", "/connect/register", &[], body).await;
+        assert_eq!((res.status, &res.json()["error"]), (400, &json!("invalid_request")), "{body}");
+    }
+    let set = |column: &str, value: f64| {
+        let sql = format!("UPDATE pair_requests SET {column}=?1");
+        app.store.with(|c| Ok(c.execute(&sql, [value])?)).unwrap();
+    };
+    let asked = call(&app, "POST", "/connect/register", &[], "{\"agent\":\"a\"}").await.json();
+    let id = asked["poll_url"].as_str().unwrap().rsplit('/').next().unwrap();
+    let token = asked["poll_token"].as_str().unwrap();
+    set("expires_at", util::now() - 1.0);
+    assert!(matches!(check_request(&app, id, token).unwrap(), Poll::Expired));
+    assert!(approve_request(&app, &json!({"request": id})).is_err());
+    set("approved_at", util::now() - REQUEST_LIFE + 60.0);
+    let Poll::Approved(code) = check_request(&app, id, token).unwrap() else { panic!("approved in time") };
+    assert_eq!(redeem_code(&app, &code).await.status, 200);
+    app.store.with(|c| Ok(c.execute("UPDATE pair_requests SET collected_at=NULL", [])?)).unwrap();
+    set("approved_at", util::now() - REQUEST_LIFE - 1.0);
+    assert!(matches!(check_request(&app, id, token).unwrap(), Poll::Expired));
+}
+
+#[tokio::test]
+async fn the_owner_form_shows_a_code_once() {
+    let app = app(json!({}));
+    let (cookie, csrf) = sign_in(&app).await;
+    let headers = [("cookie", cookie.as_str()), ("origin", BASE)];
+    assert_eq!(call(&app, "POST", "/pairing/code", &headers, "agent=helper").await.status, 403);
+    let bearer = [("authorization", &*format!("Bearer {OWNER_KEY}"))];
+    assert_eq!(call(&app, "POST", "/pairing/code", &bearer, "agent=helper").await.status, 401);
+    let page = call(&app, "POST", "/pairing/code", &headers, &format!("agent=helper&project=&csrf={csrf}")).await;
+    let code = page.text.split("<code>").nth(1).unwrap().split('<').next().unwrap();
+    assert_eq!(redeem_code(&app, code).await.status, 200);
+    let page = call(&app, "POST", "/pairing/code", &headers, &format!("agent=codex&deliver=1&csrf={csrf}")).await.text;
+    assert!(page.contains("pairing:ak_") && !page.contains("swb_"));
+    let bad = call(&app, "POST", "/pairing/code", &headers, &format!("agent=slack&csrf={csrf}")).await;
+    assert_eq!(bad.status, 400);
+}
+
+#[tokio::test]
+async fn renames_move_keys_codes_grants_and_secrets() {
+    let app = app(json!({
+        "auth": {"scoped_agents": ["fixed_one"]},
+        "blocks": {"github": {"enabled": false, "spaces": [{"agent": "robot"}]}},
+        "routes": {"x": "agent:routed"},
+    }));
+    let (id, token) = issue(&app, "helper", None, None, "owner").unwrap();
+    let pending = code(&app, "helper").await;
+    claims::deliver_to_agent(&app, "helper", "A", "v").unwrap();
+    let rename = async |old: &str, new: &str| tool(&app, "agent_rename", json!({"old": old, "new": new})).await;
+    assert_eq!(rename("helper", "helper-two").await.unwrap(), json!({"old": "helper", "new": "helper-two", "keys": 1}));
+    let key = lookup(&app, &token).unwrap().unwrap();
+    assert_eq!((key.id, key.agent.as_str(), key.grants), (id, "helper-two", vec!["agent:helper-two".to_string()]));
+    assert_eq!(redeem_code(&app, &pending).await.json()["agent"], "helper-two");
+    assert_eq!(claims::waiting_for(&app, "helper-two").unwrap(), ["A"]);
+
+    issue(&app, "other", None, None, "owner").unwrap();
+    for (old, new) in [
+        ("other", "helper-two"),
+        ("other", "other"),
+        ("other", "slack"),
+        ("other", "codex"),
+        ("other", "fixed-one"),
+        ("codex", "codex-laptop"),
+        ("fixed-one", "free"),
+        ("robot", "free"),
+        ("routed", "free"),
+        ("nobody", "free"),
+    ] {
+        assert!(rename(old, new).await.is_err(), "{old} -> {new}");
+    }
+}
+
+#[test]
+fn project_renames_and_grant_removal() {
+    let app = app(json!({}));
+    let to = Grantee { agent: "helper".into(), project: Some("old".into()), client: None };
+    let grants = grants(&app, &to).unwrap();
+    let (id, token) = app.store.tx(|tx| insert_key(tx, &to, &grants, "owner")).unwrap();
+    app.store.tx(|tx| rename_project(tx, "old", "new")).unwrap();
+    let key = lookup(&app, &token).unwrap().unwrap();
+    assert_eq!((key.project.as_deref(), &key.grants[1]), (Some("new"), &"project:new".to_string()));
+    let left = vec!["agent:helper".to_string()];
+    assert_eq!(remove_grant(&app, &owner(), &id, "project:new").unwrap(), Some((left.clone(), true)));
+    assert_eq!(remove_grant(&app, &owner(), &id, "project:new").unwrap(), Some((left, false)));
+    assert_eq!(remove_grant(&app, &owner(), "ak_no", "general").unwrap(), None);
+}

@@ -77,3 +77,8 @@ pub fn record_for(_app: &SharedApp, _handle: &str) -> Result<Option<Value>> {
 fn todo(what: &str) -> Error {
     Error::new(501, "not_implemented", format!("{what} is not implemented"))
 }
+
+/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
+pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
+    Ok(())
+}
