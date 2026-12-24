@@ -618,12 +618,11 @@ fn status_error(status: u16) -> &'static str {
 async fn check_callback(app: &SharedApp, sub: &Subscription, url: &Url) -> Result<(), (Error, &'static str)> {
     let internal = |e: Error| (e, "callback_unreadable");
     let who = &sub.caller;
-    let key = params![who.agent, who.client_id, url.as_str(), util::now() - DAY];
     let known = app
         .store
         .with(|c| {
             let sql = "SELECT 1 FROM event_callbacks WHERE agent=?1 AND client_id=?2 AND url=?3 AND verified_at>?4";
-            Ok(c.prepare(sql)?.exists(key)?)
+            Ok(c.prepare(sql)?.exists(params![who.agent, who.client_id, url.as_str(), util::now() - DAY])?)
         })
         .map_err(internal)?;
     if known {

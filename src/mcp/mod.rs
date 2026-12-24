@@ -48,11 +48,11 @@ async fn run(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<T
 
 /// `tools/call` result for an MCP client. Every failure is a result with `isError`, never a protocol error.
 async fn call_result(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Value {
-    let prepared =
-        registry::prepare(app, tool, args).and_then(|args| access::authorize(app, who, tool, &args).map(|()| args));
-    match prepared {
+    let admitted =
+        registry::prepare(app, tool, args).and_then(|args| access::admit(app, who, tool, &args).map(|who| (who, args)));
+    match admitted {
         Err(e) => failure(tool, &e, false),
-        Ok(args) => match run(app, who, tool, args).await {
+        Ok((who, args)) => match run(app, &who, tool, args).await {
             Ok(out) => success(tool, out),
             Err(e) => failure(tool, &e, true),
         },
