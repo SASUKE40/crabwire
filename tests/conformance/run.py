@@ -3,7 +3,7 @@
 
     run.py BASE_URL OWNER_KEY CLAUDE_KEY CODEX_KEY > answers.jsonl
 
-Run it against two servers and compare with diff.py. `$name` in arguments refers to a value captured
+Compare the output with tests/fixtures/conformance.jsonl (or another recording) using diff.py. `$name` in arguments refers to a value captured
 from an earlier answer.
 """
 import json, re, sys, urllib.error, urllib.request
