@@ -92,6 +92,19 @@ pub async fn send(_app: &SharedApp, _who: &Caller, _args: Value) -> Result<Value
 pub async fn reply(_app: &SharedApp, _who: &Caller, _args: Value) -> Result<Value> {
     Err(todo("messaging::reply"))
 }
+/// Counts for the instance status.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Totals {
+    /// Conversations paused by the turn cap.
+    pub paused: u64,
+    /// Messages for the owner that no agent could take yet.
+    pub owner_pending: u64,
+    /// Messages nobody picked up in time.
+    pub stuck: u64,
+}
+pub fn totals(_app: &SharedApp) -> Result<Totals> {
+    Ok(Totals::default())
+}
 /// Retries queued owner messages; call after a route, mode or credential change.
 pub async fn flush_owner_queue(_app: &SharedApp) {}
 

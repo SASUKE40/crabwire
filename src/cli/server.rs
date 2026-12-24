@@ -1,18 +1,158 @@
 //! `init`, `up`, `serve`, tunnels and logging.
 
 use super::Dir;
-use crate::{Error, Result};
+use crate::{
+    Error, Result,
+    app::SharedApp,
+    config::{self, Address, Config, Options, address, env},
+};
+use std::{io::ErrorKind, net::TcpListener, path::PathBuf};
 
-pub async fn init(_dir: Dir, _public_url: Option<String>, _force: bool) -> Result<i32> {
-    Err(todo("init"))
-}
-pub async fn up(_dir: Dir, _host: Option<String>, _public_url: Option<String>, _tunnel: Option<String>) -> Result<i32> {
-    Err(todo("up"))
-}
-pub async fn serve(_dir: Dir, _host: Option<String>) -> Result<i32> {
-    Err(todo("serve"))
+mod instance;
+pub mod logging;
+mod run;
+mod tunnel;
+
+const DEFAULT_PORT: u16 = 8870;
+
+pub async fn init(dir: Dir, public_url: Option<String>, force: bool) -> Result<i32> {
+    let root = root_of(&dir)?;
+    let public_url = public_url.map(|u| address::normalise("--public-url", &u)).transpose()?;
+    let env = env::gather(&env::process(), None)?;
+    let port = Config::from_value(serde_json::json!({}), env).port()?;
+    let files = instance::Files::new(&root);
+    if !force && let Some(path) = files.existing() {
+        return Err(Error::conflict(format!("{} already exists; use --force to replace it.", path.display())));
+    }
+    files.create(public_url.as_deref(), port)?;
+    let at = dir.dir.map(|d| format!(" --dir {}", shell_word(&d))).unwrap_or_default();
+    println!("Configuration: {}", files.config.display());
+    println!("Owner key: SWB_KEY_OWNER in {}", files.env.display());
+    println!("Next: crabwire up{at}");
+    Ok(0)
 }
 
-fn todo(what: &str) -> Error {
-    Error::new(501, "not_implemented", format!("{what} is not implemented"))
+pub async fn up(dir: Dir, host: Option<String>, public_url: Option<String>, tunnel: Option<String>) -> Result<i32> {
+    let mut stop = run::Signals::new()?;
+    let root = root_of(&dir)?;
+    // Start-up logs wait until the sign-in link is on the screen.
+    let logs = logging::hold();
+    logging::init(env::get(&env::gather(&env::process(), Some(&root))?, "LOG_LEVEL"));
+    let public_url = public_url.map(|u| address::normalise("--public-url", &u)).transpose()?;
+    let address = match (&tunnel, &public_url) {
+        (Some(_), Some(_)) => return Err(config::error("Use either --tunnel or --public-url.")),
+        (Some(_), None) => Address::Pending,
+        (None, Some(url)) => Address::Fixed(url.clone()),
+        (None, None) => Address::Configured,
+    };
+    let mut options = Options { dir: dir.dir.clone(), no_env_file: false, address };
+
+    let before = Config::load_with(&options)?;
+    let first_run = before.file.is_none() && !before.data_dir().join(config::DATABASE).exists();
+    let port = before.port()?;
+    let host = host.unwrap_or_else(|| before.host());
+    if !address::is_loopback(&host) && tunnel.is_none() && before.public_url().is_none() {
+        return Err(config::error(format!(
+            "Listening on {host} needs a public address. Use --public-url or --tunnel."
+        )));
+    }
+    let listener = bind(&host, port)?;
+    let mut child = None;
+    if let Some(kind) = &tunnel {
+        let started = tokio::select! {
+            started = tunnel::start(kind, port) => started?,
+            _ = stop.wait() => return Ok(0),
+        };
+        if kind == "cloudflare" {
+            println!("This address is temporary. Cloudflare gives a new one each time the tunnel starts.");
+        }
+        options.address = Address::Fixed(started.url.clone());
+        child = Some(started);
+    }
+    if first_run {
+        instance::Files::new(&root).complete(public_url.as_deref(), port, before.env("SWB_KEY_OWNER"))?;
+    }
+
+    let configure = move || ready_config(&options, &host, port);
+    let mut logs = Some(logs);
+    let started = move |app: &SharedApp| {
+        let base = app.cfg.public_url().unwrap_or_default();
+        println!("MCP URL: {base}/mcp");
+        if first_run {
+            match crate::http::login::create_link(app) {
+                Ok((url, _)) => println!("Sign in: {url}"),
+                Err(e) => tracing::warn!("no sign-in link: {}", e.message),
+            }
+        }
+        logs.take();
+    };
+    let ended = async {
+        tokio::select! {
+            _ = stop.wait() => Ok(()),
+            e = tunnel::ended(&mut child) => Err(e),
+        }
+    };
+    let result = run::run(listener, configure, started, ended).await;
+    tunnel::stop(child).await;
+    result.map(|()| 0)
+}
+
+pub async fn serve(dir: Dir, host: Option<String>) -> Result<i32> {
+    let mut stop = run::Signals::new()?;
+    let options = Options { no_env_file: dir.dir.is_none(), dir: dir.dir.clone(), address: Address::Configured };
+    let env_dir = dir.dir.as_ref().map(|_| root_of(&dir)).transpose()?;
+    logging::init(env::get(&env::gather(&env::process(), env_dir.as_deref())?, "LOG_LEVEL"));
+    let before = Config::load_with(&options)?;
+    let port = before.port_from(&["PORT"], 8000)?;
+    let host = host.unwrap_or_else(|| before.host());
+    let listener = bind(&host, port)?;
+    let bound = host.clone();
+    let configure = move || ready_config(&options, &host, port);
+    let started = move |app: &SharedApp| {
+        let base = app.cfg.public_url();
+        tracing::info!("listening on {bound}:{port}, public address {}", base.as_deref().unwrap_or("not set"));
+    };
+    let ended = async {
+        stop.wait().await;
+        Ok(())
+    };
+    run::run(listener, configure, started, ended).await.map(|()| 0)
+}
+
+/// The configuration a server runs with: local address and hosted owner key filled in.
+fn ready_config(options: &Options, host: &str, port: u16) -> Result<Config> {
+    let mut cfg = Config::load_with(options)?;
+    if cfg.public_url().is_none() && address::is_loopback(host) {
+        cfg.use_local_address(host, port);
+    }
+    if cfg.env("SWB_DEPLOY_PLATFORM").is_some() && cfg.env("SWB_KEY_OWNER").is_none() {
+        let key = instance::hosted_owner_key(&cfg.data_dir())?;
+        cfg.env.insert("SWB_KEY_OWNER".into(), key);
+    }
+    Ok(cfg)
+}
+
+fn root_of(dir: &Dir) -> Result<PathBuf> {
+    let cwd = std::env::current_dir()?;
+    Ok(dir.dir.as_ref().map_or(cwd.clone(), |d| cwd.join(d)))
+}
+
+fn bind(host: &str, port: u16) -> Result<TcpListener> {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let listener = TcpListener::bind((host, port)).map_err(|e| match e.kind() {
+        ErrorKind::AddrInUse => {
+            Error::conflict(format!("Port {port} is in use. Choose another one, such as PORT={}.", port ^ 1))
+        }
+        ErrorKind::PermissionDenied => {
+            Error::conflict(format!("Port {port} needs administrator rights. Choose another PORT."))
+        }
+        _ => Error::conflict(format!("Cannot listen on {host}, port {port}: {e}.")),
+    })?;
+    listener.set_nonblocking(true)?;
+    Ok(listener)
+}
+
+fn shell_word(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy();
+    shlex::try_quote(&text).map_or_else(|_| text.to_string(), |q| q.into_owned())
 }

@@ -63,6 +63,7 @@ ring = "0.17"
 rpassword = "7"
 shlex = "1"
 unicode-normalization = "0.1"
+chrono-tz = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

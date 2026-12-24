@@ -65,6 +65,10 @@ pub fn routine_named(_app: &SharedApp, _name: &str) -> Result<Option<Routine>> {
 pub async fn wake(_app: &SharedApp, _wake: Wake) -> Result<Value> {
     Err(todo("wakes::wake"))
 }
+/// Use of the fire caps by routine: `{<address>: {burst, daily, burst_used, daily_used, pending}}`.
+pub fn fire_caps(_app: &SharedApp) -> Result<Value> {
+    Ok(serde_json::json!({}))
+}
 /// Wake record for `message_trace` and stuck detection.
 pub fn record_for(_app: &SharedApp, _handle: &str) -> Result<Option<Value>> {
     Ok(None)

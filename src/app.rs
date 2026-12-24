@@ -5,7 +5,11 @@ use crate::{
     blocks, blocks::Block, bus::Bus, companion_server, config::Config, core, http, mcp, net::Net, seal::Sealer,
     store::Store,
 };
-use std::{collections::BTreeMap, sync::Arc, sync::OnceLock};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, OnceLock},
+};
 
 pub type SharedApp = Arc<App>;
 
@@ -48,9 +52,11 @@ impl App {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
         }
-        let store = Store::open(&dir.join("crabwire.db"))?;
-        let sealer = Sealer::load_or_create(&dir.join("claim-key"))?;
-        let file_sealer = Sealer::load_or_create(&dir.join("files-key"))?;
+        let store = Store::open(&private_file(&dir.join(crate::config::DATABASE))?)?;
+        let cfg = cfg.with_stored_blocks(&store)?;
+        let sealer = Sealer::load_or_create(&key_file(&dir, "claim-key"))?;
+        let file_sealer = Sealer::load_or_create(&key_file(&dir, "files-key"))?;
+        core::status::opened(&store, &sealer, &dir)?;
         Self::assemble(cfg, store, sealer, file_sealer)
     }
 
@@ -110,4 +116,18 @@ impl App {
     pub fn block(&self, name: &str) -> Result<&Arc<dyn Block>> {
         self.blocks().get(name).ok_or_else(|| Error::not_found(format!("no block named '{name}'")))
     }
+}
+
+/// Creates the file with mode 0600 when it is missing; SQLite gives its side files the same mode.
+fn private_file(path: &Path) -> Result<PathBuf> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().append(true).create(true).mode(0o600).open(path)?;
+    Ok(path.to_path_buf())
+}
+
+/// A key file of the original program can have another format. It is left alone and ours gets its own name.
+fn key_file(dir: &Path, name: &str) -> PathBuf {
+    let path = dir.join(name);
+    let foreign = std::fs::metadata(&path).is_ok_and(|m| m.len() != 32);
+    if foreign && core::status::original_database(dir).is_some() { dir.join(format!("crabwire-{name}")) } else { path }
 }
