@@ -9,7 +9,7 @@ references are compared too). Sentences become "<text>": wording is ours, shape 
 """
 import json, re, sys
 
-ID = re.compile(r"\b(h_[0-9a-f]{16}|f_[0-9a-f]+|[a-z]{1,8}_[A-Za-z0-9_-]{10,}|[0-9a-f]{12,64}|[A-Za-z0-9_-]{22,})\b")
+ID = re.compile(r"\b(h_[0-9a-f]{16}|f_[0-9a-f]+|[a-z]{1,8}_[A-Za-z0-9_-]{10,}|[0-9a-f]{12,64}|[A-Z0-9]{5}-[A-Z0-9]{5}|[A-Za-z0-9_-]{16,})\b")
 TIME = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?")
 ADDR = re.compile(r"https?://(127\.0\.0\.1|localhost)(:\d+)?")
 TIME_KEYS = re.compile(r"(_at|^at|^ts|_until|_seconds|_age_s|^age_s|^waited_s|uptime.*)$")
@@ -19,16 +19,23 @@ class Normaliser:
     def __init__(self):
         self.ids = {}
 
+    def id(self, m):
+        # Field names and words can be long too, but have no digits or capitals.
+        random = re.search(r"\d|[a-z][A-Z]|[A-Z][a-z]", m[0])
+        return self.ids.setdefault(m[0], f"<id{len(self.ids) + 1}>") if random else m[0]
+
     def text(self, s):
         s = TIME.sub("<time>", ADDR.sub("<base>", s))
-        s = ID.sub(lambda m: self.ids.setdefault(m[0], f"<id{len(self.ids) + 1}>"), s)
+        s = ID.sub(self.id, s)
         return "<text>" if len(s.split()) > 3 else s
 
     def value(self, v, key=""):
         if isinstance(v, dict):
-            return {self.text(k): self.value(x, k) for k, x in v.items()}
+            return {ID.sub(self.id, k): self.value(x, k) for k, x in v.items()}
         if isinstance(v, list):
             return [self.value(x, key) for x in v]
+        if key in ("version", "server_version", "docs_version", "ref") and re.fullmatch(r"v?\d+(\.\d+)+", str(v)):
+            return "<version>"
         if isinstance(v, str):
             return self.text(v)
         if isinstance(v, float) or (isinstance(v, int) and not isinstance(v, bool) and TIME_KEYS.search(key)):
