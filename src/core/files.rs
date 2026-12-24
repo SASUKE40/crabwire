@@ -263,9 +263,8 @@ fn key_context(id: &str) -> String {
 }
 
 fn disk_path(app: &SharedApp, id: &str) -> Result<PathBuf> {
-    use std::os::unix::fs::DirBuilderExt;
     let dir = app.cfg.data_dir().join("files");
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
+    crate::util::private_dir(&dir)?;
     Ok(dir.join(id))
 }
 

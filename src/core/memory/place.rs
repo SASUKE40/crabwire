@@ -77,7 +77,7 @@ pub fn check_namespace(text: &str) -> Result<()> {
         return Ok(());
     }
     Err(Error::invalid(
-        "namespace must be lowercase segments like 'profile', 'decisions' or 'notes/meetings' (max 3 levels)",
+        "Check namespace: up to 3 lowercase parts joined by '/', for example 'decisions' or 'notes/calls'.",
     ))
 }
 

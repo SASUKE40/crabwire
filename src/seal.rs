@@ -8,7 +8,7 @@ use aes_gcm::{
     Aes256Gcm, KeyInit, Nonce,
     aead::{Aead, Payload},
 };
-use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::Path};
+use std::{fs, io::Write, path::Path};
 
 pub struct Sealer {
     cipher: Aes256Gcm,
@@ -29,7 +29,7 @@ impl Sealer {
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let key = util::random_bytes::<32>();
-                let mut f = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?;
+                let mut f = util::private_file().write(true).create_new(true).open(path)?;
                 f.write_all(&key)?;
                 f.sync_all()?;
                 Ok(Self::from_key(&key))

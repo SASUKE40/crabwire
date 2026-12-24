@@ -132,8 +132,7 @@ impl App {
 
 /// Creates the file with mode 0600 when it is missing; SQLite gives its side files the same mode.
 fn private_file(path: &Path) -> Result<PathBuf> {
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new().append(true).create(true).mode(0o600).open(path)?;
+    crate::util::private_file().append(true).create(true).open(path)?;
     Ok(path.to_path_buf())
 }
 

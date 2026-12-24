@@ -153,8 +153,8 @@ async fn write_refusals() {
     general["confirm_general"] = false.into();
     assert_eq!(
         err(&app, &claude, "memory_write", general).await,
-        "Save project facts in project:<slug>. For facts that apply to every project, confirm the write with the owner \
-         and pass confirm_general=true."
+        "Notes about one project belong in project:<slug>. To store this for every project, ask the owner first \
+             and pass confirm_general=true."
     );
     let missing = "no project 'nope'; see project_list, or create it with project_create";
     assert_eq!(err(&app, &claude, "memory_write", note("project:nope", "x", "y")).await, missing);
@@ -423,7 +423,7 @@ async fn renames_are_all_or_nothing() {
     for path in ["a/sub/x.md", "a/sub/sub/y.md", "a-z/n.md"] {
         ok(&app, &claude, "memory_read", json!({"path": format!("{base}/{path}")})).await;
     }
-    assert!(err(&app, &claude, "memory_rename", rename("a", "a/b/c")).await.starts_with("namespace must be"));
+    assert!(err(&app, &claude, "memory_rename", rename("a", "a/b/c")).await.starts_with("Check namespace"));
     assert!(err(&app, &claude, "memory_rename", rename("b/x.md", "a-z/n.md")).await.ends_with("already exists"));
     assert!(err(&app, &claude, "memory_rename", rename("none", "c")).await.starts_with("Error: The path "));
     let general = json!({"old_path": format!("{base}/b/x.md"), "new_path": "/memories/general/b/x.md"});

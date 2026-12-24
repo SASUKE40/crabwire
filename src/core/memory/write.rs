@@ -59,8 +59,8 @@ pub fn check_title(title: &str) -> Result<&str> {
 pub fn check_general(scope: &Scope, confirmed: bool) -> Result<()> {
     if *scope == Scope::General && !confirmed {
         return Err(Error::invalid(
-            "Save project facts in project:<slug>. For facts that apply to every project, confirm the write with the \
-             owner and pass confirm_general=true.",
+            "Notes about one project belong in project:<slug>. To store this for every project, ask the owner first \
+             and pass confirm_general=true.",
         ));
     }
     Ok(())
