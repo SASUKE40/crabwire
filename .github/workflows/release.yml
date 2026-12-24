@@ -1,0 +1,229 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Compare the tag with Cargo.toml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has version $version."
+            exit 1
+          fi
+
+  test:
+    name: Test
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # No cache here: released programs are built from the tagged source only.
+  build:
+    name: Build ${{ matrix.target }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025
+            # No separate Visual C++ runtime needed.
+            rustflags: -C target-feature=+crt-static
+    env:
+      TARGET: ${{ matrix.target }}
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+      - name: Install the musl C compiler
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+      - run: cargo build --release --locked --target "$TARGET"
+      - name: Check that the program is static
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          program=target/$TARGET/release/crabwire
+          if readelf --wide --program-headers "$program" | grep INTERP ||
+            readelf --wide --dynamic "$program" | grep NEEDED; then
+            echo "::error::The program needs shared libraries."
+            exit 1
+          fi
+      - name: Pack
+        env:
+          COPYFILE_DISABLE: "1"
+        run: |
+          mkdir pack dist
+          cp LICENSE pack/
+          case $TARGET in
+            *-windows-*)
+              cp "target/$TARGET/release/crabwire.exe" pack/
+              pack/crabwire.exe --version
+              (cd pack && 7z a "../dist/crabwire-$TARGET.zip" crabwire.exe LICENSE)
+              ;;
+            *)
+              cp "target/$TARGET/release/crabwire" pack/
+              pack/crabwire --version
+              tar -czf "dist/crabwire-$TARGET.tar.gz" -C pack crabwire LICENSE
+              ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    name: Checksums and provenance
+    needs: [test, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archive-*
+          path: dist
+          merge-multiple: true
+      - run: |
+          cp install.sh install.ps1 dist/
+          cd dist
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: GitHub Release
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=(--verify-tag --generate-notes --title "$GITHUB_REF_NAME")
+          case $GITHUB_REF_NAME in
+            *-*) options+=(--prerelease) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" "${options[@]}"
+
+  image:
+    name: Container image
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/sasuke40/crabwire
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the released programs
+        id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir download \
+            --pattern SHA256SUMS --pattern 'crabwire-*-linux-musl.tar.gz'
+          (cd download && sha256sum --check --strict --ignore-missing SHA256SUMS)
+          mkdir -p dist/amd64 dist/arm64
+          tar -xzf download/crabwire-x86_64-unknown-linux-musl.tar.gz -C dist/amd64 crabwire
+          tar -xzf download/crabwire-aarch64-unknown-linux-musl.tar.gz -C dist/arm64 crabwire
+          {
+            echo "version=${GITHUB_REF_NAME#v}"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "tags<<END"
+            echo "$IMAGE:${GITHUB_REF_NAME#v}"
+            case $GITHUB_REF_NAME in
+              *-*) ;;
+              *) echo "$IMAGE:latest" ;;
+            esac
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.get.outputs.tags }}
+          build-args: |
+            REVISION=${{ github.sha }}
+            BUILD_DATE=${{ steps.get.outputs.date }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.get.outputs.version }}
+      - name: Try the image
+        run: docker run --rm "$IMAGE:${GITHUB_REF_NAME#v}" --version

@@ -2,3 +2,4 @@
 .env
 data/
 config/local.yaml
+dist/

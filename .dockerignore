@@ -1,0 +1,5 @@
+*
+!dist
+dist/*
+!dist/amd64
+!dist/arm64
