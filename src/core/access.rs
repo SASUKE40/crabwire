@@ -121,6 +121,24 @@ pub fn agent_caller(app: &SharedApp, agent: &str, auth: AuthKind, client_id: &st
     })
 }
 
+/// The same principal with the rights it has now, or `None` once its credential no longer works. For work done later
+/// on behalf of a caller: signed links and event subscriptions.
+pub fn current(app: &SharedApp, saved: &Caller) -> Result<Option<Caller>> {
+    let still = || Some(saved.clone());
+    Ok(match saved.auth {
+        AuthKind::Key => match app.cfg.static_keys().get(&saved.agent) {
+            Some(key) => authenticate(app, key)?.or_else(still),
+            None => None,
+        },
+        AuthKind::Connect if super::pairing::agents(app)?.contains(&saved.agent) => still(),
+        AuthKind::Oauth if crate::http::oauth::clients(app)?.iter().any(|c| c["client_id"] == saved.client_id) => {
+            still()
+        }
+        AuthKind::OwnerSession | AuthKind::Internal => still(),
+        _ => None,
+    })
+}
+
 /// The signed-in owner in the console.
 pub fn owner_session(label: &str) -> Caller {
     Caller {

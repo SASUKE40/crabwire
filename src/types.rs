@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use std::fmt;
 
 /// How a caller proved who it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AuthKind {
     /// Static `SWB_KEY_<NAME>`.
     Key,
@@ -36,7 +36,7 @@ impl AuthKind {
 }
 
 /// `None` means unlimited.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Limits {
     pub scopes: Option<Vec<String>>,
     pub tools: Option<Vec<String>>,
@@ -50,7 +50,7 @@ impl Limits {
 }
 
 /// An authenticated principal.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Caller {
     /// Mailbox name, e.g. `claude`.
     pub agent: String,
