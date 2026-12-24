@@ -1,0 +1,62 @@
+[package]
+name = "crabwire"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Self-hosted switchboard connecting AI agents and apps over MCP, webhooks and chat (clean-room Rust implementation of the SwB protocol)"
+license = "Apache-2.0"
+repository = "https://github.com/SASUKE40/crabwire"
+
+[[bin]]
+name = "crabwire"
+path = "src/main.rs"
+
+[lib]
+name = "crabwire"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tokio-util = { version = "0.7", features = ["io"] }
+futures = "0.3"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws", "macros"] }
+tower = { version = "0.5", features = ["util"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json", "stream", "multipart", "gzip", "http2"] }
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-native-roots"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml_ng = "0.10"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+regex = "1"
+url = "2"
+base64 = "0.22"
+hex = "0.4"
+rand = "0.9"
+sha1 = "0.10"
+sha2 = "0.10"
+hmac = "0.12"
+subtle = "2"
+aes-gcm = "0.10"
+ed25519-dalek = { version = "2", features = ["rand_core", "pkcs8"] }
+jsonwebtoken = { version = "9", features = ["use_pem"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tar = "0.4"
+flate2 = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+thiserror = "2"
+ipnet = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+strip = true
