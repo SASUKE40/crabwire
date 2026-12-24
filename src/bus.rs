@@ -10,6 +10,8 @@ pub enum Event {
     Conversation { handle: String },
     /// A credential was revoked or its rights changed.
     Access { agent: String },
+    /// Block settings changed: the server rebuilds the application on the same listener.
+    Reload,
     /// Something else the console shows changed: `projects`, `routes`, `memory`, `tokens`, `connections`, ...
     Changed { topic: &'static str },
 }

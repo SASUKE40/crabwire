@@ -1,6 +1,6 @@
 //! Audit log. Never holds secrets or message bodies beyond a short excerpt.
 
-use crate::{Error, Result, app::SharedApp, types::*};
+use crate::{Result, app::SharedApp, types::*};
 use serde_json::Value;
 
 /// Tables of this module; idempotent.

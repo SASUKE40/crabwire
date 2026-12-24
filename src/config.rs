@@ -148,3 +148,9 @@ pub fn test_config(mut root: Value) -> Config {
         .map(|n| (format!("SWB_KEY_{}", n.to_uppercase()), format!("{n}-key-0123456789-0123456789")));
     Config::from_value(root, env.into())
 }
+
+/// Saves settings for a block chosen at run time (console, `connect`). They are merged under the file on the next
+/// load, so the file wins. Emits `Event::Reload`.
+pub fn save_block(_app: &crate::app::SharedApp, _name: &str, _settings: Value) -> Result<()> {
+    Err(Error::new(501, "not_implemented", "saving block settings is not implemented"))
+}

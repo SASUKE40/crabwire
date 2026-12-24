@@ -1,7 +1,6 @@
 //! Agent registry: presets, configured agents, agents that blocks bring, and agents known from credentials.
 
-use crate::{Error, Result, app::SharedApp, types::*};
-use serde_json::Value;
+use crate::{Error, Result, app::SharedApp};
 
 /// Tables of this module; idempotent.
 pub const SCHEMA: &str = "";
