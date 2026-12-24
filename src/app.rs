@@ -57,16 +57,27 @@ impl App {
         let sealer = Sealer::load_or_create(&key_file(&dir, "claim-key"))?;
         let file_sealer = Sealer::load_or_create(&key_file(&dir, "files-key"))?;
         core::status::opened(&store, &sealer, &dir)?;
-        Self::assemble(cfg, store, sealer, file_sealer)
+        Self::assemble(cfg, store, sealer, file_sealer, BTreeMap::new())
     }
 
     /// In-memory instance for unit tests.
     pub fn for_tests(cfg: Config) -> SharedApp {
-        let key = crate::util::random_bytes::<32>();
-        Self::assemble(cfg, Store::memory().unwrap(), Sealer::from_key(&key), Sealer::from_key(&key)).unwrap()
+        Self::for_tests_with(cfg, BTreeMap::new())
     }
 
-    fn assemble(cfg: Config, store: Store, sealer: Sealer, file_sealer: Sealer) -> Result<SharedApp> {
+    /// In-memory instance for unit tests, with `extra` blocks added or replacing configured ones by name.
+    pub fn for_tests_with(cfg: Config, extra: BTreeMap<String, Arc<dyn Block>>) -> SharedApp {
+        let key = crate::util::random_bytes::<32>();
+        Self::assemble(cfg, Store::memory().unwrap(), Sealer::from_key(&key), Sealer::from_key(&key), extra).unwrap()
+    }
+
+    fn assemble(
+        cfg: Config,
+        store: Store,
+        sealer: Sealer,
+        file_sealer: Sealer,
+        extra: BTreeMap<String, Arc<dyn Block>>,
+    ) -> Result<SharedApp> {
         let app = Arc::new(Self {
             net: Net::new()?,
             bus: Bus::default(),
@@ -91,7 +102,8 @@ impl App {
             sealer,
             file_sealer,
         });
-        let built = blocks::build(&app)?;
+        let mut built = blocks::build(&app)?;
+        built.extend(extra);
         let _ = app.blocks.set(built);
         Ok(app)
     }

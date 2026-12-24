@@ -72,6 +72,7 @@ pub fn has_tool(tool: &str) -> bool {
 
 /// Starts the core's background loops (each spawns and returns).
 pub async fn start(app: &SharedApp) -> Result<()> {
+    visibility::check_config(app)?;
     routes::seed(app)?;
     memory::start(app);
     files::start(app);
