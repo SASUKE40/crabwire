@@ -372,6 +372,21 @@ pub(super) fn is_unread(app: &SharedApp, handle: &str) -> Result<bool> {
     })
 }
 
+/// Replaces members of the newest item of a handle while it is unread.
+pub(super) fn amend_unread(tx: &Transaction, handle: &str, members: Map<String, Value>) -> Result<bool> {
+    let sql = format!(
+        "SELECT i.cursor, i.body FROM inbox_items i
+         WHERE i.cursor=(SELECT MAX(cursor) FROM inbox_items WHERE handle=?1) AND {UNREAD}"
+    );
+    let found: Option<(i64, String)> =
+        tx.prepare_cached(&sql)?.query_row([handle], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((cursor, body)) = found else { return Ok(false) };
+    let mut body: Map<String, Value> = serde_json::from_str(&body)?;
+    body.extend(members);
+    tx.execute("UPDATE inbox_items SET body=?2 WHERE cursor=?1", params![cursor, Value::Object(body).to_string()])?;
+    Ok(true)
+}
+
 pub(super) fn add_receipt(app: &SharedApp, cursor: i64, transport: &str) -> Result<()> {
     app.store.with(|c| {
         c.prepare_cached("INSERT OR IGNORE INTO inbox_receipts (cursor, transport, at) VALUES (?1,?2,?3)")?

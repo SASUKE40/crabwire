@@ -47,11 +47,7 @@ impl App {
     pub fn new(cfg: Config) -> Result<SharedApp> {
         let dir = cfg.data_dir();
         std::fs::create_dir_all(&dir)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
-        }
+        crate::util::restrict_dir(&dir)?;
         let store = Store::open(&private_file(&dir.join(crate::config::DATABASE))?)?;
         let cfg = cfg.with_stored_blocks(&store)?;
         let sealer = Sealer::load_or_create(&key_file(&dir, "claim-key"))?;

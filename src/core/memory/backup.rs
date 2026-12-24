@@ -23,7 +23,6 @@ use serde_json::{Value, json};
 use std::{
     fs,
     io::Write,
-    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::Stdio,
     sync::LazyLock,
@@ -437,7 +436,7 @@ impl Git {
         let home = app.cfg.data_dir().join("memory-git");
         let dir = home.join("tree");
         fs::create_dir_all(&dir)?;
-        fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+        util::restrict_dir(&home)?;
         let home = fs::canonicalize(home)?;
         let dir = home.join("tree");
         let mut vars = vec![
@@ -564,7 +563,7 @@ fn ssh_command(home: &Path, key: Option<&str>) -> Result<(String, Option<PathBuf
     );
     let Some(key) = key else { return Ok((command, None)) };
     let path = home.join(format!("key-{}", util::token(9)));
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+    let mut file = util::private_file().write(true).create_new(true).open(&path)?;
     writeln!(file, "{}", key.trim())?;
     command.push_str(&format!(" -o IdentitiesOnly=yes -i {}", quoted(&path)?));
     Ok((command, Some(path)))

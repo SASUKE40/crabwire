@@ -7,9 +7,8 @@ use crate::{
     util,
 };
 use std::{
-    fs::{self, OpenOptions, Permissions},
+    fs::{self, OpenOptions},
     io::{ErrorKind, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
 };
 
@@ -32,9 +31,9 @@ impl Files {
     /// Writes all files from scratch, with a new owner key.
     pub fn create(&self, public_url: Option<&str>, port: u16) -> Result<()> {
         fs::create_dir_all(&self.data)?;
-        fs::set_permissions(&self.data, Permissions::from_mode(0o700))?;
+        util::restrict_dir(&self.data)?;
         self.write_config(public_url)?;
-        write_atomic(&self.env, new_lines("", port, None)?.as_bytes(), 0o600)
+        write_atomic(&self.env, new_lines("", port, None)?.as_bytes(), util::private_file())
     }
 
     /// First `up`: adds what is missing. Lines of an existing `.env` stay, and so does an owner key from `key`.
@@ -49,7 +48,7 @@ impl Files {
             if !text.is_empty() && !text.ends_with('\n') {
                 text.push('\n');
             }
-            write_atomic(&self.env, (text + &added).as_bytes(), 0o600)?;
+            write_atomic(&self.env, (text + &added).as_bytes(), util::private_file())?;
         }
         self.write_config(public_url)
     }
@@ -63,7 +62,7 @@ impl Files {
         if let Some(parent) = self.config.parent() {
             fs::create_dir_all(parent)?;
         }
-        write_atomic(&self.config, text.as_bytes(), 0o644)
+        write_atomic(&self.config, text.as_bytes(), OpenOptions::new())
     }
 }
 
@@ -102,9 +101,9 @@ pub fn hosted_owner_key(data: &Path) -> Result<String> {
         }
         Err(e) if e.kind() == ErrorKind::NotFound => {
             fs::create_dir_all(data)?;
-            fs::set_permissions(data, Permissions::from_mode(0o700))?;
+            util::restrict_dir(data)?;
             let key = new_key();
-            write_atomic(&path, format!("{key}\n").as_bytes(), 0o600)?;
+            write_atomic(&path, format!("{key}\n").as_bytes(), util::private_file())?;
             tracing::info!("Made an owner key: {}", path.display());
             Ok(key)
         }
@@ -113,11 +112,11 @@ pub fn hosted_owner_key(data: &Path) -> Result<String> {
 }
 
 /// Writes a temporary file beside `path` and renames it. A link at `path` is replaced, not followed.
-fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
+fn write_atomic(path: &Path, bytes: &[u8], mut options: OpenOptions) -> Result<()> {
     let name = path.file_name().ok_or_else(|| Error::internal("a file name is missing"))?.to_string_lossy();
     let temporary = path.with_file_name(format!(".{name}.{}", util::new_id("", 12)));
-    let write = || -> std::io::Result<()> {
-        let mut file = OpenOptions::new().write(true).create_new(true).mode(mode).open(&temporary)?;
+    let mut write = || -> std::io::Result<()> {
+        let mut file = options.write(true).create_new(true).open(&temporary)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(&temporary, path)
@@ -131,6 +130,7 @@ fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     fn mode(path: &Path) -> u32 {
         fs::metadata(path).unwrap().permissions().mode() & 0o777

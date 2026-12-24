@@ -123,6 +123,15 @@ pub fn private_dir(path: &std::path::Path) -> std::io::Result<()> {
     builder.recursive(true).create(path)
 }
 
+/// Takes the access of everyone but the owner from an existing directory, where the system has modes.
+pub fn restrict_dir(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

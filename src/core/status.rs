@@ -214,7 +214,7 @@ pub fn full(app: &SharedApp, owner: bool) -> Result<Value> {
     put("mirror", (app.cfg.bool("memory.mirror", true) && app.cfg.str("memory.mirror_dir").is_some()).into());
     put("turn_cap", json!({"per_conversation": app.cfg.u64("turn_cap", 200), "paused": totals.paused}));
     if owner {
-        put("fire_caps", wakes::fire_caps(app)?);
+        put("fire_caps", wakes::all_caps(app)?);
     }
     put("version", version(app).into());
     Ok(out.into())

@@ -20,8 +20,7 @@ mod pack;
 mod place;
 mod read;
 mod sync;
-#[cfg(test)]
-mod tests;
+
 mod write;
 
 pub use archive::MAX_ARCHIVE;
@@ -347,3 +346,6 @@ async fn dispatch(app: &SharedApp, who: &Caller, tool: &str, input: Value) -> Re
         _ => return Err(Error::not_found(format!("Unknown tool: {tool}"))),
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -596,10 +596,10 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
     Ok(json!({"url": url, "expires_in": expires_in}).into())
 }
 
-#[cfg(test)]
-mod tests;
-
 /// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
 pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

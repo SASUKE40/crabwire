@@ -15,7 +15,6 @@ use serde_json::Value;
 use std::{net::TcpListener, time::Duration};
 use tokio::{
     runtime::Runtime,
-    signal::unix::{Signal, SignalKind, signal},
     sync::{broadcast, oneshot},
     task::JoinHandle,
 };
@@ -24,14 +23,27 @@ use tokio::{
 const SETTLE: Duration = Duration::from_millis(300);
 const RELOAD_NOTICE: &str = "server:reload";
 
-/// Ctrl-C and SIGTERM.
+/// Ctrl-C and SIGTERM, or closing the console on Windows.
 pub struct Signals {
-    interrupt: Signal,
-    terminate: Signal,
+    #[cfg(unix)]
+    interrupt: tokio::signal::unix::Signal,
+    #[cfg(unix)]
+    terminate: tokio::signal::unix::Signal,
+    #[cfg(windows)]
+    interrupt: tokio::signal::windows::CtrlC,
+    #[cfg(windows)]
+    terminate: tokio::signal::windows::CtrlClose,
 }
 
 impl Signals {
+    #[cfg(windows)]
     pub fn new() -> Result<Self> {
+        use tokio::signal::windows::{ctrl_c, ctrl_close};
+        Ok(Self { interrupt: ctrl_c()?, terminate: ctrl_close()? })
+    }
+    #[cfg(unix)]
+    pub fn new() -> Result<Self> {
+        use tokio::signal::unix::{SignalKind, signal};
         Ok(Self { interrupt: signal(SignalKind::interrupt())?, terminate: signal(SignalKind::terminate())? })
     }
     pub async fn wait(&mut self) {

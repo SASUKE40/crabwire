@@ -1004,10 +1004,10 @@ fn raise_notice(app: &SharedApp, id: &str) {
     audit::record(app, entry.outcome("failed", sub.last_error.unwrap_or_default()));
 }
 
-#[cfg(test)]
-mod tests;
-
 /// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
 pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

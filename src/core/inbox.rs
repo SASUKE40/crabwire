@@ -70,6 +70,11 @@ pub(super) fn announce(app: &SharedApp, owner: &str, kind: &str, handle: &str, c
     app.bus.emit(Event::Item { owner: owner.into(), cursor, handle, kind: kind.into() });
 }
 
+/// Replaces members of the newest item on `handle` while its mailbox has not read it. False when it was read or is
+/// gone. Watch digests use it to merge later events.
+pub fn amend_unread(app: &SharedApp, handle: &str, members: serde_json::Map<String, Value>) -> Result<bool> {
+    app.store.tx(|tx| items::amend_unread(tx, handle, members))
+}
 /// Items of one mailbox after a cursor, in order, without touching positions. Poll, SSE and events use it.
 pub fn after(app: &SharedApp, who: &Caller, after: i64, limit: u32) -> Result<Vec<Value>> {
     let view = View { since: Some(after), digests: false, ..View::mailbox(who, limit) };

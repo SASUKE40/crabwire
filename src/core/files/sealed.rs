@@ -1,10 +1,9 @@
 //! A random-access file encrypted in 1 MiB parts. One part is in memory at a time, whatever the size of the file.
 
-use crate::seal::Sealer;
+use crate::{seal::Sealer, util};
 use std::{
     fs::{File, OpenOptions},
     io::{self, ErrorKind, Read, Seek, SeekFrom, Write},
-    os::unix::fs::{FileExt, OpenOptionsExt},
     path::Path,
 };
 
@@ -26,7 +25,7 @@ pub struct SealedFile {
 
 impl SealedFile {
     pub fn create(path: &Path, key: &[u8; 32], id: &str) -> io::Result<Self> {
-        let file = OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(path)?;
+        let file = util::private_file().read(true).write(true).create_new(true).open(path)?;
         Ok(Self::new(file, key, id, 0))
     }
 
@@ -63,7 +62,8 @@ impl SealedFile {
         let start = part * PART;
         if start < self.len {
             let mut raw = vec![0; ((self.len - start).min(PART) + OVERHEAD) as usize];
-            self.file.read_exact_at(&mut raw, part * SLOT)?;
+            self.file.seek(SeekFrom::Start(part * SLOT))?;
+            self.file.read_exact(&mut raw)?;
             self.buf = self.sealer.open(&self.context(part), &raw).map_err(|_| ErrorKind::InvalidData)?;
         }
         self.part = Some(part);
@@ -104,7 +104,8 @@ impl Write for SealedFile {
 
     fn flush(&mut self) -> io::Result<()> {
         if let Some(part) = self.part.filter(|_| self.dirty) {
-            self.file.write_all_at(&self.sealer.seal(&self.context(part), &self.buf), part * SLOT)?;
+            self.file.seek(SeekFrom::Start(part * SLOT))?;
+            self.file.write_all(&self.sealer.seal(&self.context(part), &self.buf))?;
             self.dirty = false;
         }
         Ok(())

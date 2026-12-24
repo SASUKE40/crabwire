@@ -275,6 +275,11 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
     .into())
 }
 
+/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
+pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{super::targets::fake::*, *};
@@ -419,9 +424,4 @@ mod tests {
         target.slugs.clear();
         assert_eq!(target_names(&target, Some("uno")), ["target:alpha:captain:c1"]);
     }
-}
-
-/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
 }

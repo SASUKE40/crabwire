@@ -1,12 +1,11 @@
 //! Write-only copy of the live entries as Markdown files, and the timer shared with the Git backup.
 
 use super::archive::readable_files;
-use crate::{Error, Result, app::App, app::SharedApp, bus::Event};
+use crate::{Error, Result, app::App, app::SharedApp, bus::Event, util};
 use std::{
     collections::BTreeMap,
     fs,
     io::Write,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{Arc, Weak},
     time::Duration,
@@ -42,17 +41,16 @@ pub fn write(app: &SharedApp, dir: &Path) -> Result<usize> {
 
 /// Makes the managed folders hold exactly these files. Unchanged files are not touched.
 pub fn write_tree(dir: &Path, files: &BTreeMap<String, String>) -> Result<()> {
-    let make = |path: &Path| fs::DirBuilder::new().recursive(true).mode(0o700).create(path);
-    make(dir)?;
+    util::private_dir(dir)?;
     for (name, text) in files {
         let path = dir.join(name);
         if fs::read(&path).is_ok_and(|old| old == text.as_bytes()) {
             continue;
         }
         let parent = path.parent().ok_or_else(|| Error::internal("memory file without a folder"))?;
-        make(parent)?;
+        util::private_dir(parent)?;
         let temp = parent.join(".swb-write.tmp");
-        let mut file = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&temp)?;
+        let mut file = util::private_file().write(true).create(true).truncate(true).open(&temp)?;
         file.write_all(text.as_bytes())?;
         fs::rename(&temp, &path)?;
     }
