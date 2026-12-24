@@ -1,0 +1,153 @@
+{"path":"/healthz"}
+{"path":"/healthz","as":"owner","name":"healthz owner"}
+{"path":"/.well-known/oauth-protected-resource"}
+{"path":"/.well-known/oauth-protected-resource/mcp"}
+{"path":"/.well-known/oauth-authorization-server"}
+{"path":"/.well-known/swb-webhook-keys"}
+{"path":"/inbox/poll?timeout=1","name":"poll no auth"}
+{"path":"/inbox/poll?timeout=1","as":"claude","name":"poll claude"}
+{"path":"/connect","method":"POST","body":{"code":"nope"},"name":"bad pairing code"}
+{"path":"/auth/session"}
+{"path":"/api/board","name":"api no session"}
+{"path":"/nope","name":"unknown path"}
+{"tool":"switchboard_status","as":"owner"}
+{"tool":"switchboard_status","as":"claude"}
+{"tool":"targets","as":"owner"}
+{"tool":"targets","as":"claude","args":{"query":"codex"}}
+{"tool":"project_create","as":"owner","args":{"name":"Example App","slug":"example","links":{"repos":["acme/app"]}}}
+{"tool":"project_create","as":"owner","args":{"name":"Example App","slug":"example"},"name":"dup project"}
+{"tool":"project_create","as":"owner","args":{"name":"Secret","slug":"secret","private":true}}
+{"tool":"project_create","as":"owner","args":{"name":"Bad","slug":"Bad Slug!"},"name":"bad slug"}
+{"tool":"project_list","as":"owner"}
+{"tool":"project_list","as":"claude","args":{"hint":"acme/app"}}
+{"tool":"project_update","as":"owner","args":{"slug":"example","description":"An example"}}
+{"tool":"project_sync","as":"owner","args":{}}
+{"tool":"send","as":"claude","args":{"to":"agent:codex","task":"please check the build","project":"example","title":"Build"},"save":{"h":"data.conversation"}}
+{"tool":"send","as":"claude","args":{"to":"agent:codex","task":"please check the build","project":"example","title":"Build"},"name":"send duplicate"}
+{"tool":"send","as":"claude","args":{"to":"codex","task":"by bare name"},"save":{"h2":"data.conversation"}}
+{"tool":"send","as":"claude","args":{"to":"nobody-here","task":"x"},"name":"send unknown target"}
+{"tool":"send","as":"claude","args":{"task":"no target"},"name":"send no route"}
+{"tool":"send","as":"claude","args":{"to":"agent:codex","task":""},"name":"send empty"}
+{"tool":"send","as":"claude","args":{"to":"agent:codex","task":"x","in_reply_to":"$h"},"name":"send in_reply_to"}
+{"tool":"send","as":"claude","args":{"to":"agent:codex","task":"x","project":"missing"},"name":"send missing project"}
+{"tool":"inbox","as":"codex","args":{"peek":true},"name":"peek","save":{"m":"data.items.0.message_id","c":"data.cursor"}}
+{"tool":"inbox","as":"codex","args":{"limit":1},"name":"inbox limit 1"}
+{"tool":"get_message","as":"codex","args":{"message_id":"$m"}}
+{"tool":"get_message","as":"claude","args":{"message_id":"$m"},"name":"get_message other agent"}
+{"tool":"get_message","as":"codex","args":{"message_id":"msg_999999"},"name":"get_message missing"}
+{"tool":"inbox_ack","as":"codex","args":{"cursor":"$c"}}
+{"tool":"inbox","as":"codex","name":"inbox after ack"}
+{"tool":"inbox","as":"codex","args":{"since_cursor":0},"name":"inbox from start"}
+{"tool":"reply","as":"codex","args":{"conversation":"$h","text":"looking","final":false},"name":"reply progress"}
+{"tool":"status","as":"claude","args":{"conversation":"$h"},"name":"status mid"}
+{"tool":"reply","as":"codex","args":{"conversation":"$h","text":"build is green"},"name":"reply final"}
+{"tool":"wait","as":"claude","args":{"conversation":"$h","timeout_s":2}}
+{"tool":"wait","as":"claude","args":{"conversation":"$h","timeout_s":1},"name":"wait timeout"}
+{"tool":"result","as":"claude","args":{"conversation":"$h"}}
+{"tool":"result","as":"claude","args":{"conversation":"$h","tail":5},"name":"result tail"}
+{"tool":"status","as":"claude","args":{"conversation":"$h"},"name":"status done"}
+{"tool":"status","as":"codex","args":{"conversation":"$h"},"name":"status by receiver"}
+{"tool":"status","as":"claude","args":{"conversation":"h_missing"},"name":"status missing"}
+{"tool":"cancel","as":"claude","args":{"conversation":"$h2"}}
+{"tool":"status","as":"claude","args":{"conversation":"$h2"},"name":"status cancelled"}
+{"tool":"reply","as":"codex","args":{"conversation":"$h2","text":"late"},"name":"reply to cancelled"}
+{"tool":"message_trace","as":"owner","args":{"conversation":"$h"}}
+{"tool":"message_trace","as":"claude","args":{"conversation":"$h"},"name":"trace as agent"}
+{"tool":"agent_send","as":"claude","args":{"to":"codex","text":"old style"}}
+{"tool":"setup_test","as":"claude"}
+{"tool":"send","as":"claude","args":{"to":"agent:owner","task":"owner, please look"},"name":"send to owner"}
+{"tool":"routes_set","as":"owner","args":{"target":"agent:codex","project":"example"}}
+{"tool":"routes_list","as":"owner"}
+{"tool":"routes_resolve","as":"claude","args":{"project":"example"}}
+{"tool":"send","as":"claude","args":{"task":"use the route","project":"example"},"name":"send by route"}
+{"tool":"routes_remove","as":"owner","args":{"project":"example"}}
+{"tool":"routes_remove","as":"owner","args":{"project":"example"},"name":"routes_remove again"}
+{"tool":"memory_write","as":"claude","args":{"scope":"project:example","namespace":"notes","title":"Deploy notes","body":"Use the canary first.\nThen promote.","project":"example","tags":["deploy"]},"save":{"mid":"data.id","mpath":"data.path"}}
+{"tool":"memory_write","as":"claude","args":{"scope":"project:example","namespace":"notes","title":"Deploy notes copy","body":"Use the canary first.\nThen promote.","project":"example"},"name":"memory duplicate"}
+{"tool":"memory_write","as":"claude","args":{"scope":"general","namespace":"notes","title":"G","body":"general fact"},"name":"general unconfirmed"}
+{"tool":"memory_write","as":"claude","args":{"scope":"general","namespace":"notes","title":"G","body":"general fact","confirm_general":true},"name":"general confirmed","save":{"gid":"data.id"}}
+{"tool":"memory_write","as":"claude","args":{"scope":"project:example","namespace":"Bad Space","title":"x","body":"y","project":"example"},"name":"bad namespace"}
+{"tool":"memory_write","as":"claude","args":{"scope":"project:nope","namespace":"notes","title":"x","body":"y"},"name":"bad scope"}
+{"tool":"memory_write","as":"claude","args":{"scope":"project:example","namespace":"notes","title":"Keyed","body":"v1","key":"keyed","project":"example"}}
+{"tool":"memory_write","as":"claude","args":{"scope":"project:example","namespace":"notes","title":"Keyed","body":"v2","key":"keyed","project":"example","mode":"append"},"name":"append"}
+{"tool":"memory_write","as":"codex","args":{"scope":"project:example","namespace":"notes","title":"Keyed","body":"v3","key":"keyed","project":"example"},"name":"write by another agent"}
+{"tool":"memory_read","as":"codex","args":{"id":"$mid"}}
+{"tool":"memory_read","as":"codex","args":{"id":"mem_99999"},"name":"read missing"}
+{"tool":"memory_search","as":"codex","args":{"query":"canary","project":"example"}}
+{"tool":"memory_list","as":"codex","args":{"project":"example"}}
+{"tool":"memory_list","as":"codex","args":{"project":"example","limit":1},"name":"list page"}
+{"tool":"memory_view","as":"claude"}
+{"tool":"memory_view","as":"claude","args":{"path":"/memories/projects/example"},"name":"view project"}
+{"tool":"memory_view","as":"claude","args":{"path":"$mpath"},"name":"view file"}
+{"tool":"memory_view","as":"claude","args":{"path":"$mpath","view_range":[2,-1]},"name":"view range"}
+{"tool":"memory_view","as":"claude","args":{"path":"/memories/../etc"},"name":"view traversal"}
+{"tool":"memory_create","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","file_text":"one\ntwo\ntwo\n"}}
+{"tool":"memory_create","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","file_text":"other"},"name":"create existing"}
+{"tool":"memory_str_replace","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","old_str":"one","new_str":"ONE"}}
+{"tool":"memory_str_replace","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","old_str":"two","new_str":"2"},"name":"replace ambiguous"}
+{"tool":"memory_str_replace","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","old_str":"zzz","new_str":"2"},"name":"replace missing"}
+{"tool":"memory_insert","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","insert_line":0,"insert_text":"zero"}}
+{"tool":"memory_insert","as":"claude","args":{"path":"/memories/projects/example/notes/todo.md","insert_line":99,"insert_text":"zero"},"name":"insert out of range"}
+{"tool":"memory_rename","as":"claude","args":{"old_path":"/memories/projects/example/notes/todo.md","new_path":"/memories/projects/example/notes/done.md"}}
+{"tool":"memory_history","as":"claude","args":{"path":"/memories/projects/example/notes/done.md"},"save":{"rev":"data.history.0.rev"}}
+{"tool":"memory_restore","as":"claude","args":{"path":"/memories/projects/example/notes/done.md","rev":"$rev"}}
+{"tool":"memory_summary","as":"claude","args":{"project":"example"}}
+{"tool":"memory_level","as":"claude"}
+{"tool":"memory_level","as":"claude","args":{"recall":"lazy","save":"off"},"name":"memory_level set"}
+{"tool":"memory_level","as":"claude","args":{"recall":"sometimes"},"name":"memory_level bad"}
+{"tool":"memory_sync","as":"claude","args":{"source":"claude-md","project":"example","items":[{"source_key":"a","title":"A","body":"alpha fact"},{"source_key":"b","title":"B","body":"beta fact"}]}}
+{"tool":"memory_sync","as":"claude","args":{"source":"claude-md","project":"example","items":[{"source_key":"a","title":"A","body":"alpha fact"},{"source_key":"b","deleted":true}]},"name":"memory_sync again"}
+{"tool":"memory_settings","as":"owner"}
+{"tool":"memory_move","as":"claude","args":{"id":"$mid","to_scope":"agent:claude"}}
+{"tool":"memory_promote","as":"claude","args":{"id":"$mid"},"name":"promote as agent"}
+{"tool":"memory_promote","as":"owner","args":{"id":"$mid"}}
+{"tool":"memory_delete","as":"owner","args":{"id":"$mid"}}
+{"tool":"memory_delete","as":"owner","args":{"id":"$mid"},"name":"delete again"}
+{"tool":"memory_backup_status","as":"owner"}
+{"tool":"context_pack","as":"claude","args":{"project":"example"}}
+{"tool":"context_pack","as":"claude","name":"context_pack bare"}
+{"tool":"file_upload","as":"claude","args":{"name":"hello.txt","data_base64":"aGVsbG8="},"save":{"f":"data.file.id"}}
+{"tool":"file_upload","as":"claude","args":{"name":"../x","data_base64":"aGVsbG8="},"name":"upload bad name"}
+{"tool":"file_read","as":"claude","args":{"file":"$f","encoding":"text"}}
+{"tool":"file_read","as":"codex","args":{"file":"$f"},"name":"file_read stranger"}
+{"tool":"send","as":"claude","args":{"to":"agent:codex","task":"see file","files":[{"id":"$f"},{"name":"b.txt","text":"bbb","path":"dir/b.txt"}]},"name":"send files","save":{"fh":"data.conversation"}}
+{"tool":"files_list","as":"codex","args":{"conversation":"$fh"}}
+{"tool":"files_bundle","as":"codex","args":{"conversation":"$fh"}}
+{"tool":"file_url","as":"codex","args":{"file":"$f"}}
+{"tool":"file_upload_url","as":"claude","args":{"name":"big.bin"}}
+{"tool":"files_settings","as":"owner"}
+{"tool":"file_delete","as":"claude","args":{"file":"$f"}}
+{"tool":"visibility_list","as":"owner"}
+{"tool":"visibility_set","as":"owner","args":{"resource":"target:codex","visibility":"shared"}}
+{"tool":"visibility_set","as":"claude","args":{"resource":"target:codex","visibility":"shared"},"name":"visibility_set as agent"}
+{"tool":"modes_status","as":"owner"}
+{"tool":"space_mode","as":"owner","args":{"block":"github","space":"acme/app","mode":"assist"}}
+{"tool":"swb_guide","as":"claude"}
+{"tool":"secrets_get","as":"claude"}
+{"tool":"connect_code","as":"owner","args":{"agent":"helper","project":"example"},"save":{"code":"data.code"}}
+{"path":"/connect","method":"POST","body":{"code":"$code"},"name":"redeem code"}
+{"path":"/connect","method":"POST","body":{"code":"$code"},"name":"redeem twice"}
+{"tool":"connect_list","as":"owner"}
+{"tool":"agent_rename","as":"owner","args":{"old":"helper","new":"assistant-two"}}
+{"tool":"connect_revoke","as":"owner","args":{"agent":"assistant-two"}}
+{"tool":"connect","as":"owner","args":{"what":"mcp-client"},"name":"connect mcp-client"}
+{"tool":"connect","as":"owner","args":{"what":"coding-agent","choose":{"agent":"codex"}},"name":"connect codex"}
+{"tool":"webhook_create","as":"owner","args":{"name":"alerts","direction":"in","verify":"standard","to":"agent:claude"}}
+{"tool":"webhook_create","as":"owner","args":{"name":"out1","direction":"out","url":"https://hooks.example.com/x"}}
+{"tool":"webhook_list","as":"owner"}
+{"tool":"webhook_test","as":"owner","args":{"name":"alerts"}}
+{"tool":"webhook_rotate","as":"owner","args":{"name":"alerts"}}
+{"tool":"webhook_revoke","as":"owner","args":{"name":"alerts"}}
+{"tool":"companion_code","as":"owner"}
+{"tool":"companion_list","as":"owner"}
+{"tool":"event_verify","as":"claude","args":{"webhook_id":"nope","body":"x"}}
+{"tool":"event_get","as":"claude","args":{"webhook_id":"nope"}}
+{"tool":"webhook_keys","as":"claude"}
+{"tool":"muse_hook_status","as":"claude"}
+{"tool":"routine_list","as":"owner"}
+{"tool":"github_status","as":"owner"}
+{"tool":"login_link","as":"owner"}
+{"tool":"login_link","as":"claude","name":"login_link as agent"}
+{"tool":"no_such_tool","as":"claude"}
+{"tool":"send","as":"claude","args":{"task":5},"name":"wrong type"}
+{"tool":"send","as":"claude","args":{"task":"x","bogus":1},"name":"unknown argument"}

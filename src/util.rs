@@ -15,11 +15,11 @@ pub fn now() -> f64 {
     Utc::now().timestamp_micros() as f64 / 1e6
 }
 
-/// RFC 3339 in UTC with a `Z` suffix and whole seconds.
+/// RFC 3339 in UTC, whole seconds, `+00:00` offset: the form every JSON answer uses.
 pub fn iso(ts: f64) -> String {
     DateTime::<Utc>::from_timestamp_micros((ts * 1e6) as i64)
         .unwrap_or_default()
-        .to_rfc3339_opts(SecondsFormat::Secs, true)
+        .to_rfc3339_opts(SecondsFormat::Secs, false)
 }
 
 /// Parses an ISO date or date-time to Unix seconds.
@@ -111,8 +111,8 @@ mod tests {
 
     #[test]
     fn iso_round_trips() {
-        assert_eq!(iso(0.0), "1970-01-01T00:00:00Z");
-        assert_eq!(parse_iso("2026-12-24T01:02:03Z").map(iso).unwrap(), "2026-12-24T01:02:03Z");
+        assert_eq!(iso(0.0), "1970-01-01T00:00:00+00:00");
+        assert_eq!(parse_iso("2026-12-24T01:02:03Z").map(iso).unwrap(), "2026-12-24T01:02:03+00:00");
         assert!(parse_iso("yesterday").is_none());
     }
 

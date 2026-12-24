@@ -23,9 +23,8 @@ impl Sealer {
     pub fn load_or_create(path: &Path) -> Result<Self> {
         match fs::read(path) {
             Ok(raw) => {
-                let key: [u8; 32] = raw
-                    .try_into()
-                    .map_err(|_| Error::internal(format!("{} is not a 32 byte key", path.display())))?;
+                let key: [u8; 32] =
+                    raw.try_into().map_err(|_| Error::internal(format!("{} is not a 32 byte key", path.display())))?;
                 Ok(Self::from_key(&key))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -55,9 +54,7 @@ impl Sealer {
             return Err(bad());
         }
         let (nonce, body) = sealed.split_at(12);
-        self.cipher
-            .decrypt(Nonce::from_slice(nonce), Payload { msg: body, aad: context.as_bytes() })
-            .map_err(|_| bad())
+        self.cipher.decrypt(Nonce::from_slice(nonce), Payload { msg: body, aad: context.as_bytes() }).map_err(|_| bad())
     }
 }
 

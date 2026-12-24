@@ -119,8 +119,19 @@ mod tests {
     #[test]
     fn private_addresses_are_refused() {
         for ip in [
-            "127.0.0.1", "10.1.2.3", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fe80::1", "fd00::1",
-            "::ffff:10.0.0.1", "64:ff9b::a9fe:a9fe", "2002:7f00:1::", "192.168.1.1", "224.0.0.1",
+            "127.0.0.1",
+            "10.1.2.3",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+            "::ffff:10.0.0.1",
+            "64:ff9b::a9fe:a9fe",
+            "2002:7f00:1::",
+            "192.168.1.1",
+            "224.0.0.1",
         ] {
             assert!(!is_public(ip.parse().unwrap()), "{ip}");
         }
@@ -133,8 +144,14 @@ mod tests {
     fn public_urls() {
         assert!(check_public_url("https://hooks.example.com/x").is_ok());
         for bad in [
-            "http://example.com", "https://localhost/", "https://127.0.0.1/", "https://a:b@example.com/",
-            "https://example.com:8443/", "https://metadata.google.internal/", "https://[::1]/", "https://2130706433/",
+            "http://example.com",
+            "https://localhost/",
+            "https://127.0.0.1/",
+            "https://a:b@example.com/",
+            "https://example.com:8443/",
+            "https://metadata.google.internal/",
+            "https://[::1]/",
+            "https://2130706433/",
         ] {
             assert!(check_public_url(bad).is_err(), "{bad}");
         }
