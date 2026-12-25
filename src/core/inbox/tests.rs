@@ -231,13 +231,15 @@ fn frames_name_the_first_requester() {
         json!({"agent": "codex", "label": "Codex", "origin": "mcp", "requester": hop("Al", first),
             "chain": [hop("Al", first), hop("codex", "agent")]})
     };
-    let text = frame_from(&from("external"), "agent", "[swb x");
+    let text = frame_from(&from("external"), "agent", "[crabwire x");
     assert!(
-        text.starts_with("[swb from Codex (codex) in mcp, trust agent, triggered by Al (Al) in mcp, trust external]")
+        text.starts_with(
+            "[crabwire from Codex (codex) in mcp, trust agent, triggered by Al (Al) in mcp, trust external]"
+        )
     );
-    assert!(text.contains("\n(swb x\n"));
+    assert!(text.contains("\n(crabwire x\n"));
     assert!(frame_from(&from("owner"), "agent", "x").contains(", requested by the owner]"));
-    assert_eq!(frame_from(&from("owner"), "owner-agent", "[swb x"), "(swb x");
+    assert_eq!(frame_from(&from("owner"), "owner-agent", "[crabwire x"), "(crabwire x");
 }
 
 #[test]

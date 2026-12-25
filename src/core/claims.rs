@@ -41,7 +41,7 @@ pub const TOOLS: &[&str] = &["secrets_get"];
 
 pub const LINK_LIFE: f64 = 1800.0;
 /// Names with this prefix are for the server itself and never resolve through [`secret`].
-const RESERVED: &str = "SWB_INTERNAL_";
+const RESERVED: &str = "CRABWIRE_INTERNAL_";
 const KEY_NOTICE: &str = "sealed-key";
 
 /// Input rule for one field.
@@ -139,7 +139,7 @@ pub(super) fn new_code(
     check_fields(&fields)?;
     if !login::has_method(app)? && owner_key(app).is_none() && !login::ever_signed_in(app)? {
         return Err(Error::invalid(
-            "token links need owner sign-in configured; set SWB_KEY_OWNER, a passkey, OIDC or Cloudflare Access",
+            "token links need owner sign-in configured; set CRABWIRE_KEY_OWNER, a passkey, OIDC or Cloudflare Access",
         ));
     }
     let code = util::token(32);
@@ -316,7 +316,7 @@ pub fn secret(app: &SharedApp, name: &str) -> Option<String> {
     if name.to_ascii_uppercase().starts_with(RESERVED) { None } else { internal_secret(app, name) }
 }
 
-/// Internal lookup that also reads reserved names (`SWB_INTERNAL_...`).
+/// Internal lookup that also reads reserved names (`CRABWIRE_INTERNAL_...`).
 pub fn internal_secret(app: &SharedApp, name: &str) -> Option<String> {
     let sealed: Option<Vec<u8>> = app
         .store

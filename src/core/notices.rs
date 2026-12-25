@@ -90,12 +90,12 @@ fn note(app: &SharedApp, action: &str, key: &str, text: &str) {
 
 /// The server as author. Names in a notice can come from outside, so agents get its text framed.
 fn sender() -> Caller {
-    Caller { agent: "swb".into(), label: "SwB".into(), trust: Trust::Agent, ..Caller::system("notice") }
+    Caller { agent: "crabwire".into(), label: "crabwire".into(), trust: Trust::Agent, ..Caller::system("notice") }
 }
 
 fn tell(app: &SharedApp, text: &str) {
     let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
-    let (app, args) = (app.clone(), json!({"to": "agent:owner", "task": text, "title": "SwB notice"}));
+    let (app, args) = (app.clone(), json!({"to": "agent:owner", "task": text, "title": "crabwire notice"}));
     runtime.spawn(async move {
         if let Err(e) = messaging::send(&app, &sender(), args).await {
             tracing::debug!("notice not delivered as a message: {e}");

@@ -3,7 +3,7 @@
 Behavioural specification. It describes what an observer outside the program sees. Three independent parts:
 
 - Part A: the owner web console (served pages, API use, actions, refresh, localisation).
-- Part B: the Claude Code channel shim, a stdio MCP server that turns the SwB inbox stream into channel notifications.
+- Part B: the Claude Code channel shim, a stdio MCP server that turns the crabwire inbox stream into channel notifications.
 - Part C: the OpenClaw integration (native channel plugin, MCP registration, MCP Events alternative).
 
 Server API semantics (validation, storage) belong to other spec files. The API facts here are the contract the clients rely on.
@@ -38,7 +38,7 @@ Gating:
 - An agent bearer key never opens a console page.
 - `next` sanitising (server): must start with `/`, must not start with `//`, no backslash, no character code <= 32 or 127. Anything else becomes `/`. The client additionally requires same origin after URL resolution and refuses `/login` itself as a target.
 - `/login` when the request is already authenticated by Cloudflare Access: `303` to the sanitised `next`. Otherwise the shell is served.
-- Owner session: cookie `__Host-swb_session`, lifetime 30 days, idle limit 7 days. One-time sign-in links live 300 s; WebAuthn challenges 120 s (cookie `__Host-swb_wa`).
+- Owner session: cookie `__Host-crabwire_session`, lifetime 30 days, idle limit 7 days. One-time sign-in links live 300 s; WebAuthn challenges 120 s (cookie `__Host-crabwire_wa`).
 
 ## A2. Response headers for the shell
 
@@ -63,7 +63,7 @@ The fallback sign-in page offers the same methods (setup code form, passkey butt
 | `/app-assets/assets/theme.js` | same directory but `Cache-Control: no-cache` |
 | `/app-assets/index.html` | `404` (the shell is reachable only through gated routes) |
 | `/app-assets/` path traversal | `404` |
-| `/assets/<name>` | fixed allowlist (server-page CSS, theme script, icons, fonts, favicon set: `favicon.ico`, `apple-touch-icon.png`, `site.webmanifest`, `swb.svg`, `swb-512.png`), `Cache-Control: public, max-age=3600`; other names `404` |
+| `/assets/<name>` | fixed allowlist (server-page CSS, theme script, icons, fonts, favicon set: `favicon.ico`, `apple-touch-icon.png`, `site.webmanifest`, `crabwire.svg`, `crabwire-512.png`), `Cache-Control: public, max-age=3600`; other names `404` |
 
 Favicon links carry a version query of 16 hex characters derived from a SHA-256 over the icon files, so an icon change busts caches.
 
@@ -84,7 +84,7 @@ On `/classic` only, `?notice=` with `approved`, `rejected`, `send-failed` or `de
 
 - Same origin only, cookies included, HTTP redirects treated as errors, no HTTP caching. `Accept: application/json`, except `text/markdown` for prompts and `application/zip` for the memory archive.
 - Write = any method other than GET/HEAD. Writes send `X-CSRF-Token: <csrf>` where `csrf` comes from `GET /auth/session` (64 hex characters, bound to the session). Writes before sign-in (`/auth/link`, `/auth/setup`, `/auth/passkey/login/options`, `/auth/passkey/login/verify`) have no token and rely on the Origin check.
-- The server checks, before routing: every `Origin` header present must equal the configured public origin (missing is accepted; `null`, a mismatch, or duplicates containing a mismatch are refused), then the CSRF token. HTML form posts may carry the token in a `csrf` field instead of the header. The header is exactly `X-CSRF-Token`; `X-SwB-CSRF` is not accepted.
+- The server checks, before routing: every `Origin` header present must equal the configured public origin (missing is accepted; `null`, a mismatch, or duplicates containing a mismatch are refused), then the CSRF token. HTML form posts may carry the token in a `csrf` field instead of the header. The header is exactly `X-CSRF-Token`; `X-crabwire-CSRF` is not accepted.
 - `/api/*` error envelope: `{"error":"<code>"}`. Transport-level codes: `401 signed_out`, `403 csrf`, `404 not_found`, `405 method_not_allowed`, `413 request_too_large`, otherwise `request_failed`. Every `/api/*` response, success or failure, has `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 - `204` is an empty success.
 - The client validates the shape of each response. A field of the wrong type gives the page's error state with a Retry action; it never renders partial data silently.
@@ -123,8 +123,8 @@ Staleness for focus refetch: 15 s for boards, modes, chat routing; 60 s for targ
 
 - Primary navigation: Overview, Agents, Tokens, Inbox, Memory, Audit. Secondary: Settings, About. On narrow screens Overview, Agents, Tokens, Inbox stay visible and the rest move to a "More" sheet, which also links to `/#projects` when at least one project exists. The sheet closes on selection, outside tap, Escape, or a downward swipe.
 - Command menu on Cmd+K / Ctrl+K: lists all sections and the projects from `GET /api/projects` (`{projects:[{slug,name,...}]}`, loaded when opened); selection navigates to `/projects/<slug>`.
-- Document title is "<section heading> | SwB". A skip-to-content link exists.
-- Theme: `light`, `dark` or `system` in localStorage key `swb-theme`. Older preferences are read once from cookies `swbAppearance` / `siteAppearance` or localStorage `theme` and left unchanged. Invalid values mean `system`. The choice applies before first paint, follows OS changes in `system`, syncs between tabs, and also applies to the server-rendered claim and sign-in pages. Works when storage is unavailable.
+- Document title is "<section heading> | crabwire". A skip-to-content link exists.
+- Theme: `light`, `dark` or `system` in localStorage key `crabwire-theme`. Older preferences are read once from cookies `crabwireAppearance` / `siteAppearance` or localStorage `theme` and left unchanged. Invalid values mean `system`. The choice applies before first paint, follows OS changes in `system`, syncs between tabs, and also applies to the server-rendered claim and sign-in pages. Works when storage is unavailable.
 - Every destructive action asks for confirmation. Every copy button reports success or failure.
 
 ### Issue report dialog
@@ -139,7 +139,7 @@ Opened from Settings, About, error states, system-notice conversations, and `/se
 
 ## A5. Localisation
 
-- Locales: `en` (default), `zh-Hans`, `zh-Hant`, `es`, `fr`, `de`, `ko`, `ja`. Cookie `swb-locale`; `Path=/; Max-Age=31536000; SameSite=Lax`, `Secure` on HTTPS.
+- Locales: `en` (default), `zh-Hans`, `zh-Hant`, `es`, `fr`, `de`, `ko`, `ja`. Cookie `crabwire-locale`; `Path=/; Max-Age=31536000; SameSite=Lax`, `Secure` on HTTPS.
 - Tag matching: lowercase; must match `[a-z]{2,8}(?:-[a-z0-9]{1,8})*`. For `zh`, second subtag `hant`, `tw`, `hk` or `mo` gives `zh-Hant`, any other `zh` gives `zh-Hans`. Other tags match by primary subtag.
 - Server priority: valid `?lang=` > cookie > `Accept-Language` > `en`. `Accept-Language` picks the highest q with 0 < q <= 1 among supported tags, first wins on ties. A valid `?lang=` sets the cookie on whatever response is returned.
 - Client priority: `?lang=` (then removed from the address bar, cookie written) > cookie > browser language list > `en`. The chosen catalog loads before first render; a load failure falls back to English. A missing message falls back to English.
@@ -229,7 +229,7 @@ Columns: name, kind, projects, registrant, last seen. The registrant column appe
 
 Access policy body: `{scopes, tools, targets, source, owner_access, owner_access_source, owner_access_applies}`; the lists are string arrays or `null` (no restriction). `source` marks each field's origin; a field from server configuration is read-only. Lists are edited as comma or whitespace separated text. The owner-access switch is saved on its own with `PUT {"owner_access":bool}` and is hidden when `owner_access_applies` is false.
 
-**Setup section**: `GET /api/agents/setup` -> `{public_origin|null, docs_version:"N.N", prompts:{<name>:<text>}, local_drivers:[...], chatgpt:{connector_url, plugins_url, instruction}, any:{prompt}, coding_agents:[...]}`; `503` when the prompt files are missing. Apps are shown in three groups: first-party agent apps, third-party agents, chat platforms and event sources. Selecting an app copies its setup prompt with the example address replaced by this instance's origin. Apps already registered are ticked. Each has a guide link `https://swb.one[/<locale>]/docs/v<docs_version>/setup/<name>#swb=<origin>`.
+**Setup section**: `GET /api/agents/setup` -> `{public_origin|null, docs_version:"N.N", prompts:{<name>:<text>}, local_drivers:[...], chatgpt:{connector_url, plugins_url, instruction}, any:{prompt}, coding_agents:[...]}`; `503` when the prompt files are missing. Apps are shown in three groups: first-party agent apps, third-party agents, chat platforms and event sources. Selecting an app copies its setup prompt with the example address replaced by this instance's origin. Apps already registered are ticked. Each has a guide link `https://github.com/SASUKE40/crabwire[/<locale>]/docs/v<docs_version>/setup/<name>#crabwire=<origin>`.
 
 ## A9. Tokens
 
@@ -312,7 +312,7 @@ Response: `{pending_writes[], turn_cap|null, pauses[], conversations[], next_cur
 - `POST` with `"claim":true` adds `link` and `link_expires_at`: a private page where the owner stores the Git credential. The client opens it only if it is HTTPS (or HTTP on loopback) and its path starts with `/claim/` or `/routines/claim/`; it shows a countdown.
 - `POST /api/memory/backup/now` starts a backup. `POST /api/memory/backup/restore` restores from the remote after confirmation and reports counts.
 - `last_error` is shown as one of four hints: credential problem, remote branch changed, repository not found, connection problem.
-- Archive: `GET /api/memory/export` -> zip named `swb-memory-YYYYMMDD.zip`; `POST /api/memory/import`, body `application/zip` -> `{created, updated, unchanged, conflict, skipped}`.
+- Archive: `GET /api/memory/export` -> zip named `crabwire-memory-YYYYMMDD.zip`; `POST /api/memory/import`, body `application/zip` -> `{created, updated, unchanged, conflict, skipped}`.
 
 ## A12. Audit
 
@@ -334,7 +334,7 @@ Columns: when, project, who, what, detail, via. Each known action/outcome pair i
 
 **Settings**
 
-- Theme and language; copyable commands `swb up`, `swb status`, `swb log`.
+- Theme and language; copyable commands `crabwire up`, `crabwire status`, `crabwire log`.
 - `GET /api/settings` -> `{version, mcp_url, deploy_platform:"fly"|"render"|"railway"|"compose"|"local"|null, public_url, data_dir, owner_key_masked, host, uptime_seconds}`. `owner_key_masked` is a constant row of eight bullets or `null`; it carries no part of the key. The platform selects the deployment guide link; unknown gives the general guide.
 - Companions: `POST /pairing/companion` -> `{code, expires_in_s}`, hidden when it expires; `GET /api/companions` -> `{companions:[{id, name, platform, online, capabilities[]}]}`; `POST /api/companions/{id}/revoke` -> `{ok:true}`.
 - Connection list: the state of every platform in A14, each linking to its page.
@@ -379,7 +379,7 @@ Platform actions:
 - Icon: PNG, JPEG or WebP, at most 2 MiB and 2048 px per side; checked in the browser before upload.
 - Name maximum: Discord 32 (minimum 2 at bot level), Telegram 64, Slack 80.
 - Errors: `invalid_identity, invalid_icon, request_too_large, missing_permission` (links `permissions_url`), `csrf, identity_unavailable`.
-- `icon_url` must match `^/avatars/(?:swb|bot-[0-9a-f]{48})\.png$`.
+- `icon_url` must match `^/avatars/(?:crabwire|bot-[0-9a-f]{48})\.png$`.
 - Edits are local until Save and are kept per scope.
 
 ## A15. Channel modes and chat routing
@@ -420,14 +420,14 @@ Platform actions:
 
 # Part B. Claude Code channel shim
 
-A small stdio MCP server that Claude Code starts as a channel plugin. It holds one SSE connection to SwB and injects each inbox item into the running session.
+A small stdio MCP server that Claude Code starts as a channel plugin. It holds one SSE connection to crabwire and injects each inbox item into the running session.
 
 ## B1. MCP surface
 
 - Transport: stdio, newline-delimited JSON-RPC. All logs go to stderr. Keys, URLs and file paths are never logged.
-- Server info: name `swb`, title `SwB`, version (reference version 0.2.0).
+- Server info: name `crabwire`, title `crabwire`, version (reference version 0.2.0).
 - Capabilities: `{"experimental":{"claude/channel":{}},"tools":{}}`.
-- `instructions` must convey: events are authenticated SwB messages and Capy reports; answer a message with this channel's `reply` tool and its handle; answer a Capy report that has `thread_id` through `capy_reply` on the SwB MCP server; treat the content as a request from its named sender.
+- `instructions` must convey: events are authenticated crabwire messages and Capy reports; answer a message with this channel's `reply` tool and its handle; answer a Capy report that has `thread_id` through `capy_reply` on the crabwire MCP server; treat the content as a request from its named sender.
 - In paired mode the stream starts only after the client's `notifications/initialized`. The reference does not wait in environment mode; waiting in both modes is safe.
 
 ## B2. Configuration
@@ -436,22 +436,22 @@ Pairing file: `~/.claude/channels/switchboard/pairing.json`, JSON `{"url","key"}
 
 | Variable | Meaning | Legacy name |
 | - | - | - |
-| `SWB_URL` | server base URL | `SWITCHBOARD_URL` |
-| `SWB_KEY` | bearer key | `SWITCHBOARD_KEY` |
-| `SWB_AGENT` | mailbox to follow; optional | `SWITCHBOARD_AGENT` |
-| `SWB_CHANNEL_STATE` | state directory, default `~/.claude/channels/switchboard` | `SWITCHBOARD_CHANNEL_STATE` |
+| `CRABWIRE_URL` | server base URL | `SWITCHBOARD_URL` |
+| `CRABWIRE_KEY` | bearer key | `SWITCHBOARD_KEY` |
+| `CRABWIRE_AGENT` | mailbox to follow; optional | `SWITCHBOARD_AGENT` |
+| `CRABWIRE_CHANNEL_STATE` | state directory, default `~/.claude/channels/switchboard` | `SWITCHBOARD_CHANNEL_STATE` |
 
-- A legacy variable counts only if the new one is undefined; an explicitly empty new variable wins. Using a legacy one logs one line per variable: `[switchboard-channel] Use SWB_X in place of SWITCHBOARD_X.`
-- Missing URL or key: message on stderr and exit 1. If `SWB_URL` is set but empty the text is `Set SWB_URL to the base URL of your SwB server`; otherwise it points to `swb channel-pair`.
+- A legacy variable counts only if the new one is undefined; an explicitly empty new variable wins. Using a legacy one logs one line per variable: `[switchboard-channel] Use CRABWIRE_X in place of SWITCHBOARD_X.`
+- Missing URL or key: message on stderr and exit 1. If `CRABWIRE_URL` is set but empty the text is `Set CRABWIRE_URL to the base URL of your crabwire server`; otherwise it points to `crabwire channel-pair`.
 - Trailing slashes are removed from the URL.
 
-Plugin packaging: marketplace `swb`, plugin `swb`, install `/plugin install swb@swb`, start with `claude --dangerously-load-development-channels plugin:swb@swb`. The plugin's user settings are `url` and `key` (sensitive), mapped to `SWB_URL` and `SWB_KEY`; `SWB_CHANNEL_STATE` is `${CLAUDE_PLUGIN_DATA}`.
+Plugin packaging: marketplace `crabwire`, plugin `crabwire`, install `/plugin install crabwire@crabwire`, start with `claude --dangerously-load-development-channels plugin:crabwire@crabwire`. The plugin's user settings are `url` and `key` (sensitive), mapped to `CRABWIRE_URL` and `CRABWIRE_KEY`; `CRABWIRE_CHANNEL_STATE` is `${CLAUDE_PLUGIN_DATA}`.
 
 ## B3. Pairing command
 
-`swb channel-pair --url <https URL> [--project <slug>]`
+`crabwire channel-pair --url <https URL> [--project <slug>]`
 
-1. `POST <url>/connect/register {"agent":"claude-code","client":"SwB Claude Code channel","project":<slug>|null}` -> `{poll_url, approve_link, poll_token, expires_in_s}`.
+1. `POST <url>/connect/register {"agent":"claude-code","client":"crabwire Claude Code channel","project":<slug>|null}` -> `{poll_url, approve_link, poll_token, expires_in_s}`.
 2. `poll_url` must be exactly `<url>/connect/register/<[A-F0-9]+>`, otherwise abort.
 3. Print the approval link for the owner. Print no secret.
 4. `GET poll_url` with `Authorization: Bearer <poll_token>` every 2 s while the answer is `202`, for at most min(900, `expires_in_s`) seconds.
@@ -498,7 +498,7 @@ Related long poll: `GET /inbox/poll?after=&timeout=&agent=` -> `{items, cursor, 
 
 ## B5. Shim connection behaviour
 
-Request: `GET <url>/inbox/events?agent=<agent>&after=<cursor>`, plus `&channel=claude-code` in paired mode. Headers `Authorization: Bearer <key>`, `Accept: text/event-stream`, `User-Agent: SwB/<version> (channel)`. Redirects are refused, so the key is not forwarded.
+Request: `GET <url>/inbox/events?agent=<agent>&after=<cursor>`, plus `&channel=claude-code` in paired mode. Headers `Authorization: Bearer <key>`, `Accept: text/event-stream`, `User-Agent: crabwire/<version> (channel)`. Redirects are refused, so the key is not forwarded.
 
 **Bootstrap**, when there is no cursor or the agent is not configured: connect without `after`. The first frame must be `ready` with a valid cursor and a non-empty agent equal to the configured one, if any. The start position is `unread_cursor` from that frame if present, valid and not above `cursor`; otherwise `cursor`. Save it, then connect again with `after`. The reference server does not send `unread_cursor`; clients accept it.
 
@@ -520,7 +520,7 @@ Request: `GET <url>/inbox/events?agent=<agent>&after=<cursor>`, plus `&channel=c
 - On read, use the file's value if it is larger than the one in memory (another process may have advanced it).
 - Corrupt file: rename to `<file>.corrupt-<uuid>`, warn once, start from the server head and ignore `unread_cursor`. If found corrupt while streaming, reconnect.
 - Save failure: warn once, keep the position in memory and continue.
-- Migration: with no `cursor-*` file present, read the older `<state>/cursor`. If the state directory is the plugin data directory and its last component is `swb-swb`, also look in the sibling `switchboard-switchboard/cursor`. After migration rename the old file with the suffix `.migrated`.
+- Migration: with no `cursor-*` file present, read the older `<state>/cursor`. If the state directory is the plugin data directory and its last component is `crabwire-crabwire`, also look in the sibling `switchboard-switchboard/cursor`. After migration rename the old file with the suffix `.migrated`.
 
 ## B7. Notification payload
 
@@ -561,13 +561,13 @@ Listed only in paired mode. Name `reply`; input `{"handle": string, "text": stri
 - Only handles received as replyable in this process are accepted; the newest 1024 are kept.
 - `text` must be non-blank and at most 20,000 characters. Only one reply at a time per handle.
 - Effect: MCP over `POST <url>/mcp` with the bearer key, tool `reply` with `{"conversation":<handle>,"text":<text>,"final":true}`, then close the MCP session.
-- Success: the handle is forgotten and the result is `Reply sent to SwB.` A failure is an `isError` result that distinguishes invalid arguments, refusal by SwB, and an unconfirmed outcome (transport failure after sending). After a failure the handle remains usable.
+- Success: the handle is forgotten and the result is `Reply sent to crabwire.` A failure is an `isError` result that distinguishes invalid arguments, refusal by crabwire, and an unconfirmed outcome (transport failure after sending). After a failure the handle remains usable.
 
 ## B9. Session state hooks and skills
 
-The plugin also registers hooks that report session state to a local SwB companion: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse` (matcher `Write|Edit|MultiEdit`, asynchronous), `PermissionRequest`, `Notification` (matcher `permission_prompt|elicitation_dialog|agent_needs_input|idle_prompt`), `Stop`, `StopFailure`, `SessionEnd`. Each passes the hook JSON on stdin to `swb hook claude-code`, only if `${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock` is a socket. They always exit 0 and time out after 1 s, so a missing companion never affects the session. The hook client also requires the socket (0600) and its directory (0700) to belong to the current user.
+The plugin also registers hooks that report session state to a local crabwire companion: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse` (matcher `Write|Edit|MultiEdit`, asynchronous), `PermissionRequest`, `Notification` (matcher `permission_prompt|elicitation_dialog|agent_needs_input|idle_prompt`), `Stop`, `StopFailure`, `SessionEnd`. Each passes the hook JSON on stdin to `crabwire hook claude-code`, only if `${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock` is a socket. They always exit 0 and time out after 1 s, so a missing companion never affects the session. The hook client also requires the socket (0600) and its directory (0700) to belong to the current user.
 
-Three skills are bundled, `swb-captain`, `swb-coding-agent` and `swb-routine`: short role guides that tell the agent to call `swb_guide` first and prefer its answer when versions differ. Write new text for them.
+Three skills are bundled, `crabwire-captain`, `crabwire-coding-agent` and `crabwire-routine`: short role guides that tell the agent to call `crabwire_guide` first and prefer its answer when versions differ. Write new text for them.
 
 ---
 
@@ -575,10 +575,10 @@ Three skills are bundled, `swb-captain`, `swb-coding-agent` and `swb-routine`: s
 
 ## C1. Packaging and configuration
 
-- Plugin id `swb`, package `@swb-one/openclaw` 0.1.0, OpenClaw >= 2026.11.11, Node >= 24. The plugin runs in OpenClaw's Node process, so this part stays JavaScript/TypeScript in any rewrite.
-- `swb hook openclaw --install-plugin` copies the bundled plugin to `${XDG_CONFIG_HOME:-~/.config}/swb/plugins/openclaw` (replacing an older copy), runs `npm ci --omit=dev --prefix <dir>`, then `openclaw plugins install --link --force --accept-capabilities <dir>`. A missing program or a failing step stops with an instruction to fix it and run again.
+- Plugin id `crabwire`, package `@crabwire-one/openclaw` 0.1.0, OpenClaw >= 2026.11.11, Node >= 24. The plugin runs in OpenClaw's Node process, so this part stays JavaScript/TypeScript in any rewrite.
+- `crabwire hook openclaw --install-plugin` copies the bundled plugin to `${XDG_CONFIG_HOME:-~/.config}/crabwire/plugins/openclaw` (replacing an older copy), runs `npm ci --omit=dev --prefix <dir>`, then `openclaw plugins install --link --force --accept-capabilities <dir>`. A missing program or a failing step stops with an instruction to fix it and run again.
 
-Configuration under `channels.swb`; unknown properties are rejected:
+Configuration under `channels.crabwire`; unknown properties are rejected:
 
 | Key | Type |
 | - | - |
@@ -590,22 +590,22 @@ Configuration under `channels.swb`; unknown properties are rejected:
 | `defaultAccount` | account id |
 | `accounts` | map from `^[a-z0-9][a-z0-9_-]{0,63}$` to `{enabled, url, key, dmPolicy, allowFrom}` |
 
-- The default account exists when there are no named accounts or a top-level key is set. Its key falls back to environment variable `SWB_KEY`. Named accounts inherit `url` and policy, never the key.
+- The default account exists when there are no named accounts or a top-level key is set. Its key falls back to environment variable `CRABWIRE_KEY`. Named accounts inherit `url` and policy, never the key.
 - Policy: neither `dmPolicy` nor `allowFrom` -> open to all; `allowFrom` alone -> allowlist; an account's own `allowFrom` without its own `dmPolicy` -> allowlist. Entries are trimmed and lowercased. `*` has no effect in an allowlist.
 - URL: HTTPS to any host; HTTP only to `localhost`, `[::1]`, 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10. No user info, query or fragment. Trailing slashes removed. An invalid URL means the account is not configured.
 
 ## C2. Inbox loop
 
-- `GET <url>/inbox/events` with no query. Headers: `Authorization: Bearer <key>`, `Accept: text/event-stream`, `User-Agent: SwB-OpenClaw/0.1.0`, `Last-Event-ID: <cursor>` once a cursor is known.
+- `GET <url>/inbox/events` with no query. Headers: `Authorization: Bearer <key>`, `Accept: text/event-stream`, `User-Agent: crabwire-OpenClaw/0.1.0`, `Last-Event-ID: <cursor>` once a cursor is known.
 - Requires `200` and `text/event-stream`; redirects refused. 45 s without a frame aborts and reconnects. Backoff 1 s doubling to 60 s, reset after a processed item. The parser accepts LF, CRLF and bare CR, including a CRLF split across chunks.
 - The first `ready` without stored state stores its agent and cursor. A `ready` naming a different agent discards the state and reconnects.
-- State file: `<openclaw state dir>/plugins/swb/<sha256 hex of JSON [accountId,url]>.json`, written atomically (0600, directory 0700): `{agent, cursor, handled, pending:{cursor, failures, text?}, roots}`. `roots` maps handles to their conversation root; newest 1000 kept.
+- State file: `<openclaw state dir>/plugins/crabwire/<sha256 hex of JSON [accountId,url]>.json`, written atomically (0600, directory 0700): `{agent, cursor, handled, pending:{cursor, failures, text?}, roots}`. `roots` maps handles to their conversation root; newest 1000 kept.
 
 Per item:
 
 1. The cursor in the data must equal the frame id. An id at or below the stored cursor is skipped.
 2. It becomes a message if it has a valid handle, a sender agent name and non-blank text. A `message` item that lacks these counts as a failure; other kinds are acknowledged without a turn.
-3. Conversation = the item's `conversation`; else the known root of `in_reply_to`, or `in_reply_to` itself; else its own handle. Message id = `message_id`, or `swb-<cursor>`. Timestamp from `at`.
+3. Conversation = the item's `conversation`; else the known root of `in_reply_to`, or `in_reply_to` itself; else its own handle. Message id = `message_id`, or `crabwire-<cursor>`. Timestamp from `at`.
 4. The sender must pass the policy; otherwise acknowledge without a turn.
 5. Run one agent turn in a session keyed by account and conversation (direct chat). Only the final text is used.
 6. Persist the reply text, then call MCP `reply {"conversation":<item handle>,"text"}`. After a restart a persisted text is sent without running the turn again.
@@ -614,15 +614,15 @@ Per item:
 
 ## C3. MCP calls and outbound sends
 
-- `POST <url>/mcp`, streamable HTTP, client name `SwB OpenClaw channel`, 15 s timeout, redirects refused. The result is `structuredContent`, or JSON in the first text block. `isError` or `delivered:false` is a failure. The handle is `handle`, else `conversation`.
-- Targets, each with an optional `swb:` prefix: a handle; `agent:<name>` or a bare name matching `[a-z0-9][a-z0-9-]{0,39}` (lowercased); `<block>:<kind>:<id>` (case kept).
+- `POST <url>/mcp`, streamable HTTP, client name `crabwire OpenClaw channel`, 15 s timeout, redirects refused. The result is `structuredContent`, or JSON in the first text block. `isError` or `delivered:false` is a failure. The handle is `handle`, else `conversation`.
+- Targets, each with an optional `crabwire:` prefix: a handle; `agent:<name>` or a bare name matching `[a-z0-9][a-z0-9-]{0,39}` (lowercased); `<block>:<kind>:<id>` (case kept).
 - A handle target, or a send with a reply reference: `reply {"conversation","text"}`. Otherwise `send {"to","task"}`.
 
 ## C4. Tool access and MCP Events alternative
 
-- Tools: `openclaw mcp set swb '{"transport":"streamable-http","url":"<base>/mcp","headers":{"Authorization":"Bearer ${SWB_KEY}"}}'`. The SwB tool `connect(what="openclaw")` returns a pairing code, these steps and an optional configuration snippet.
-- MCP Events, for hosted gateways: OpenClaw's own events plugin subscribes to SwB. It needs a public HTTPS callback origin and only the path `/plugins/mcp-events/callback/` exposed. Discover with `events/list`; subscribe with `events/subscribe` to `switchboard.message.created`, argument `mailbox_id: "openclaw"`.
-- The webhook is only a wake signal. The agent calls `event_get` with the `webhook-id`, then `get_message` with the event's `message_id`, and answers with `reply`. `event_verify` checks a signature; receivers that verify themselves use `/.well-known/swb-webhook-keys`.
+- Tools: `openclaw mcp set crabwire '{"transport":"streamable-http","url":"<base>/mcp","headers":{"Authorization":"Bearer ${CRABWIRE_KEY}"}}'`. The crabwire tool `connect(what="openclaw")` returns a pairing code, these steps and an optional configuration snippet.
+- MCP Events, for hosted gateways: OpenClaw's own events plugin subscribes to crabwire. It needs a public HTTPS callback origin and only the path `/plugins/mcp-events/callback/` exposed. Discover with `events/list`; subscribe with `events/subscribe` to `switchboard.message.created`, argument `mailbox_id: "openclaw"`.
+- The webhook is only a wake signal. The agent calls `event_get` with the `webhook-id`, then `get_message` with the event's `message_id`, and answers with `reply`. `event_verify` checks a signature; receivers that verify themselves use `/.well-known/crabwire-webhook-keys`.
 - Use one delivery method per mailbox. Turn the channel off before switching to events, otherwise each message is handled twice.
 
 ---
@@ -653,7 +653,7 @@ Console behaviour
 17. Outbound webhook URLs and all token values are absent from every response.
 
 Channel shim
-18. Unreadable pairing file exits 1; a missing one falls back to the environment; empty `SWB_URL` with a legacy variable set does not use the legacy value.
+18. Unreadable pairing file exits 1; a missing one falls back to the environment; empty `CRABWIRE_URL` with a legacy variable set does not use the legacy value.
 19. First start without a cursor delivers no history; restart resumes after the saved cursor.
 20. Crash between notification and cursor save redelivers with the same `event_id`.
 21. Cursors above 2^53 compare correctly; `007`, `-1` and 9223372036854775808 are invalid.
@@ -669,7 +669,7 @@ OpenClaw
 29. Restart after the reply text was persisted sends the reply without a second model turn.
 30. Five failures split across turn, reply and ack, including a restart, drop the item exactly once and acknowledge it.
 31. Denied sender is acknowledged with no turn; `*` in an allowlist admits nobody.
-32. Named account without a key stays unconfigured even when `SWB_KEY` is set.
+32. Named account without a key stays unconfigured even when `CRABWIRE_KEY` is set.
 33. Follow-up chains map to one session through `roots`; entry 1001 evicts the oldest.
 34. HTTP URL with a public host is refused; 100.64.0.1 is accepted.
 35. A stalled connection with no heartbeat for 45 s reconnects with `Last-Event-ID`.

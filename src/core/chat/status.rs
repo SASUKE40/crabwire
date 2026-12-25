@@ -67,9 +67,9 @@ pub fn provision(app: &SharedApp, block: &str, who: &Caller, missing: Vec<String
     if !who.owner {
         return Err(Error::forbidden("provisioning is the owner's"));
     }
-    if app.cfg.env("SWB_KEY_OWNER").is_none() && !token::has_access_sign_in(app) {
+    if app.cfg.env("CRABWIRE_KEY_OWNER").is_none() && !token::has_access_sign_in(app) {
         return Err(Error::conflict(
-            "token links need owner sign-in configured: set SWB_KEY_OWNER or Cloudflare Access sign-in",
+            "token links need owner sign-in configured: set CRABWIRE_KEY_OWNER or Cloudflare Access sign-in",
         ));
     }
     let transport = super::transport(app, block).ok_or_else(|| Error::conflict(format!("{block} is not running.")))?;

@@ -36,14 +36,14 @@ async fn a_code_becomes_one_key() {
     let want = ["agent", "project", "client", "key_id", "key", "mcp_url", "inbox_events_url", "header", "note"];
     assert_eq!(members, want);
     assert_eq!(got["header"], "Authorization: Bearer <key>");
-    assert_eq!(got["mcp_url"], "https://swb.example.com/mcp");
+    assert_eq!(got["mcp_url"], "https://crabwire.example.com/mcp");
 
     let key = lookup(&app, got["key"].as_str().unwrap()).unwrap().unwrap();
     assert_eq!((key.agent.as_str(), key.client.as_deref()), ("helper", Some("cli")));
     assert_eq!(key.id, got["key_id"].as_str().unwrap());
     assert_eq!(key.grants, ["agent:helper"]);
     assert_eq!(agents(&app).unwrap(), ["helper"]);
-    assert!(lookup(&app, "swb_other").unwrap().is_none());
+    assert!(lookup(&app, "crabwire_other").unwrap().is_none());
 
     let again = redeem_code(&app, code).await;
     assert_eq!((again.status, &again.json()["error"]), (400, &json!("invalid_grant")));
@@ -114,7 +114,7 @@ async fn delivery_to_an_agent_that_can_sign_in() {
     let id = made["key_id"].as_str().unwrap();
     assert_eq!(made["secret"], format!("pairing:{id}"));
     assert_eq!((&made["next"]["by"], &made["next"]["secret"]), (&json!("you"), &made["secret"]));
-    assert!(made.get("code").is_none() && !made.to_string().contains("swb_"));
+    assert!(made.get("code").is_none() && !made.to_string().contains("crabwire_"));
     assert_eq!(claims::waiting_for(&app, "codex").unwrap(), [format!("pairing:{id}")]);
     tool(&app, "connect_revoke", json!({"key_id": id})).await.unwrap();
     assert!(claims::waiting_for(&app, "codex").unwrap().is_empty(), "revoked keys are not handed out");
@@ -194,7 +194,7 @@ async fn the_owner_form_shows_a_code_once() {
     let code = page.text.split("<code>").nth(1).unwrap().split('<').next().unwrap();
     assert_eq!(redeem_code(&app, code).await.status, 200);
     let page = call(&app, "POST", "/pairing/code", &headers, &format!("agent=codex&deliver=1&csrf={csrf}")).await.text;
-    assert!(page.contains("pairing:ak_") && !page.contains("swb_"));
+    assert!(page.contains("pairing:ak_") && !page.contains("crabwire_"));
     let bad = call(&app, "POST", "/pairing/code", &headers, &format!("agent=slack&csrf={csrf}")).await;
     assert_eq!(bad.status, 400);
 }

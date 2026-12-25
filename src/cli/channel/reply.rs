@@ -20,7 +20,7 @@ const PATIENT: Duration = Duration::from_secs(60);
 pub fn tool() -> Value {
     json!({
         "name": "reply",
-        "description": "Answer an SwB message that arrived on this channel. Send one final answer per handle.",
+        "description": "Answer a crabwire message that arrived on this channel. Send one final answer per handle.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -98,12 +98,12 @@ impl Handles {
         match server.reply(handle, text).await {
             Ok(()) => {
                 self.lock().order.retain(|h| h != handle);
-                result("Reply sent to SwB.", false)
+                result("Reply sent to crabwire.", false)
             }
-            Err(Failure::NotSent) => result("SwB cannot be reached. The reply was not sent; try again.", true),
-            Err(Failure::Refused(reason)) => result(&format!("SwB refused the reply. {reason}"), true),
+            Err(Failure::NotSent) => result("crabwire cannot be reached. The reply was not sent; try again.", true),
+            Err(Failure::Refused(reason)) => result(&format!("crabwire refused the reply. {reason}"), true),
             Err(Failure::Unconfirmed) => result(
-                "SwB did not confirm the reply, so it may have arrived. Check the conversation before you send it again.",
+                "crabwire did not confirm the reply, so it may have arrived. Check the conversation before you send it again.",
                 true,
             ),
         }
@@ -138,7 +138,7 @@ impl Server<'_> {
     async fn reply(&self, handle: &str, text: &str) -> Result<(), Failure> {
         let hello = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": PROTOCOL, "capabilities": {},
-            "clientInfo": {"name": "SwB Claude Code channel", "version": env!("CARGO_PKG_VERSION")}}});
+            "clientInfo": {"name": "crabwire Claude Code channel", "version": env!("CARGO_PKG_VERSION")}}});
         let request = self.request(self.http.post(self.endpoint()), None, QUICK).body(hello.to_string());
         let response = request.send().await.map_err(|_| Failure::NotSent)?;
         let session = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);

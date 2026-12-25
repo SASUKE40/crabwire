@@ -42,7 +42,7 @@ All paths here are under `/api`. Authentication, CSRF and origin rules are in do
 `{status, mirror, static_keys, turn_cap, mcp_enabled, owner_delivery, fire_caps, commit?, blocks, problems}`
 
 - `blocks`: name → `{use, kind, level, online}`.
-- `commit`: only when `SWB_REVISION` is a 40-digit hex value, in lowercase.
+- `commit`: only when `CRABWIRE_REVISION` is a 40-digit hex value, in lowercase.
 - `problems`: config problems, the owner-delivery problem, and `<name>: check block status` for each block with a problem.
 
 ### `GET /settings`
@@ -431,7 +431,7 @@ Errors: `invalid_request`; 404 `memory_not_found`; 400 `memory_not_changed`; 404
 
 | Request | Result |
 | --- | --- |
-| `GET /memory/export` | ZIP attachment `swb-memory-<date>.zip` |
+| `GET /memory/export` | ZIP attachment `crabwire-memory-<date>.zip` |
 | `POST /memory/import?trust_owner=&overwrite=` | multipart field `file`, or a raw ZIP body; flags are exactly `true` or `false`; → import counts; 413 `request_too_large` |
 | `GET /memory/backup` | `{enabled, remote, branch, author_name, author_email, last_success_at, last_attempt_at, last_commit, last_error, pending_changes, next_retry_at, git_available, credential_saved, credential_claimed_at}` |
 | `POST /memory/backup` | any of `remote, branch, author_name, author_email, enabled, credential, claim` → status; with `claim: true` also `link` and `link_expires_at` for entering the credential |
@@ -494,7 +494,7 @@ File row: `id, name, path, size, sha256, media_type, expires_at, conversation, t
 ## 12. Issue report (summary)
 
 - `GET /issue-report?notice=` → `{repo_url, diagnostics:{text, fields}, drafts}`.
-- `POST /issue-report/url` with `title`, `summary`, `what_happened`, `expected`, `steps`, `notes`, `notice`, `draft_id` (all optional; an unknown draft is 404) → `{url, trimmed, diagnostics, fields}`. The URL opens a prefilled GitHub issue form. SwB never files an issue itself.
+- `POST /issue-report/url` with `title`, `summary`, `what_happened`, `expected`, `steps`, `notes`, `notice`, `draft_id` (all optional; an unknown draft is 404) → `{url, trimmed, diagnostics, fields}`. The URL opens a prefilled GitHub issue form. crabwire never files an issue itself.
 - `POST /issue-report/drafts/{id}/close` → 204; 404 when unknown.
 - URL ≤ 8000 characters: shorten the log first, then the longest text. A field ≤ 4000 characters, 40 log lines, 20 open drafts. Redact secrets, emails, phone numbers and home directories.
 

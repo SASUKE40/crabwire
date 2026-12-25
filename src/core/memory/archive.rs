@@ -22,7 +22,7 @@ pub const MAX_ARCHIVE: usize = 50 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 256 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
 const MAX_NAME: usize = 100;
-const FORMAT: &str = "swb-memory";
+const FORMAT: &str = "crabwire-memory";
 const VERSION: u64 = 1;
 pub const MANIFEST: &str = "manifest.json";
 

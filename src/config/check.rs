@@ -153,16 +153,16 @@ pub fn addresses(cfg: &Config) -> Result<()> {
 }
 
 fn keys(env: &Env) -> Result<()> {
-    for (name, value) in env.iter().filter(|(k, _)| k.starts_with("SWB_KEY_") && k.len() > 8) {
+    for (name, value) in env.iter().filter(|(k, _)| k.starts_with("CRABWIRE_KEY_") && k.len() > 8) {
         let len = value.trim().chars().count();
         if len > 0 && len < 24 {
             return Err(bad(name, "must have at least 24 characters."));
         }
     }
-    if let Some(code) = env.get("SWB_SETUP_CODE") {
+    if let Some(code) = env.get("CRABWIRE_SETUP_CODE") {
         let base64 = code.len() == 44 && crate::util::b64_decode(code).is_some_and(|b| b.len() == 32);
         if !SETUP_CODE.is_match(code) && !base64 {
-            return Err(bad("SWB_SETUP_CODE", "must be 64 lowercase hex digits, or 32 bytes in standard Base64."));
+            return Err(bad("CRABWIRE_SETUP_CODE", "must be 64 lowercase hex digits, or 32 bytes in standard Base64."));
         }
     }
     Ok(())
@@ -294,7 +294,7 @@ fn texts(root: &Value) -> Result<()> {
 }
 
 fn proxies(root: &mut Value, env: &Env) -> Result<()> {
-    let items = match (root.get("trusted_proxies"), env::get(env, "SWB_TRUSTED_PROXIES")) {
+    let items = match (root.get("trusted_proxies"), env::get(env, "CRABWIRE_TRUSTED_PROXIES")) {
         (Some(Value::Null), _) | (None, None) => return Ok(()),
         (Some(value), _) => list(value, "trusted_proxies")?,
         (None, Some(text)) => comma(text),
@@ -359,7 +359,7 @@ fn auth(root: &mut Value, env: &Env) -> Result<()> {
     if some(root, "auth").is_none() {
         root["auth"] = json!({});
     }
-    let emails = match (at(root, "auth.owner_emails"), env::get(env, "SWB_OWNER_EMAILS")) {
+    let emails = match (at(root, "auth.owner_emails"), env::get(env, "CRABWIRE_OWNER_EMAILS")) {
         (None, Some(text)) => comma(text),
         (Some(value), _) if !value.is_null() => list(value, "auth.owner_emails")?,
         _ => vec![],

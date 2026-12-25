@@ -314,7 +314,7 @@ pub struct Device {
     pub manifest: Value,
 }
 
-/// Caller for a device key (`swbd_...`).
+/// Caller for a device key (`cwd_...`).
 pub fn authenticate(app: &SharedApp, token: &str) -> Result<Option<Caller>> {
     let Some(device) = devices::by_key(app, token)? else { return Ok(None) };
     let who = device_caller(&device, &device.id);

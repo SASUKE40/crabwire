@@ -1,4 +1,4 @@
-// SwB for Amp. Reports threads to the companion on this computer and brings SwB messages into them.
+// crabwire for Amp. Reports threads to the companion on this computer and brings crabwire messages into them.
 // Written by `crabwire hook amp --install-plugin`; run that again to update it.
 import type { PluginAPI } from '@ampcode/plugin'
 import { type ChildProcess, spawn } from 'node:child_process'
@@ -6,7 +6,7 @@ import { accessSync, constants, statSync } from 'node:fs'
 import { basename, delimiter, isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-export const description = 'Shows Amp threads in SwB and answers SwB messages in them.'
+export const description = 'Shows Amp threads in crabwire and answers crabwire messages in them.'
 
 const REPORT_LIMIT_MS = 950
 const IDLE_LIMIT_MS = 30 * 60 * 1000

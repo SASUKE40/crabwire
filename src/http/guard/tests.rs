@@ -100,7 +100,7 @@ async fn unknown_paths_and_languages() {
     let (status, headers, body) = send(&r, get("/nope?lang=de", &[("accept", "text/html,*/*")])).await;
     assert!(status == 404 && body.starts_with("<!doctype html>"));
     assert_eq!(headers["x-frame-options"], "DENY");
-    assert_eq!(headers["set-cookie"], "swb-locale=de; Path=/; Max-Age=31536000; SameSite=Lax; Secure");
+    assert_eq!(headers["set-cookie"], "crabwire-locale=de; Path=/; Max-Age=31536000; SameSite=Lax; Secure");
     assert!(headers["vary"].to_str().unwrap().contains("Cookie"));
     assert_eq!(send(&r, get("/api/nope", &[("accept", "text/html")])).await.2, "Not Found");
 }
@@ -132,14 +132,14 @@ async fn bearer_gate() {
         req.extensions_mut().insert(ConnectInfo("10.0.0.1:9".parse::<SocketAddr>().unwrap()));
         req
     };
-    let resource = "resource_metadata=\"https://swb.example.com/.well-known/oauth-protected-resource\"";
+    let resource = "resource_metadata=\"https://crabwire.example.com/.well-known/oauth-protected-resource\"";
     for _ in 0..25 {
         let (status, headers, body) = send(&r, from("1.1.1.1", "")).await;
         assert!(status == 401 && body.contains("\"unauthorized\""));
         assert_eq!(headers["www-authenticate"], format!("Bearer {resource}, scope=\"switchboard\""));
     }
     for i in 0..20 {
-        let auth = if i % 2 == 0 { "Bearer Bearer claude-key-0123456789-0123456789" } else { "swbd_x" };
+        let auth = if i % 2 == 0 { "Bearer Bearer claude-key-0123456789-0123456789" } else { "cwd_x" };
         let (status, headers, body) = send(&r, from("1.1.1.1", auth)).await;
         assert!(status == 401 && body.contains("invalid_token"), "{status} {body}");
         assert!(headers["www-authenticate"].to_str().unwrap().ends_with(", error=\"invalid_token\""));
@@ -156,14 +156,14 @@ async fn bearer_gate() {
 #[tokio::test]
 async fn special_keys_on_the_wrong_path() {
     let mut cfg = test_config(json!({}));
-    cfg.env.insert("SWB_KEY_CHANNEL".into(), "channel-key-0123456789-0123456789".into());
+    cfg.env.insert("CRABWIRE_KEY_CHANNEL".into(), "channel-key-0123456789-0123456789".into());
     let app = App::for_tests(cfg);
     let r = crate::http::router(app);
     let auth = [("authorization", "Bearer channel-key-0123456789-0123456789")];
     let (status, _, body) = send(&r, get("/mcp", &auth)).await;
     assert!(status == 403 && body.contains("insufficient_scope"));
     assert!(![401, 403].contains(&send(&r, get("/inbox/poll", &auth)).await.0.as_u16()));
-    let (status, headers, _) = send(&r, get("/healthz", &[("authorization", "Bearer swbd_abc")])).await;
+    let (status, headers, _) = send(&r, get("/healthz", &[("authorization", "Bearer cwd_abc")])).await;
     assert_eq!(status, 401);
     assert_eq!(headers["www-authenticate"], "Bearer error=\"invalid_token\"");
 }
@@ -198,12 +198,12 @@ async fn form_checks_run_in_order() {
             req = req.header("origin", o);
         }
         let mut parts = req.body(()).unwrap().into_parts().0;
-        parts.extensions.insert(Origin("https://swb.example.com".into()));
+        parts.extensions.insert(Origin("https://crabwire.example.com".into()));
         parts
     };
     assert_eq!(form_owner(&app, &parts(Some("https://evil.example")), "").await.unwrap_err().status(), 403);
     assert_eq!(form_owner(&app, &parts(Some("null")), "").await.unwrap_err().status(), 403);
-    assert_eq!(form_owner(&app, &parts(Some("https://swb.example.com")), "").await.unwrap_err().status(), 401);
+    assert_eq!(form_owner(&app, &parts(Some("https://crabwire.example.com")), "").await.unwrap_err().status(), 401);
     assert_eq!(form_owner(&app, &parts(None), "").await.unwrap_err().status(), 401);
 }
 
@@ -221,7 +221,7 @@ fn csrf_fields_belong_to_one_owner_session() {
 fn logs_hide_secret_paths() {
     assert_eq!(redact("/grant/abc"), "/grant/[redacted]");
     assert_eq!(redact("/routines/claim/owner/abc"), "/routines/claim/[redacted]");
-    assert_eq!(redact("/hooks/muse/swbh_x/state"), "/hooks/muse/[redacted]");
+    assert_eq!(redact("/hooks/muse/cwh_x/state"), "/hooks/muse/[redacted]");
     assert_eq!(redact("/hooks/wh_1/s3cret"), "/hooks/wh_1/[redacted]");
     assert_eq!(redact("/hooks/wh_1"), "/hooks/wh_1");
     assert_eq!(redact("/mcp"), "/mcp");

@@ -36,7 +36,7 @@ pub async fn run(url: &str, project: Option<String>, dir: &Path, pace: Pace) -> 
 }
 
 async fn approved_code(http: &Client, url: &str, project: Option<String>, pace: Pace) -> Result<String> {
-    let body = json!({"agent": PAIRED_AGENT, "client": "SwB Claude Code channel", "project": project});
+    let body = json!({"agent": PAIRED_AGENT, "client": "crabwire Claude Code channel", "project": project});
     let (status, request) = send(http.post(format!("{url}/connect/register")).json(&body)).await?;
     if !status.is_success() {
         return Err(refused(status));

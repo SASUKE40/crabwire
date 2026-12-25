@@ -148,9 +148,11 @@ impl Setup<'_> {
         }
         if !self.has_credential(&mailbox)? {
             plan.next(
-                Step::person("At https://chatgpt.com/plugins, add SwB with this address and sign in as the owner.")
-                    .link("https://chatgpt.com/plugins")
-                    .snippet(self.mcp_url()),
+                Step::person(
+                    "At https://chatgpt.com/plugins, add crabwire with this address and sign in as the owner.",
+                )
+                .link("https://chatgpt.com/plugins")
+                .snippet(self.mcp_url()),
             );
         }
         Ok(plan)

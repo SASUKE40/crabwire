@@ -187,12 +187,12 @@ async fn modern_envelope_errors() {
 
 #[tokio::test]
 async fn the_name_header_mirrors_the_body() {
-    let uri = json!({"uri": "swb://setup/slack"});
+    let uri = json!({"uri": "crabwire://setup/slack"});
     assert_eq!(code(&modern_with("resources/read", uri.clone(), &[]).await), (400, HEADER_MISMATCH));
-    let wrong = modern_with("resources/read", uri.clone(), &[("mcp-name", "swb://setup/github")]).await;
+    let wrong = modern_with("resources/read", uri.clone(), &[("mcp-name", "crabwire://setup/github")]).await;
     assert!(wrong.1["error"]["message"].as_str().unwrap().contains("mcp-name"));
-    let encoded = format!("=?base64?{}?=", crate::util::b64("swb://setup/slack".as_bytes()));
-    for name in ["swb://setup/slack", &encoded] {
+    let encoded = format!("=?base64?{}?=", crate::util::b64("crabwire://setup/slack".as_bytes()));
+    for name in ["crabwire://setup/slack", &encoded] {
         let ok = modern_with("resources/read", uri.clone(), &[("mcp-name", name)]).await;
         assert_eq!(ok.1["result"]["contents"][0]["mimeType"], "text/markdown", "{name}");
     }
@@ -222,7 +222,10 @@ async fn some_credentials_are_refused() {
     assert_eq!((status, &body["error"]), (403, &json!("insufficient_scope")));
     let device = answer(AuthKind::Companion).await;
     let challenge = device.headers()[header::WWW_AUTHENTICATE].to_str().unwrap().to_string();
-    assert!(challenge.starts_with("Bearer resource_metadata=\"https://swb.example.com/.well-known/"), "{challenge}");
+    assert!(
+        challenge.starts_with("Bearer resource_metadata=\"https://crabwire.example.com/.well-known/"),
+        "{challenge}"
+    );
     assert_eq!(read(device).await.0, 401);
 }
 
@@ -239,8 +242,11 @@ async fn prompts_and_resources() {
     let prompt = legacy("prompts/get", json!({"name": "setup-github"})).await.1;
     assert!(prompt["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("connect(what=\"github\")"));
     assert_eq!(code(&legacy("prompts/get", json!({"name": "x"})).await), (200, INVALID_PARAMS));
-    let unknown = legacy("resources/read", json!({"uri": "swb://setup/x"})).await;
-    assert_eq!((code(&unknown), &unknown.1["error"]["data"]["uri"]), ((200, INVALID_PARAMS), &json!("swb://setup/x")));
+    let unknown = legacy("resources/read", json!({"uri": "crabwire://setup/x"})).await;
+    assert_eq!(
+        (code(&unknown), &unknown.1["error"]["data"]["uri"]),
+        ((200, INVALID_PARAMS), &json!("crabwire://setup/x"))
+    );
 }
 
 #[test]
@@ -256,12 +262,12 @@ fn an_inbox_is_readable_by_its_owner_only() {
             Err(e) => Err(e.code),
         }
     };
-    let own = read(&call, "swb://inbox/me").unwrap();
+    let own = read(&call, "crabwire://inbox/me").unwrap();
     let uri = own["uri"].as_str().unwrap().to_string();
-    assert_eq!((uri.len(), &own["mailbox"]), ("swb://inbox/".len() + 32, &json!("codex")));
+    assert_eq!((uri.len(), &own["mailbox"]), ("crabwire://inbox/".len() + 32, &json!("codex")));
     assert_eq!(read(&call, &uri).unwrap(), own);
     call.who.limits = Limits { tools: Some(vec!["memory_search".into()]), ..Limits::default() };
-    assert_eq!(read(&call, "swb://inbox/me"), Err(INTERNAL));
+    assert_eq!(read(&call, "crabwire://inbox/me"), Err(INTERNAL));
     call.who = caller("claude");
     assert_eq!(read(&call, &uri), Err(INTERNAL));
 }
@@ -310,7 +316,7 @@ async fn a_stream_reports_new_messages_and_ends_with_a_result() {
     let headers = header_map(&[("mcp-protocol-version", MODERN)]);
     let call = call_as(caller("codex"), &headers);
     let own = call.inbox_uri();
-    let asked = json!({"toolsListChanged": true, "resourceSubscriptions": [own, "swb://inbox/0123"]});
+    let asked = json!({"toolsListChanged": true, "resourceSubscriptions": [own, "crabwire://inbox/0123"]});
     let response = listen(&call, asked).await;
     assert_eq!(response.headers()[header::CONTENT_TYPE], "text/event-stream");
     assert_eq!(response.headers()["x-accel-buffering"], "no");

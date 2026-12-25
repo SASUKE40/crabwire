@@ -391,7 +391,7 @@ mod tests {
     #[tokio::test]
     async fn only_a_stale_socket_is_replaced() {
         let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("swb");
+        let dir = root.path().join("crabwire");
         let first = Receiver::bind(&dir, true).unwrap();
         assert!(Receiver::bind(&dir, true).is_err(), "one receiver at a time");
         assert_eq!(fs::metadata(dir.join(NAME)).unwrap().mode() & 0o777, 0o600);

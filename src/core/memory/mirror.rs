@@ -49,7 +49,7 @@ pub fn write_tree(dir: &Path, files: &BTreeMap<String, String>) -> Result<()> {
         }
         let parent = path.parent().ok_or_else(|| Error::internal("memory file without a folder"))?;
         util::private_dir(parent)?;
-        let temp = parent.join(".swb-write.tmp");
+        let temp = parent.join(".crabwire-write.tmp");
         let mut file = util::private_file().write(true).create(true).truncate(true).open(&temp)?;
         file.write_all(text.as_bytes())?;
         fs::rename(&temp, &path)?;

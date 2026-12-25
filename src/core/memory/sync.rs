@@ -143,7 +143,7 @@ fn outcome(source_key: &str, e: &Entry, action: &str) -> Value {
 
 fn conflict(source_key: &str, e: &Entry) -> Value {
     let mut row = outcome(source_key, e, "conflict");
-    row["reason"] = "the entry was changed in SwB since the last sync, so it was left as it is".into();
+    row["reason"] = "the entry was changed in crabwire since the last sync, so it was left as it is".into();
     row
 }
 
@@ -218,7 +218,7 @@ impl Copy<'_> {
         let synced = e.origin.as_ref().map(|o| o.hash.clone()).unwrap_or_default();
         if e.deleted_at.is_some() {
             if !synced.is_empty() {
-                return Err(Error::invalid("the entry was deleted in SwB; restore it there first"));
+                return Err(Error::invalid("the entry was deleted in crabwire; restore it there first"));
             }
             e.deleted_at = None;
             e.deleted_by = None;

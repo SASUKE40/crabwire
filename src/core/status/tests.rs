@@ -98,7 +98,7 @@ fn problems_of_the_instance() {
     let found = |cfg: config::Config| instance_problems(&App::for_tests(cfg), &Default::default()).unwrap();
     assert_eq!(found(test_config(json!({"public_url": "http://localhost:1"}))), [""; 0]);
     let mut cfg = test_config(json!({"public_url": null, "blocks": {"mcp": {"enabled": false}}}));
-    cfg.env.remove("SWB_KEY_OWNER");
+    cfg.env.remove("CRABWIRE_KEY_OWNER");
     cfg.problems.push("one more".into());
     assert_eq!(found(cfg).len(), 4);
     let limited = json!({"auth": {"key_tools": {"owner": ["targets"]}}});
@@ -110,27 +110,22 @@ fn problems_of_the_instance() {
 
 #[test]
 fn a_database_keeps_its_version_and_key() {
-    let dir = tempfile::tempdir().unwrap();
     let app = app(json!({}));
-    opened(&app.store, &app.sealer, dir.path()).unwrap();
+    opened(&app.store, &app.sealer).unwrap();
     assert!(seal_matches(&app).unwrap());
     let other = Sealer::from_key(&[7; 32]);
     app.store.kv_set(NS, SEAL_CHECK, &util::b64(other.seal(SEAL_CHECK, b"ok"))).unwrap();
     assert!(!seal_matches(&app).unwrap());
     app.store.kv_set(NS, "version", "999.0.0").unwrap();
-    assert!(opened(&app.store, &app.sealer, dir.path()).is_err());
+    assert!(opened(&app.store, &app.sealer).is_err());
 }
 
 #[test]
-fn the_original_database_is_left_alone() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("swb.db"), "original").unwrap();
-    std::fs::write(dir.path().join("claim-key"), "a key in another format, longer than 32 bytes").unwrap();
-    App::new(test_config(json!({"data_dir": dir.path()}))).unwrap();
-    assert_eq!(std::fs::read_to_string(dir.path().join("swb.db")).unwrap(), "original");
-    assert!(std::fs::read_to_string(dir.path().join("claim-key")).unwrap().starts_with("a key in"));
+fn files_of_the_data_directory_are_private() {
     use std::os::unix::fs::PermissionsExt;
-    for name in [config::DATABASE, "crabwire-claim-key", "files-key"] {
+    let dir = tempfile::tempdir().unwrap();
+    App::new(test_config(json!({"data_dir": dir.path()}))).unwrap();
+    for name in [config::DATABASE, "claim-key", "files-key"] {
         let mode = std::fs::metadata(dir.path().join(name)).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600, "{name}");
     }

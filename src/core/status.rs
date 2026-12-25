@@ -19,10 +19,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::{
-    collections::BTreeSet,
-    path::{Path, PathBuf},
-};
+use std::collections::BTreeSet;
 
 /// Tables of this module; idempotent.
 pub const SCHEMA: &str = "";
@@ -37,23 +34,15 @@ const ADDRESS_MARGIN_S: f64 = 7.0 * 86_400.0;
 
 pub const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Release label (`SWB_RELEASE`), else the package version.
+/// Release label (`CRABWIRE_RELEASE`), else the package version.
 pub fn version(app: &SharedApp) -> String {
-    app.cfg.env("SWB_RELEASE").unwrap_or(PACKAGE_VERSION).trim().to_string()
+    app.cfg.env("CRABWIRE_RELEASE").unwrap_or(PACKAGE_VERSION).trim().to_string()
 }
 
 // --- start-up checks
 
-/// The original program's database in a data directory. It is never opened, changed or imported.
-pub fn original_database(dir: &Path) -> Option<PathBuf> {
-    ["swb.db", "switchboard.db"].map(|n| dir.join(n)).into_iter().find(|p| p.exists())
-}
-
 /// Checks a database that was just opened: its version, and whether its secrets belong to this key file.
-pub fn opened(store: &Store, sealer: &Sealer, dir: &Path) -> Result<()> {
-    if let Some(path) = original_database(dir) {
-        tracing::warn!("{} is from the original SwB. It stays as it is, and its data is not imported.", path.display());
-    }
+pub fn opened(store: &Store, sealer: &Sealer) -> Result<()> {
     let major = |v: &str| v.split('.').next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
     if let Some(last) = store.kv_get(NS, "version")?
         && major(&last) > major(PACKAGE_VERSION)
@@ -234,8 +223,8 @@ fn instance_problems(app: &SharedApp, totals: &messaging::Totals) -> Result<Vec<
         || ["key_scopes", "key_tools", "key_targets"].iter().any(|k| cfg.get(&format!("auth.{k}.owner")).is_some());
     let owner_key = cfg.static_keys().contains_key("owner") && !owner_limited;
     let owner_page = ["auth.oidc", "auth.cloudflare_access"].iter().any(|k| cfg.get(k).is_some());
-    if !owner_key && !owner_page && cfg.env("SWB_SETUP_CODE").is_none() {
-        out.push("The owner has no way to sign in. Set SWB_KEY_OWNER to a long random key.".into());
+    if !owner_key && !owner_page && cfg.env("CRABWIRE_SETUP_CODE").is_none() {
+        out.push("The owner has no way to sign in. Set CRABWIRE_KEY_OWNER to a long random key.".into());
     }
     if !mcp_enabled(app) {
         out.push("The MCP block is off, so agents cannot connect. Remove enabled: false from it to turn it on.".into());

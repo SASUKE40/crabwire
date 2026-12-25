@@ -379,7 +379,7 @@ impl Setup<'_> {
         };
         let granted = devices.iter().any(|d| d.grants.iter().any(|g| g == "imessage"));
         if granted {
-            plan.done("SwB Companion on the Mac may use iMessage.");
+            plan.done("crabwire Companion on the Mac may use iMessage.");
         } else if let Some(mac) = devices.iter().find(offers) {
             plan.next(
                 Step::person(format!("On this page, allow {} to use iMessage.", mac.name))
@@ -388,7 +388,7 @@ impl Setup<'_> {
         } else {
             plan.next(
                 Step::person(format!(
-                    "On the Mac that is signed in to Messages, install SwB Companion and pair it. It asks for a code from \
+                    "On the Mac that is signed in to Messages, install crabwire Companion and pair it. It asks for a code from \
                      {}/connections.",
                     self.base()
                 ))
@@ -405,9 +405,9 @@ impl Setup<'_> {
             plan.done("The owner's iMessage addresses are saved.");
         }
         if granted && status["connected"] != true {
-            let reason = texts(&status["missing"]).into_iter().find(|m| !m.starts_with("Start SwB Companion"));
+            let reason = texts(&status["missing"]).into_iter().find(|m| !m.starts_with("Start crabwire Companion"));
             plan.next(Step::person(reason.unwrap_or_else(|| {
-                "On the Mac, open System Settings, Privacy & Security, Full Disk Access, and turn it on for SwB Companion."
+                "On the Mac, open System Settings, Privacy & Security, Full Disk Access, and turn it on for crabwire Companion."
                     .into()
             })));
         }
@@ -477,11 +477,11 @@ fn slack_app_link() -> String {
         "users:read",
     ];
     let manifest = json!({
-        "display_information": {"name": "SwB", "description": "Your agents in Slack"},
+        "display_information": {"name": "crabwire", "description": "Your agents in Slack"},
         "features": {
             "app_home": {"messages_tab_enabled": true, "messages_tab_read_only_enabled": false},
-            "bot_user": {"display_name": "SwB", "always_online": true},
-            "slash_commands": [{"command": "/swb", "description": "Choose who answers here", "should_escape": false}],
+            "bot_user": {"display_name": "crabwire", "always_online": true},
+            "slash_commands": [{"command": "/crabwire", "description": "Choose who answers here", "should_escape": false}],
         },
         "oauth_config": {"scopes": {"bot": bot, "user": user}},
         "settings": {

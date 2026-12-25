@@ -68,10 +68,10 @@ docker exec crabwire crabwire login-link
 
 The second command prints a one-time link that works for five minutes. Run it again for a new one. With `compose.yaml` the commands are `docker compose up -d` and `docker compose exec crabwire crabwire login-link`.
 
-- The address is `http://localhost:8870` until `SWB_PUBLIC_URL` is set. Set it for a public HTTPS address, for another host port, and on every hosting platform.
+- The address is `http://localhost:8870` until `CRABWIRE_PUBLIC_URL` is set. Set it for a public HTTPS address, for another host port, and on every hosting platform.
 - The program runs as user 65532. A named volume needs no preparation; a host directory mounted at `/data` must be writable by that user.
 - The owner key is created in `/data` on first start, so the volume holds secrets.
-- Put a configuration file at `/data/config/swb.yaml` or mount it at `/config/swb.yaml`.
+- Put a configuration file at `/data/config/crabwire.yaml` or mount it at `/config/crabwire.yaml`.
 - The image has no shell and no Git, so memory backup to a Git repository does not work in it.
 - The health check runs `crabwire status`.
 

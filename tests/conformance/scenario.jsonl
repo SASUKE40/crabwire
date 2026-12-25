@@ -3,7 +3,7 @@
 {"path":"/.well-known/oauth-protected-resource"}
 {"path":"/.well-known/oauth-protected-resource/mcp"}
 {"path":"/.well-known/oauth-authorization-server"}
-{"path":"/.well-known/swb-webhook-keys"}
+{"path":"/.well-known/crabwire-webhook-keys"}
 {"path":"/inbox/poll?timeout=1","name":"poll no auth"}
 {"path":"/inbox/poll?timeout=1","as":"claude","name":"poll claude"}
 {"path":"/connect","method":"POST","body":{"code":"nope"},"name":"bad pairing code"}
@@ -122,7 +122,7 @@
 {"tool":"visibility_set","as":"claude","args":{"resource":"target:codex","visibility":"shared"},"name":"visibility_set as agent"}
 {"tool":"modes_status","as":"owner"}
 {"tool":"space_mode","as":"owner","args":{"block":"github","space":"acme/app","mode":"assist"}}
-{"tool":"swb_guide","as":"claude"}
+{"tool":"crabwire_guide","as":"claude"}
 {"tool":"secrets_get","as":"claude"}
 {"tool":"connect_code","as":"owner","args":{"agent":"helper","project":"example"},"save":{"code":"data.code"}}
 {"path":"/connect","method":"POST","body":{"code":"$code"},"name":"redeem code"}

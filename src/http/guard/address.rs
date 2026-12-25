@@ -53,7 +53,7 @@ pub fn label(ip: IpAddr) -> String {
 }
 
 pub fn trusted_networks(cfg: &Config) -> Vec<IpNet> {
-    let from_env = || cfg.env("SWB_TRUSTED_PROXIES").map(|s| s.split(',').map(str::to_string).collect());
+    let from_env = || cfg.env("CRABWIRE_TRUSTED_PROXIES").map(|s| s.split(',').map(str::to_string).collect());
     let one = || cfg.str("trusted_proxies").map(|s| vec![s.to_string()]);
     let entries: Vec<String> = cfg.strings("trusted_proxies").or_else(one).or_else(from_env).unwrap_or_default();
     let network = |s: &str| s.parse().ok().or_else(|| s.parse::<IpAddr>().ok().map(IpNet::from));
@@ -177,10 +177,10 @@ mod tests {
             let headers = HeaderMap::from_iter([(header::HOST, host.parse().unwrap())]);
             base_for(&app, &headers, &Uri::from_static("/")).unwrap()
         };
-        assert_eq!(base("SWB.example.com:443"), "https://swb.example.com");
+        assert_eq!(base("CRABWIRE.example.com:443"), "https://crabwire.example.com");
         assert_eq!(base("alias.example.com:8443"), "https://alias.example.com:8443");
-        assert_eq!(base("alias.example.com"), "https://swb.example.com");
-        assert_eq!(base("evil.example/x"), "https://swb.example.com");
+        assert_eq!(base("alias.example.com"), "https://crabwire.example.com");
+        assert_eq!(base("evil.example/x"), "https://crabwire.example.com");
         let local = App::for_tests(test_config(json!({"public_url": "http://localhost:8870"})));
         let headers = HeaderMap::from_iter([(header::HOST, "127.0.0.1:8870".parse().unwrap())]);
         assert_eq!(base_for(&local, &headers, &Uri::from_static("/")).unwrap(), "http://127.0.0.1:8870");

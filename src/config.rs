@@ -204,8 +204,8 @@ impl Config {
             }
             Address::Pending => return Ok(()),
         }
-        if self.env("SWB_DEPLOY_PLATFORM").is_some() && self.public_url().is_none() {
-            return Err(error("Set SWB_PUBLIC_URL to the public address of this deployment."));
+        if self.env("CRABWIRE_DEPLOY_PLATFORM").is_some() && self.public_url().is_none() {
+            return Err(error("Set CRABWIRE_PUBLIC_URL to the public address of this deployment."));
         }
         check::addresses(self)
     }
@@ -233,12 +233,12 @@ impl Config {
     }
 
     fn settle_data_dir(&mut self, dir: &Path, named: bool, cwd: &Path) -> Result<()> {
-        let names = ["SWB_DATA_DIR", "SWB_DATA", "SWB_DEFAULT_DATA_DIR"];
+        let names = ["CRABWIRE_DATA_DIR", "CRABWIRE_DATA", "CRABWIRE_DEFAULT_DATA_DIR"];
         let chosen = self.str("data_dir").or_else(|| names.iter().find_map(|n| self.env(n)));
         let data = match chosen {
             Some(path) => dir.join(expand_home(path.trim(), &self.env)),
-            None if self.env("SWB_DEPLOY_PLATFORM").is_some() => {
-                return Err(error("Set SWB_DATA_DIR to a directory that survives restarts."));
+            None if self.env("CRABWIRE_DEPLOY_PLATFORM").is_some() => {
+                return Err(error("Set CRABWIRE_DATA_DIR to a directory that survives restarts."));
             }
             None => self.default_data_dir(dir, named, cwd),
         };
@@ -271,7 +271,7 @@ impl Config {
 
     /// Port of `up` and of the default URL of client commands.
     pub fn port(&self) -> Result<u16> {
-        self.port_from(&["PORT", "SWB_PORT"], 8870)
+        self.port_from(&["PORT", "CRABWIRE_PORT"], 8870)
     }
     /// Port from the first of these variables that is set.
     pub fn port_from(&self, names: &[&str], default: u16) -> Result<u16> {
@@ -281,7 +281,7 @@ impl Config {
     }
     /// Bind address from the environment.
     pub fn host(&self) -> String {
-        self.env("SWB_HOST").or(self.env("SWB_DEFAULT_HOST")).unwrap_or("127.0.0.1").trim().to_string()
+        self.env("CRABWIRE_HOST").or(self.env("CRABWIRE_DEFAULT_HOST")).unwrap_or("127.0.0.1").trim().to_string()
     }
 
     /// The instance time zone.
@@ -351,11 +351,11 @@ impl Config {
             _ => dir,
         }
     }
-    /// Static bearer keys by agent name (`SWB_KEY_CLAUDE_CODE` is `claude-code`).
+    /// Static bearer keys by agent name (`CRABWIRE_KEY_CLAUDE_CODE` is `claude-code`).
     pub fn static_keys(&self) -> BTreeMap<String, String> {
         self.env
             .iter()
-            .filter_map(|(k, v)| Some((k.strip_prefix("SWB_KEY_")?.to_lowercase().replace('_', "-"), v.trim())))
+            .filter_map(|(k, v)| Some((k.strip_prefix("CRABWIRE_KEY_")?.to_lowercase().replace('_', "-"), v.trim())))
             .filter(|(name, key)| !name.is_empty() && !key.is_empty())
             .map(|(name, key)| (name, key.to_string()))
             .collect()
@@ -396,7 +396,7 @@ impl Config {
     }
 }
 
-/// The directory that holds `config/swb.yaml`, or the file's own directory when it is not in one named `config`.
+/// The directory that holds `config/crabwire.yaml`, or the file's own directory when it is not in one named `config`.
 fn instance_of(file: &Path) -> Option<PathBuf> {
     let parent = file.parent()?;
     Some(if parent.ends_with("config") { parent.parent()? } else { parent }.to_path_buf())
@@ -406,10 +406,10 @@ fn instance_of(file: &Path) -> Option<PathBuf> {
 #[doc(hidden)]
 pub fn test_config(mut root: Value) -> Config {
     if root.get("public_url").is_none() {
-        root["public_url"] = json!("https://swb.example.com");
+        root["public_url"] = json!("https://crabwire.example.com");
     }
     let env = ["owner", "claude", "codex"]
-        .map(|n| (format!("SWB_KEY_{}", n.to_uppercase()), format!("{n}-key-0123456789-0123456789")));
+        .map(|n| (format!("CRABWIRE_KEY_{}", n.to_uppercase()), format!("{n}-key-0123456789-0123456789")));
     Config::from_value(root, env.into())
 }
 

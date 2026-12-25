@@ -53,7 +53,7 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 pub fn valid_key(key: &str) -> bool {
-    key.strip_prefix("swbd_")
+    key.strip_prefix("cwd_")
         .is_some_and(|k| k.len() == 43 && k.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)))
 }
 
@@ -71,9 +71,9 @@ impl Pairing {
     }
 }
 
-/// `$SWB_COMPANION_HOME`, else the platform's place for it.
+/// `$CRABWIRE_COMPANION_HOME`, else the platform's place for it.
 pub fn default_dir() -> PathBuf {
-    match std::env::var_os("SWB_COMPANION_HOME").filter(|v| !v.is_empty()) {
+    match std::env::var_os("CRABWIRE_COMPANION_HOME").filter(|v| !v.is_empty()) {
         Some(dir) => absolute(&expand_home(&dir.to_string_lossy())),
         None => standard_dir(),
     }
@@ -83,9 +83,9 @@ pub fn default_dir() -> PathBuf {
 pub fn standard_dir() -> PathBuf {
     if cfg!(windows) {
         let base = std::env::var_os("APPDATA").filter(|v| !v.is_empty()).map(PathBuf::from);
-        return base.unwrap_or_else(|| home().join("AppData").join("Roaming")).join("swb");
+        return base.unwrap_or_else(|| home().join("AppData").join("Roaming")).join("crabwire");
     }
-    home().join(".config").join("swb")
+    home().join(".config").join("crabwire")
 }
 
 /// `$XDG_CONFIG_HOME` when absolute, else `~/.config`.
@@ -359,7 +359,7 @@ pub(crate) fn sample(url: &str) -> Pairing {
     Pairing {
         url: url.into(),
         companion_id: format!("cmp_{}", "0a".repeat(12)),
-        device_key: format!("swbd_{}", "k".repeat(43)),
+        device_key: format!("cwd_{}", "k".repeat(43)),
         enabled_caps: vec!["notify".into(), "future-cap".into(), "muse".into()],
         drop_dir: "/tmp/drop".into(),
         mcp_servers: vec![],
@@ -375,8 +375,8 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, PathBuf, Pairing) {
         let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("swb");
-        let pairing = sample("https://swb.example.com");
+        let dir = root.path().join("crabwire");
+        let pairing = sample("https://crabwire.example.com");
         save(&dir, &pairing).unwrap();
         (root, dir, pairing)
     }
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(fs::metadata(dir.join(FILE)).unwrap().mode() & 0o777, 0o600);
         assert!(save(&dir, &pairing).unwrap_err().message.contains("disconnect"));
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no temporary file is left");
-        assert!(!format!("{pairing:?}").contains("swbd_"));
+        assert!(!format!("{pairing:?}").contains("cwd_"));
     }
 
     #[test]
@@ -436,7 +436,7 @@ mod tests {
     fn clear_leaves_another_pairing_alone() {
         let (_root, dir, mut pairing) = setup();
         let mut other = pairing.clone();
-        other.device_key = format!("swbd_{}", "z".repeat(43));
+        other.device_key = format!("cwd_{}", "z".repeat(43));
         assert!(!clear(&dir, &other).unwrap());
         assert!(dir.join(FILE).exists());
         pairing.name = Some("renamed".into());

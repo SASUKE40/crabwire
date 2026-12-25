@@ -26,8 +26,8 @@ async fn an_mcp_client_needs_a_name_first() {
     let app = app_with(json!({}));
     let out = ask(&app, &owner(), json!({"what": " MCP-Client "})).await.unwrap();
     assert_eq!((&out["what"], &out["complete"]), (&json!("mcp-client"), &json!(false)));
-    assert_eq!(out["done"], json!(["MCP URL: https://swb.example.com/mcp.", "OAuth sign-in: available."]));
-    assert_eq!(out["guide"], json!({"prompt": "setup-mcp-client", "resource": "swb://setup/mcp-client"}));
+    assert_eq!(out["done"], json!(["MCP URL: https://crabwire.example.com/mcp.", "OAuth sign-in: available."]));
+    assert_eq!(out["guide"], json!({"prompt": "setup-mcp-client", "resource": "crabwire://setup/mcp-client"}));
     let step = &out["next"][0];
     assert_eq!(step["by"], "you");
     assert_eq!(
@@ -39,24 +39,24 @@ async fn an_mcp_client_needs_a_name_first() {
     assert_eq!(out["next"][0]["call"]["tool"], "connect_code");
     assert_eq!(out["next"][0]["call"]["arguments"]["agent"], "laptop");
     let text = out.to_string();
-    assert!(text.contains("https://swb.example.com/connect") && text.contains("<key>"));
+    assert!(text.contains("https://crabwire.example.com/connect") && text.contains("<key>"));
 }
 
 #[tokio::test]
 async fn coding_agents_sign_in_where_they_can() {
     let app = app_with(json!({"public_url": "http://localhost:8787"}));
     let codex = ask(&app, &owner(), json!({"what": "coding-agent", "choose": {"agent": "codex"}})).await.unwrap();
-    assert_eq!(codex["next"][0]["snippet"], "[mcp_servers.swb]\nurl = \"http://localhost:8787/mcp\"");
-    assert!(codex["next"][1]["do"].as_str().unwrap().contains("codex mcp login swb"));
+    assert_eq!(codex["next"][0]["snippet"], "[mcp_servers.crabwire]\nurl = \"http://localhost:8787/mcp\"");
+    assert!(codex["next"][1]["do"].as_str().unwrap().contains("codex mcp login crabwire"));
     assert_eq!(codex["complete"], false);
 
     let claude = ask(&app, &owner(), json!({"what": "claude-code"})).await.unwrap();
     assert_eq!(claude["what"], "coding-agent");
-    let command = "claude mcp add --transport http --scope user swb http://localhost:8787/mcp";
+    let command = "claude mcp add --transport http --scope user crabwire http://localhost:8787/mcp";
     assert_eq!(claude["next"][0]["snippet"], command);
 
     // Over plain HTTP elsewhere there is no sign-in, so a key it is.
-    let app = app_with(json!({"public_url": "http://swb.lan"}));
+    let app = app_with(json!({"public_url": "http://crabwire.lan"}));
     let codex = ask(&app, &owner(), json!({"what": "coding-agent", "choose": {"agent": "codex"}})).await.unwrap();
     assert_eq!(codex["next"][0]["call"]["tool"], "connect_code");
     let gemini = ask(&app, &owner(), json!({"what": "gemini-cli"})).await.unwrap();
@@ -65,19 +65,19 @@ async fn coding_agents_sign_in_where_they_can() {
 
 #[tokio::test]
 async fn hosted_apps_need_a_public_address() {
-    for url in ["http://localhost:8787", "http://swb.lan"] {
+    for url in ["http://localhost:8787", "http://crabwire.lan"] {
         let out = ask(&app_with(json!({"public_url": url})), &owner(), json!({"what": "chatgpt"})).await.unwrap();
         assert_eq!(out["next"].as_array().unwrap().len(), 1);
         assert!(out["next"][0]["do"].as_str().unwrap().contains("HTTPS"));
     }
     let out = ask(&app_with(json!({})), &owner(), json!({"what": "chatgpt"})).await.unwrap();
-    assert_eq!(out["next"][0]["snippet"], "https://swb.example.com/mcp");
+    assert_eq!(out["next"][0]["snippet"], "https://crabwire.example.com/mcp");
 }
 
 #[tokio::test]
 async fn openclaw_reads_the_key_from_its_environment() {
     let out = ask(&app_with(json!({})), &owner(), json!({"what": "openclaw"})).await.unwrap();
-    assert!(out.to_string().contains("Bearer ${SWB_KEY}"));
+    assert!(out.to_string().contains("Bearer ${CRABWIRE_KEY}"));
     assert_eq!(out["next"][0]["call"]["arguments"], json!({"agent": "openclaw", "client": "openclaw"}));
 }
 
@@ -161,7 +161,7 @@ fn every_kind_has_a_guide_and_a_plan() {
 
 /// An app with these blocks and environment variables.
 fn app_env(blocks: Value, env: &[(&str, &str)]) -> SharedApp {
-    let root = json!({"public_url": "https://swb.example.com", "blocks": blocks});
+    let root = json!({"public_url": "https://crabwire.example.com", "blocks": blocks});
     App::for_tests(config::Config::from_value(root, env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()))
 }
 
@@ -266,7 +266,7 @@ async fn github_asks_for_secret_and_credential() {
     let app = app_env(json!({"github": {}}), &[]);
     let out = ask(&app, &owner(), json!({"what": "github"})).await.unwrap();
     assert_eq!(page(&out["next"][0])["fields"], json!(["GITHUB_WEBHOOK_SECRET"]));
-    assert_eq!(out["next"][1]["snippet"], "https://swb.example.com/github/webhook");
+    assert_eq!(out["next"][1]["snippet"], "https://crabwire.example.com/github/webhook");
     assert_eq!(page(&out["next"][2])["fields"], json!(["GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY"]));
 
     let env = [("GITHUB_WEBHOOK_SECRET", "0123456789abcdef"), ("GITHUB_TOKEN", "ghp_0123456789abcdef")];

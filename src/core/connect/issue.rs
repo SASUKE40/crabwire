@@ -229,7 +229,7 @@ pub fn redact(text: &str) -> String {
                 "$1[secret]",
             ),
             (
-                r"\b(?:swb_|sk-|sk_|pk_|rk_|xox[a-z]-|xapp-|xoxe\.|gh[pousr]_|github_pat_|glpat-|capy_|whsec_|AKIA|AIza|ya29\.|npm_|hf_)[A-Za-z0-9._-]{8,}",
+                r"\b(?:crabwire_|sk-|sk_|pk_|rk_|xox[a-z]-|xapp-|xoxe\.|gh[pousr]_|github_pat_|glpat-|capy_|whsec_|AKIA|AIza|ya29\.|npm_|hf_)[A-Za-z0-9._-]{8,}",
                 "[secret]",
             ),
             (r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*", "[secret]"),
@@ -308,12 +308,12 @@ mod tests {
     #[test]
     fn redacts_secrets_and_people() {
         for (text, gone) in [
-            ("key swb_AbCdEf0123456789xyz", "AbCdEf"),
+            ("key crabwire_AbCdEf0123456789xyz", "AbCdEf"),
             ("Authorization: Bearer abc.def-ghi_jkl", "ghi_jkl"),
             (concat!("SLACK_BOT_TOKEN=xoxb-", "1-2-abcdefgh"), "abcdefgh"),
             ("{\"password\": \"hunter2hunter2\"}", "hunter2"),
             ("https://me:pa55word@example.org/x", "pa55word"),
-            ("https://swb.example.com/claim/AbC123_def-456", "AbC123"),
+            ("https://crabwire.example.com/claim/AbC123_def-456", "AbC123"),
             ("mail jo.doe@example.org now", "jo.doe"),
             ("call +49 170 1234567", "1234567"),
             ("/home/jodoe/.config and C:\\Users\\jodoe\\x", "jodoe"),
@@ -335,7 +335,7 @@ mod tests {
         let out = draft(&app, &who, fields()).unwrap();
         let id = out["draft_id"].as_str().unwrap();
         assert!(id.starts_with("ir_"));
-        assert_eq!(out["review_url"], format!("https://swb.example.com/settings?report={id}"));
+        assert_eq!(out["review_url"], format!("https://crabwire.example.com/settings?report={id}"));
         assert_eq!((&out["fields"]["title"], &out["trimmed"]), (&json!("Send fails"), &json!(false)));
         let url = url::Url::parse(out["issue_url"].as_str().unwrap()).unwrap();
         assert!(url.query_pairs().any(|(k, v)| k == "title" && v == "Send fails"));

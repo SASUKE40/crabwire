@@ -1,8 +1,8 @@
 {
-  "name": "swb",
-  "displayName": "SwB",
+  "name": "crabwire",
+  "displayName": "crabwire",
   "version": "0.1.0",
-  "description": "Receive SwB messages in a running Claude Code session and answer them.",
+  "description": "Receive crabwire messages in a running Claude Code session and answer them.",
   "author": {
     "name": "crabwire"
   },
@@ -11,13 +11,13 @@
   "userConfig": {
     "url": {
       "type": "string",
-      "title": "SwB URL",
-      "description": "Address of your SwB server. Leave it empty after `crabwire channel-pair`.",
+      "title": "crabwire URL",
+      "description": "Address of your crabwire server. Leave it empty after `crabwire channel-pair`.",
       "default": ""
     },
     "key": {
       "type": "string",
-      "title": "SwB key",
+      "title": "crabwire key",
       "description": "Key that may read this agent's inbox. Leave it empty after `crabwire channel-pair`.",
       "default": "",
       "sensitive": true
@@ -25,8 +25,8 @@
   },
   "channels": [
     {
-      "server": "swb",
-      "displayName": "SwB"
+      "server": "crabwire",
+      "displayName": "crabwire"
     }
   ]
 }

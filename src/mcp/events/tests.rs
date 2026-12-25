@@ -241,7 +241,7 @@ async fn delivers_a_signed_event_once() {
 
     let (headers, body) = f.got().remove(0);
     let event_id = headers["webhook-id"].to_str().unwrap();
-    assert!(event_id.starts_with("swb_evt_") && event_id.len() == 32);
+    assert!(event_id.starts_with("crabwire_evt_") && event_id.len() == "crabwire_evt_".len() + 24);
     let want = format!(
         "{{\"cursor\":\"msg_4182\",\"data\":{{\"conversation\":\"h_0f3a9c1be27d4456\",\"kind\":\"message\",\
          \"mailbox_id\":\"codex\",\"message_id\":\"msg_4182\"}},\"eventId\":\"{event_id}\",\

@@ -14,7 +14,7 @@ struct Case {
 impl Case {
     fn new(yaml: &str) -> Self {
         let case = Self { dir: tempfile::tempdir().unwrap(), env: Env::new() };
-        if yaml.is_empty() { case } else { case.file("config/swb.yaml", yaml) }
+        if yaml.is_empty() { case } else { case.file("config/crabwire.yaml", yaml) }
     }
     fn file(self, name: &str, text: &str) -> Self {
         let path = self.dir.path().join(name);
@@ -53,17 +53,17 @@ fn overlays_merge_maps_and_replace_everything_else() {
     assert!(cfg.get("branding").is_none());
     assert_eq!(cfg.u64("turn_cap", 200), 9);
 
-    let case = case.file("other.yaml", "turn_cap: 3\n").var("SWB_OVERLAY", "other.yaml");
+    let case = case.file("other.yaml", "turn_cap: 3\n").var("CRABWIRE_OVERLAY", "other.yaml");
     assert_eq!(case.load().u64("turn_cap", 200), 3);
-    let message = case.var("SWB_OVERLAY", "gone.yaml").fail();
-    assert!(message.contains("SWB_OVERLAY"), "{message}");
+    let message = case.var("CRABWIRE_OVERLAY", "gone.yaml").fail();
+    assert!(message.contains("CRABWIRE_OVERLAY"), "{message}");
 }
 
 #[test]
 fn broken_files_are_named_but_not_quoted() {
     for text in ["secret-word: [", "- secret-word", "secret-word"] {
         let message = Case::new(text).fail();
-        assert!(message.contains("swb.yaml") && !message.contains("secret-word"), "{message}");
+        assert!(message.contains("crabwire.yaml") && !message.contains("secret-word"), "{message}");
     }
     assert_eq!(names(&Case::new("# nothing here\n").load()), ["mcp", "webhook"]);
 }
@@ -73,7 +73,7 @@ fn files_are_found_in_order() {
     let case = Case::new("turn_cap: 1\n").file("elsewhere/custom.yaml", "turn_cap: 2\n");
     let named = case.dir.path().join("elsewhere/custom.yaml");
     let mut env = case.env.clone();
-    env.insert("SWB_CONFIG".into(), named.to_str().unwrap().into());
+    env.insert("CRABWIRE_CONFIG".into(), named.to_str().unwrap().into());
     let cfg = Config::load_from(&Options::default(), &env, case.dir.path()).unwrap();
     assert_eq!((cfg.u64("turn_cap", 0), cfg.dir.as_deref()), (2, named.parent()));
     let options = Options { dir: Some(".".into()), ..Default::default() };
@@ -85,7 +85,7 @@ fn files_are_found_in_order() {
 
 #[test]
 fn public_url_rules() {
-    let url = |yaml: &str, env: &str| Case::new(yaml).var("SWB_PUBLIC_URL", env).load().public_url();
+    let url = |yaml: &str, env: &str| Case::new(yaml).var("CRABWIRE_PUBLIC_URL", env).load().public_url();
     let set = |s: &str| Some(s.to_string());
     assert_eq!(url("version: 2\n", " https://a.example.com// "), set("https://a.example.com"));
     assert_eq!(url("public_url: https://b.example.com/\n", "https://a.example.com"), set("https://b.example.com"));
@@ -108,7 +108,7 @@ fn public_url_rules() {
             .contains("must not repeat")
     );
 
-    let rp = |rp: &str| format!("public_url: https://swb.example.com\nauth: {{passkey_rp_id: {rp}}}\n");
+    let rp = |rp: &str| format!("public_url: https://crabwire.example.com\nauth: {{passkey_rp_id: {rp}}}\n");
     assert_eq!(Case::new(&rp("Example.com")).load().str("auth.passkey_rp_id"), Some("example.com"));
     for bad in ["localhost", "ample.com", "other.org"] {
         assert!(Case::new(&rp(bad)).fail().starts_with("auth.passkey_rp_id"));
@@ -138,22 +138,22 @@ fn local_address() {
 
 #[test]
 fn static_keys_and_old_names() {
-    let case = Case::new("").var("SWB_KEY_CLAUDE_CODE", KEY).var("SWITCHBOARD_KEY_OWNER", KEY);
+    let case = Case::new("").var("CRABWIRE_KEY_CLAUDE_CODE", KEY).var("SWITCHBOARD_KEY_OWNER", KEY);
     let keys = case.load().static_keys();
     assert_eq!(keys.into_keys().collect::<Vec<_>>(), ["claude-code", "owner"]);
-    let message = case.var("SWB_KEY_CODEX", &KEY[1..]).fail();
-    assert!(message.starts_with("SWB_KEY_CODEX") && !message.contains(&KEY[1..]), "{message}");
+    let message = case.var("CRABWIRE_KEY_CODEX", &KEY[1..]).fail();
+    assert!(message.starts_with("CRABWIRE_KEY_CODEX") && !message.contains(&KEY[1..]), "{message}");
 }
 
 #[test]
 fn ports() {
     let port = |vars: &[(&str, &str)]| {
-        let case = vars.iter().fold(Case::new(""), |c, (k, v)| c.var(k, v)).file(".env", "SWB_PORT=7001\n");
+        let case = vars.iter().fold(Case::new(""), |c, (k, v)| c.var(k, v)).file(".env", "CRABWIRE_PORT=7001\n");
         case.load().port().map_err(|e| e.message)
     };
     assert_eq!(port(&[]), Ok(7001));
     assert_eq!(port(&[("PORT", "7002")]), Ok(7002));
-    assert_eq!(port(&[("SWB_PORT", "7003")]), Ok(7003));
+    assert_eq!(port(&[("CRABWIRE_PORT", "7003")]), Ok(7003));
     for bad in ["0", "70000", "x"] {
         assert_eq!(port(&[("PORT", bad)]), Err("PORT must be a port number from 1 to 65535.".into()));
     }
@@ -175,11 +175,11 @@ fn env_files_can_be_left_out() {
 #[test]
 fn setup_codes() {
     for good in ["ab".repeat(32), format!("{}=", "A".repeat(43))] {
-        Case::new("").var("SWB_SETUP_CODE", &good).load();
+        Case::new("").var("CRABWIRE_SETUP_CODE", &good).load();
     }
     for bad in ["", "AB", &"AB".repeat(32), &"A".repeat(44)] {
-        let message = Case::new("").var("SWB_SETUP_CODE", bad).fail();
-        assert!(message.starts_with("SWB_SETUP_CODE must"), "{message}");
+        let message = Case::new("").var("CRABWIRE_SETUP_CODE", bad).fail();
+        assert!(message.starts_with("CRABWIRE_SETUP_CODE must"), "{message}");
     }
 }
 
@@ -271,11 +271,11 @@ fn access_from_the_environment() {
     let case = Case::new("")
         .var("CLOUDFLARE_ACCESS_TEAM_DOMAIN", "https://Team.cloudflareaccess.com/")
         .var("CLOUDFLARE_ACCESS_AUD", "aud")
-        .var("SWB_OWNER_EMAILS", "Me@example.com, you@example.com");
+        .var("CRABWIRE_OWNER_EMAILS", "Me@example.com, you@example.com");
     let cfg = case.load();
     assert_eq!(cfg.str("auth.cloudflare_access.team_domain"), Some("team.cloudflareaccess.com"));
     assert_eq!(cfg.strings("auth.owner_emails").unwrap(), ["me@example.com", "you@example.com"]);
-    let cfg = case.file("config/swb.yaml", "auth: {cloudflare_access: null}\n").load();
+    let cfg = case.file("config/crabwire.yaml", "auth: {cloudflare_access: null}\n").load();
     assert!(cfg.get("auth.cloudflare_access").is_none());
     assert!(Case::new("").var("CLOUDFLARE_ACCESS_AUD", "x").fail().contains("both team_domain and aud"));
 }
@@ -307,14 +307,14 @@ fn version_one_files() {
 
 #[test]
 fn data_directories() {
-    let case = Case::new("").var("SWB_DEFAULT_DATA_DIR", "/c").var("HOME", "/home/me");
+    let case = Case::new("").var("CRABWIRE_DEFAULT_DATA_DIR", "/c").var("HOME", "/home/me");
     let root = case.dir.path().to_path_buf();
     assert_eq!(case.load().data_dir(), Path::new("/c"));
-    let case = case.var("SWB_DATA", "b");
+    let case = case.var("CRABWIRE_DATA", "b");
     assert_eq!(case.load().data_dir(), root.join("b"));
-    let case = case.var("SWB_DATA_DIR", "~/a");
+    let case = case.var("CRABWIRE_DATA_DIR", "~/a");
     assert_eq!(case.load().data_dir(), Path::new("/home/me/a"));
-    assert_eq!(case.file("config/swb.yaml", "data_dir: own\n").load().data_dir(), root.join("own"));
+    assert_eq!(case.file("config/crabwire.yaml", "data_dir: own\n").load().data_dir(), root.join("own"));
 
     let case = Case::new("");
     let home = tempfile::tempdir().unwrap();
@@ -333,21 +333,22 @@ fn data_directories() {
 
 #[test]
 fn hosted_platforms() {
-    let case = |platform: &str| Case::new("").var("SWB_DEPLOY_PLATFORM", platform).var("SWB_DATA_DIR", "/data");
+    let case =
+        |platform: &str| Case::new("").var("CRABWIRE_DEPLOY_PLATFORM", platform).var("CRABWIRE_DATA_DIR", "/data");
     assert_eq!(case("fly").var("FLY_APP_NAME", "hub").load().public_url().unwrap(), "https://hub.fly.dev");
     let render = case("render").var("RENDER_EXTERNAL_URL", "https://hub.onrender.com");
     assert_eq!(render.load().public_url().unwrap(), "https://hub.onrender.com");
     let railway = case("railway").var("RAILWAY_PUBLIC_DOMAIN", "hub.up.railway.app");
     assert_eq!(railway.load().public_url().unwrap(), "https://hub.up.railway.app");
     assert_eq!(
-        railway.var("SWB_PUBLIC_URL", "https://own.example.com").load().public_url().unwrap(),
+        railway.var("CRABWIRE_PUBLIC_URL", "https://own.example.com").load().public_url().unwrap(),
         "https://own.example.com"
     );
     for platform in ["fly", "koyeb", "compose"] {
-        assert!(case(platform).fail().contains("SWB_PUBLIC_URL"));
+        assert!(case(platform).fail().contains("CRABWIRE_PUBLIC_URL"));
     }
-    let no_data = Case::new("").var("SWB_DEPLOY_PLATFORM", "fly").var("FLY_APP_NAME", "hub");
-    assert!(no_data.fail().contains("SWB_DATA_DIR"));
+    let no_data = Case::new("").var("CRABWIRE_DEPLOY_PLATFORM", "fly").var("FLY_APP_NAME", "hub");
+    assert!(no_data.fail().contains("CRABWIRE_DATA_DIR"));
 }
 
 #[test]

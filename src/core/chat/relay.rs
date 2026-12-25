@@ -176,7 +176,7 @@ impl Relay<'_> {
         if let Some(target) = dir.lookup(&format!("agent:{agent}")) {
             return super::persona_of(dir, target);
         }
-        let name = [self.at("target_name"), agent, "swb"].into_iter().find(|n| !n.is_empty()).unwrap_or_default();
+        let name = [self.at("target_name"), agent, "crabwire"].into_iter().find(|n| !n.is_empty()).unwrap_or_default();
         Persona {
             address: self.at("target_address").into(),
             slug: name.into(),
@@ -202,7 +202,7 @@ async fn publish(app: &SharedApp, transport: &dyn Transport, space: &super::Spac
         && !allowed(root)?
     {
         return Err(Error::rate_limited(format!(
-            "The loop guard stopped this post: the thread already has {} posts from SwB in the last hour.",
+            "The loop guard stopped this post: the thread already has {} posts from crabwire in the last hour.",
             space.bot_posts_per_hour
         )));
     }

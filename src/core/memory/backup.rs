@@ -32,11 +32,11 @@ use tokio::process::Command;
 use url::Url;
 
 /// Reserved name, so `secrets_get` never returns it.
-const CREDENTIAL: &str = "SWB_INTERNAL_MEMORY_BACKUP";
+const CREDENTIAL: &str = "CRABWIRE_INTERNAL_MEMORY_BACKUP";
 const NOTICE: &str = "memory-backup";
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const RETRY_SECONDS: [f64; 4] = [60.0, 300.0, 900.0, 3600.0];
-const WORK_BRANCH: &str = "refs/heads/swb-backup";
+const WORK_BRANCH: &str = "refs/heads/crabwire-backup";
 const PROTOCOLS: &str = if cfg!(test) { "https:ssh:file" } else { "https:ssh" };
 
 static SSH_REMOTE: LazyLock<Regex> = LazyLock::new(|| {
@@ -71,8 +71,8 @@ impl Default for State {
             enabled: false,
             remote: String::new(),
             branch: "main".into(),
-            author_name: "SwB".into(),
-            author_email: "swb@localhost".into(),
+            author_name: "crabwire".into(),
+            author_email: "crabwire@localhost".into(),
             last_success_at: None,
             last_attempt_at: None,
             last_commit: None,
@@ -309,7 +309,7 @@ fn failure(text: impl Into<String>) -> Error {
 
 fn changed() -> Error {
     failure(
-        "The remote branch changed outside SwB. Call memory_backup_restore to take in what is there, or choose another \
+        "The remote branch changed outside crabwire. Call memory_backup_restore to take in what is there, or choose another \
          branch.",
     )
 }
@@ -522,7 +522,7 @@ impl Git {
     }
 
     async fn fetch(&self, state: &State) -> Result<()> {
-        let from = format!("+refs/heads/{}:refs/swb/remote", state.branch);
+        let from = format!("+refs/heads/{}:refs/crabwire/remote", state.branch);
         self.run(&["fetch", "-q", "--no-tags", "--", &state.remote, &from]).await?;
         Ok(())
     }
@@ -536,9 +536,9 @@ impl Git {
                 return Ok(found);
             }
         }
-        let from = format!("+{name}:refs/swb/ref");
+        let from = format!("+{name}:refs/crabwire/ref");
         self.run(&["fetch", "-q", "--no-tags", "--", &state.remote, &from]).await.map_err(|_| unknown())?;
-        self.line(&["rev-parse", "-q", "--verify", "refs/swb/ref^{commit}"]).await.map_err(|_| unknown())
+        self.line(&["rev-parse", "-q", "--verify", "refs/crabwire/ref^{commit}"]).await.map_err(|_| unknown())
     }
 
     /// An empty repository, for a remote without the branch.

@@ -1,14 +1,14 @@
 {
   "mcpServers": {
-    "swb": {
+    "crabwire": {
       "command": "crabwire",
       "args": [
         "channel"
       ],
       "env": {
-        "SWB_URL": "${user_config.url}",
-        "SWB_KEY": "${user_config.key}",
-        "SWB_CHANNEL_STATE": "${CLAUDE_PLUGIN_DATA}"
+        "CRABWIRE_URL": "${user_config.url}",
+        "CRABWIRE_KEY": "${user_config.key}",
+        "CRABWIRE_CHANNEL_STATE": "${CLAUDE_PLUGIN_DATA}"
       }
     }
   }

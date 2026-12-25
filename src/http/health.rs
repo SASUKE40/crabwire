@@ -21,7 +21,7 @@ pub fn routes() -> Router<SharedApp> {
 
 /// Release label for people and clients.
 pub fn version(app: &SharedApp) -> &str {
-    app.cfg.env("SWB_RELEASE").unwrap_or(env!("CARGO_PKG_VERSION"))
+    app.cfg.env("CRABWIRE_RELEASE").unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
 async fn healthz(State(app): State<SharedApp>, Extension(ClientIp(ip)): Extension<ClientIp>, parts: Parts) -> Response {

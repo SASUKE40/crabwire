@@ -6,27 +6,27 @@ An instance is one directory.
 
 | Path | Mode | Content |
 | --- | --- | --- |
-| `config/swb.yaml` | 0644 | configuration |
+| `config/crabwire.yaml` | 0644 | configuration |
 | `config/local.yaml` | | optional local overlay |
 | `.env` | 0600 | owner key and other environment values |
 | `data/` | 0700 | database, key files, backups |
 
-In the data directory: the main database `swb.db`, key files (`claim-key`, `files-key`, `form-secret` and others, 0600), `owner-key` (hosted deployments only), `files/`, `backups/`, `.updates/`.
+In the data directory: the main database `crabwire.db`, key files (`claim-key`, `files-key`, `form-secret` and others, 0600), `owner-key` (hosted deployments only), `files/`, `backups/`, `.updates/`.
 Write every file atomically: temporary file in the same directory, then rename. Never follow a symbolic link when replacing a file.
 
 ## 2. Finding the configuration
 
 First match wins:
 
-1. Explicit instance directory (`--dir`): `<dir>/config/swb.yaml`.
-2. No `SWB_CONFIG` set and `<cwd>/config/swb.yaml` exists: that file.
-3. `SWB_CONFIG`.
-4. `config/swb.yaml`, `config/switchboard.yaml`, `/config/swb.yaml`, `/config/switchboard.yaml`.
+1. Explicit instance directory (`--dir`): `<dir>/config/crabwire.yaml`.
+2. No `CRABWIRE_CONFIG` set and `<cwd>/config/crabwire.yaml` exists: that file.
+3. `CRABWIRE_CONFIG`.
+4. `config/crabwire.yaml`, `config/switchboard.yaml`, `/config/crabwire.yaml`, `/config/switchboard.yaml`.
 5. None: run on defaults plus environment.
 
 The older file name `switchboard.yaml` is accepted with a log line that asks for a rename.
 
-**Overlay.** `SWB_OVERLAY`, else `local.yaml` beside the config file. A missing file named by `SWB_OVERLAY` is an error. A missing `local.yaml` is fine.
+**Overlay.** `CRABWIRE_OVERLAY`, else `local.yaml` beside the config file. A missing file named by `CRABWIRE_OVERLAY` is an error. A missing `local.yaml` is fine.
 Merge: maps merge key by key at every depth. Any other overlay value replaces the base value, lists and null included.
 
 **Errors.** Unreadable or invalid YAML, or a root that is not a mapping, is a config error. An empty file is an empty mapping. Never echo file content in an error.
@@ -35,42 +35,42 @@ A **config error** stops the command with a message on stderr. Exit code 2 for `
 
 ## 3. Environment variables
 
-Each `SWB_X` variable also has the older alias `SWITCHBOARD_X`. `SWB_X` wins when both are set. Log use of an old name once.
+Each `CRABWIRE_X` variable also has the older alias `SWITCHBOARD_X`. `CRABWIRE_X` wins when both are set. Log use of an old name once.
 
 | Variable | Meaning |
 | --- | --- |
-| `SWB_CONFIG`, `SWB_OVERLAY` | section 2 |
-| `SWB_DATA_DIR`, `SWB_DATA`, `SWB_DEFAULT_DATA_DIR` | data directory, section 4 |
-| `SWB_HOST`, `SWB_DEFAULT_HOST` | bind address; default `127.0.0.1` |
-| `PORT`, `SWB_PORT` | port. `swb up` and client commands: process `PORT` wins over `SWB_PORT`, default 8870. `swb serve` reads only `PORT`, default 8000 |
-| `SWB_PUBLIC_URL`, `PUBLIC_URL` | public URL when the config has no `public_url` key |
-| `SWB_KEY_<NAME>` | static bearer key for agent `<name>` (lowercase, `_` → `-`), at least 24 characters |
-| `SWB_KEY_OWNER` | the unrestricted owner key |
-| `SWB_OWNER_EMAILS` | comma-separated; used when `auth.owner_emails` is absent |
-| `SWB_TRUSTED_PROXIES` | comma-separated; used when `trusted_proxies` is absent |
-| `SWB_SETUP_CODE` | first-setup code (doc 20, section 9.5); a malformed value is a config error; removed from the environment after reading |
+| `CRABWIRE_CONFIG`, `CRABWIRE_OVERLAY` | section 2 |
+| `CRABWIRE_DATA_DIR`, `CRABWIRE_DATA`, `CRABWIRE_DEFAULT_DATA_DIR` | data directory, section 4 |
+| `CRABWIRE_HOST`, `CRABWIRE_DEFAULT_HOST` | bind address; default `127.0.0.1` |
+| `PORT`, `CRABWIRE_PORT` | port. `crabwire up` and client commands: process `PORT` wins over `CRABWIRE_PORT`, default 8870. `crabwire serve` reads only `PORT`, default 8000 |
+| `CRABWIRE_PUBLIC_URL`, `PUBLIC_URL` | public URL when the config has no `public_url` key |
+| `CRABWIRE_KEY_<NAME>` | static bearer key for agent `<name>` (lowercase, `_` → `-`), at least 24 characters |
+| `CRABWIRE_KEY_OWNER` | the unrestricted owner key |
+| `CRABWIRE_OWNER_EMAILS` | comma-separated; used when `auth.owner_emails` is absent |
+| `CRABWIRE_TRUSTED_PROXIES` | comma-separated; used when `trusted_proxies` is absent |
+| `CRABWIRE_SETUP_CODE` | first-setup code (doc 20, section 9.5); a malformed value is a config error; removed from the environment after reading |
 | `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, `CLOUDFLARE_ACCESS_AUD` | defaults for `auth.cloudflare_access` |
-| `SWB_DEPLOY_PLATFORM` | section 8 |
-| `SWB_COMPOSE_ORIGIN` | loopback origin that a container is reachable at from the host |
-| `SWB_RELEASE`, `GIT_COMMIT`, `SWB_REVISION`, `BUILD_DATE` | build labels for the version, health and about output |
+| `CRABWIRE_DEPLOY_PLATFORM` | section 8 |
+| `CRABWIRE_COMPOSE_ORIGIN` | loopback origin that a container is reachable at from the host |
+| `CRABWIRE_RELEASE`, `GIT_COMMIT`, `CRABWIRE_REVISION`, `BUILD_DATE` | build labels for the version, health and about output |
 | `LOG_LEVEL` | default `INFO` |
 
-An empty value usually counts as not set; an empty `SWB_SETUP_CODE` is an error. A `public_url` key in the config file always wins over the environment, also when it is empty or null.
+An empty value usually counts as not set; an empty `CRABWIRE_SETUP_CODE` is an error. A `public_url` key in the config file always wins over the environment, also when it is empty or null.
 
 **Stored credentials.** Where a block names an environment variable for a secret, a value saved through a claim link under the same name takes precedence.
 
 ## 4. Data directory
 
-First match: config `data_dir` → `SWB_DATA_DIR` → `SWB_DATA` → older aliases → `SWB_DEFAULT_DATA_DIR` → `<instance>/data`.
+First match: config `data_dir` → `CRABWIRE_DATA_DIR` → `CRABWIRE_DATA` → older aliases → `CRABWIRE_DEFAULT_DATA_DIR` → `<instance>/data`.
 
 - Without `--dir`, when `<instance>/data` does not exist but the older location `~/.local/share/switchboard` holds a database, use the older location and warn once per instance.
 - Without `--dir` and without a config file, use `./data`; when started from the bare home directory, use the older home location.
 - `~` is expanded.
-- Older database name `switchboard.db`: copy it to `switchboard.db.pre-swb-<UTC stamp>`, rename it to `swb.db`, and leave a symbolic link under the old name. A new implementation needs this only to import existing instances.
+- Older database name `switchboard.db`: copy it to `switchboard.db.pre-crabwire-<UTC stamp>`, rename it to `crabwire.db`, and leave a symbolic link under the old name. A new implementation needs this only to import existing instances.
 
 ## 5. Public URL
 
-Precedence: tunnel or `--public-url` → config `public_url` → `SWB_PUBLIC_URL` → `PUBLIC_URL`.
+Precedence: tunnel or `--public-url` → config `public_url` → `CRABWIRE_PUBLIC_URL` → `PUBLIC_URL`.
 
 - Trim spaces and trailing slashes.
 - Must be `https`, or `http` with a loopback host. No query, fragment, userinfo, backslash or port 0.
@@ -89,7 +89,7 @@ Unknown top-level keys are ignored unless noted.
 | --- | --- | --- |
 | `version` | see 6.6 | 1 or 2 |
 | `public_url`, `public_url_aliases`, `data_dir` | | above |
-| `branding` | `{display_name:"SwB", accent_color:"#64748b"}` | also `icon`, `logo_assets_dir`; color is `#RRGGBB`; strings not empty |
+| `branding` | `{display_name:"crabwire", accent_color:"#64748b"}` | also `icon`, `logo_assets_dir`; color is `#RRGGBB`; strings not empty |
 | `trusted_proxies` | `[]` | list of CIDR ranges; the word `cloudflare` expands to Cloudflare's published ranges |
 | `locale` | none | a supported language |
 | `timezone` | `UTC` | for audit days and digests |
@@ -193,7 +193,7 @@ Conversion:
 - All other keys stay the same.
 - A version 2 overlay can be merged over a converted version 1 base.
 
-`swb config migrate` prints the converted YAML on stdout. Comments are lost. Version 2 input is printed without change.
+`crabwire config migrate` prints the converted YAML on stdout. Comments are lost. Version 2 input is printed without change.
 
 ## 7. `.env` parser
 
@@ -207,7 +207,7 @@ Conversion:
 
 ## 8. Hosted deployments (summary)
 
-`SWB_DEPLOY_PLATFORM` = `fly`, `render`, `koyeb` or `railway` derives the public URL when none is set:
+`CRABWIRE_DEPLOY_PLATFORM` = `fly`, `render`, `koyeb` or `railway` derives the public URL when none is set:
 
 | Platform | Source |
 | --- | --- |
@@ -215,39 +215,39 @@ Conversion:
 | render | `RENDER_EXTERNAL_URL` |
 | koyeb, railway | `https://` + `KOYEB_PUBLIC_DOMAIN`, `RAILWAY_PUBLIC_DOMAIN` |
 
-- With no source, or with any other platform value (such as `compose`) and no public URL, stop with an error that asks for `SWB_PUBLIC_URL`.
+- With no source, or with any other platform value (such as `compose`) and no public URL, stop with an error that asks for `CRABWIRE_PUBLIC_URL`.
 - A data directory must be configured, because the key below has to survive a restart.
 - With no owner key in the environment, create `<data>/owner-key` (64 hex, private) on first start and reuse it. An invalid file is an error, not a reason to make a new key.
 
 ## 9. Command line
 
-Program name `swb`. With no arguments, print help. `swb --version` prints `swb <version>`.
+Program name `crabwire`. With no arguments, print help. `crabwire --version` prints `crabwire <version>`.
 
 ### 9.1 Conventions
 
-- Errors: `swb: <message>` on stderr. Exit codes: 0 success, 1 failure, 2 usage error (and configuration errors as in section 2).
+- Errors: `crabwire: <message>` on stderr. Exit codes: 0 success, 1 failure, 2 usage error (and configuration errors as in section 2).
 - `--dir` selects the instance directory; default is the current directory.
-- `--url` selects a server: `https`, or `http` with a loopback host. An empty path becomes `/mcp`. Default is `http://localhost:<port>/mcp`; the host is literal when `SWB_HOST` is `127.0.0.1` or `::1`.
-- Client commands use the owner key from the environment or `.env` (`SWB_KEY_OWNER`), or for a local URL the key file in the data directory. No key is an error.
+- `--url` selects a server: `https`, or `http` with a loopback host. An empty path becomes `/mcp`. Default is `http://localhost:<port>/mcp`; the host is literal when `CRABWIRE_HOST` is `127.0.0.1` or `::1`.
+- Client commands use the owner key from the environment or `.env` (`CRABWIRE_KEY_OWNER`), or for a local URL the key file in the data directory. No key is an error.
 - Never print the key. Replace it in server messages with `[redacted]`.
 - HTTP clients ignore proxy environment variables, and the claim and pairing calls refuse redirects.
 - 429 → `Slow down. Try again in N seconds.` (`1 second` in singular), or `Slow down. Try again shortly.` with no usable `Retry-After`.
-- A server that cannot be reached → a message to check that SwB runs, `--url` and the owner key.
+- A server that cannot be reached → a message to check that crabwire runs, `--url` and the owner key.
 
-### 9.2 `swb init [--public-url URL] [--force] [--dir DIR]`
+### 9.2 `crabwire init [--public-url URL] [--force] [--dir DIR]`
 
 1. Validate the URL and port first. A bad value leaves no files.
-2. If `config/swb.yaml` or `.env` exists and `--force` is absent: `<path> already exists; use --force to replace it.`, exit 1.
-3. Create `data/`, `config/swb.yaml` (`version: 2` and the public URL) and `.env` with `SWB_KEY_OWNER=<64 hex>`, plus `SWB_PORT` when the port is not 8870.
+2. If `config/crabwire.yaml` or `.env` exists and `--force` is absent: `<path> already exists; use --force to replace it.`, exit 1.
+3. Create `data/`, `config/crabwire.yaml` (`version: 2` and the public URL) and `.env` with `CRABWIRE_KEY_OWNER=<64 hex>`, plus `CRABWIRE_PORT` when the port is not 8870.
 4. Print the config path, where the key is, and the next command. Do not print the key.
 
 `--force` makes a new owner key, so the old one stops working.
 
-### 9.3 `swb up [--host H] [--public-url URL] [--tunnel cloudflare|tailscale] [--dir DIR]`
+### 9.3 `crabwire up [--host H] [--public-url URL] [--tunnel cloudflare|tailscale] [--dir DIR]`
 
 Runs the server in the foreground.
 
-- **First run** means no config file and no database. Then create the files of `init`, but keep the lines of an existing `.env` and reuse a `SWB_KEY_OWNER` from the environment. Save the public URL only when the user gave one; a tunnel address is not saved.
+- **First run** means no config file and no database. Then create the files of `init`, but keep the lines of an existing `.env` and reuse a `CRABWIRE_KEY_OWNER` from the environment. Save the public URL only when the user gave one; a tunnel address is not saved.
 - Print `MCP URL: <base>/mcp`. On first run, after the server accepts requests, also print the sign-in link `<base>/login#t=<token>`. Hold back start-up logs until then so the link is easy to see.
 - A bind address beyond loopback needs a public URL, else an error.
 - `--tunnel`: bind the port first, then start `cloudflared tunnel --url` or `tailscale funnel`, and wait up to 30 s for its address. A missing program gives an install command. Say that a Cloudflare quick tunnel address is temporary. Pass only basic variables to the child, never keys. Stop the child on exit.
@@ -257,7 +257,7 @@ Runs the server in the foreground.
 - In access logs, drop query strings and redact secret path parts (doc 20, section 14).
 - An installation that can update itself runs the server under a supervisor process.
 
-### 9.4 `swb serve [--host H]`
+### 9.4 `crabwire serve [--host H]`
 
 Runs the server for containers. Uses `PORT` (default 8000) and the environment; reads `.env` only with `--dir`. It does not create a config file or `.env`. Config errors exit 2.
 
@@ -265,9 +265,9 @@ Runs the server for containers. Uses `PORT` (default 8000) and the environment; 
 
 All take `--dir` and `--url`. They call MCP tools over Streamable HTTP with the owner key.
 
-**`swb login-link`** prints only the URL, one line. Link life 300 s.
+**`crabwire login-link`** prints only the URL, one line. Link life 300 s.
 
-**`swb status`** prints:
+**`crabwire status`** prints:
 
 ```text
 Status: ok
@@ -283,7 +283,7 @@ Next steps:
 
 With no steps, the last line is `  None.`. When `/mcp` answers 404 and `/healthz` says `mcp_enabled` is false, use the `/healthz` body. A `degraded` status still exits 0.
 
-**`swb connect WHAT [--choose KEY=VALUE …]`** prints `<what>: <state>` (state when known), then `Progress` or `Done` with the finished items, then `Next steps:` with, per step:
+**`crabwire connect WHAT [--choose KEY=VALUE …]`** prints `<what>: <state>` (state when known), then `Progress` or `Done` with the finished items, then `Next steps:` with, per step:
 
 ```text
   - <you|person>: <text>
@@ -297,37 +297,37 @@ With no steps, the last line is `  None.`. When `/mcp` answers 404 and `/healthz
 - Unknown kind: `Supported kinds: a, b, …`.
 - Result semantics: doc 20, section 15.
 
-**`swb trace HANDLE`** prints the conversation, route, delivery per block, routine wake, push receipts, stuck state and events.
+**`crabwire trace HANDLE`** prints the conversation, route, delivery per block, routine wake, push receipts, stuck state and events.
 
-**`swb rename-agent OLD NEW`** prints `Renamed <old> to <new>.`. Paired keys keep working.
+**`crabwire rename-agent OLD NEW`** prints `Renamed <old> to <new>.`. Paired keys keep working.
 
-**`swb claim LINK-OR-CODE`**
+**`crabwire claim LINK-OR-CODE`**
 
 - Accepts a code, or a link whose path is `/claim/<code>` or `/routines/claim/<code>` with no query or fragment.
 - Always sends to the configured server, never to the host in the link.
 - Reads the value from a hidden `Token: ` prompt. Without a terminal that can hide input → error. An empty value → `No token entered.`.
 - Posts form field `token` with `Authorization: Bearer <owner key>` and `Accept: application/json`.
-- Success: `Token saved. Run swb connect again to check the next step.` or `Routine saved.`
+- Success: `Token saved. Run crabwire connect again to check the next step.` or `Routine saved.`
 - On error, print the server's `message` only when status and code match (400 `claim_input`, 403 `claim_owner_key`, 410 `claim_unavailable`), it is short plain text, and it holds neither the value, the key nor the code. Else print a generic line with the HTTP status.
 
-**`swb channel-pair --url URL [--project SLUG]`** pairs the Claude Code channel. It registers agent `claude-code` (doc 20, 7.2), prints the approval link, polls every 2 s for up to 900 s, redeems the code and writes `~/.claude/channels/switchboard/pairing.json` `{"url","key"}` with mode 0600. It refuses a `poll_url` on another origin.
+**`crabwire channel-pair --url URL [--project SLUG]`** pairs the Claude Code channel. It registers agent `claude-code` (doc 20, 7.2), prints the approval link, polls every 2 s for up to 900 s, redeems the code and writes `~/.claude/channels/switchboard/pairing.json` `{"url","key"}` with mode 0600. It refuses a `poll_url` on another origin.
 
 ### 9.6 Local commands
 
 | Command | Behaviour |
 | --- | --- |
-| `swb backup [--out FILE] [--include-env]` | section 10; prints `Backup saved at <path>.` |
-| `swb restore FILE [--force]` | section 10; prints `Backup restored to <path>.` |
-| `swb config migrate [FILE]` | section 6.6 |
-| `swb blocks list` | columns name, type, kind, out, in, `online` or `offline` |
-| `swb blocks show NAME`, `swb blocks check [NAME]` | details; `check` prints what a block still requires or that it is ready |
-| `swb targets` | address, level, slugs |
-| `swb export DIR` | writes memories as files; prints `exported N memories to DIR` |
-| `swb log [--limit N]` | one JSON object per audit row and line; default 50, 1 to 2^63−1 |
-| `swb routine stuck` | `Stuck handles: N`, then `<handle> <agent> [project] <age>s (reason)` |
-| `swb routine wake HANDLE` or `--stuck` | wakes again; `Woke <routine> for <handle>.`; exit 1 when a wake fails; an earlier successful wake is not a failure |
-| `swb service install\|start\|stop\|status\|logs\|uninstall` | section 13; `--tunnel` only with `install` |
-| `swb companion …`, `swb hook NAME …` | device helper and local agent hooks; not covered here |
+| `crabwire backup [--out FILE] [--include-env]` | section 10; prints `Backup saved at <path>.` |
+| `crabwire restore FILE [--force]` | section 10; prints `Backup restored to <path>.` |
+| `crabwire config migrate [FILE]` | section 6.6 |
+| `crabwire blocks list` | columns name, type, kind, out, in, `online` or `offline` |
+| `crabwire blocks show NAME`, `crabwire blocks check [NAME]` | details; `check` prints what a block still requires or that it is ready |
+| `crabwire targets` | address, level, slugs |
+| `crabwire export DIR` | writes memories as files; prints `exported N memories to DIR` |
+| `crabwire log [--limit N]` | one JSON object per audit row and line; default 50, 1 to 2^63−1 |
+| `crabwire routine stuck` | `Stuck handles: N`, then `<handle> <agent> [project] <age>s (reason)` |
+| `crabwire routine wake HANDLE` or `--stuck` | wakes again; `Woke <routine> for <handle>.`; exit 1 when a wake fails; an earlier successful wake is not a failure |
+| `crabwire service install\|start\|stop\|status\|logs\|uninstall` | section 13; `--tunnel` only with `install` |
+| `crabwire companion …`, `crabwire hook NAME …` | device helper and local agent hooks; not covered here |
 
 These accept `--dir`. The `routine` commands need an existing database: without one, exit 2 and create nothing. An unknown block name exits 1. An invalid `.env` exits 2 for the server commands.
 
@@ -335,7 +335,7 @@ Stuck reasons (printed with spaces in place of underscores): `wake_pending`, `wa
 
 ## 10. Backup and restore
 
-**Archive.** A gzip tar, mode 0600, default `<data>/backups/swb-<stamp>.tar.gz`.
+**Archive.** A gzip tar, mode 0600, default `<data>/backups/crabwire-<stamp>.tar.gz`.
 
 - `manifest.json`: version, schema generation, and path → SHA-256 for every file.
 - Consistent copies of the databases (the server can be running), all key files, and the trees for memory history, bot icons and files.
@@ -365,21 +365,21 @@ The console builds a prefilled GitHub issue link (doc 21, section 12). Diagnosti
 
 ## 13. Service (summary)
 
-`swb service install` registers automatic start for one instance: a launchd agent on macOS, a systemd user unit on Linux, a scheduled task on Windows. The service name is `swb-instance-<first 16 hex of SHA-256(directory)>`. It restarts on failure and does the same as `swb up` for that directory, without printing a sign-in link. Uninstall removes only the service, never data.
+`crabwire service install` registers automatic start for one instance: a launchd agent on macOS, a systemd user unit on Linux, a scheduled task on Windows. The service name is `crabwire-instance-<first 16 hex of SHA-256(directory)>`. It restarts on failure and does the same as `crabwire up` for that directory, without printing a sign-in link. Uninstall removes only the service, never data.
 
 ## Edge cases worth testing
 
 Config
 - Overlay replaces a list and can null a map; nested maps merge.
-- `SWB_OVERLAY` names a missing file: exit 2.
+- `CRABWIRE_OVERLAY` names a missing file: exit 2.
 - Config error text does not contain file content.
-- `public_url: ""` in the file with `SWB_PUBLIC_URL` set: no public URL from the environment.
+- `public_url: ""` in the file with `CRABWIRE_PUBLIC_URL` set: no public URL from the environment.
 - `public_url` with a trailing slash, a query, userinfo, `http://192.168.0.2`.
 - Alias equal to the primary URL; alias with no primary.
-- `SWB_KEY_X` of 23 and 24 characters; `SWB_KEY_MY_AGENT` gives `my-agent`.
-- `PORT` in `.env` and `SWB_PORT` in the process environment.
-- `SWB_KEY_CHANNEL` can read the `claude-code` inbox and nothing else.
-- Both `SWB_X` and `SWITCHBOARD_X` set.
+- `CRABWIRE_KEY_X` of 23 and 24 characters; `CRABWIRE_KEY_MY_AGENT` gives `my-agent`.
+- `PORT` in `.env` and `CRABWIRE_PORT` in the process environment.
+- `CRABWIRE_KEY_CHANNEL` can read the `claude-code` inbox and nothing else.
+- Both `CRABWIRE_X` and `SWITCHBOARD_X` set.
 - `turn_cap: 0`, `fire_caps: null`, `fire_caps: {daily: null}`.
 - `mode: off` without quotes.
 - Same agent in `owner_agents` and `scoped_agents`, one written with `_`.

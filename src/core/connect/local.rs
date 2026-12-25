@@ -42,7 +42,7 @@ impl Setup<'_> {
         let Some(device) = device else {
             plan.next(if able.is_empty() {
                 Step::person(format!(
-                    "To let messages wake {app}, run SwB Companion on that computer with this capability. It asks for a \
+                    "To let messages wake {app}, run crabwire Companion on that computer with this capability. It asks for a \
                      code from {}/connections. Then grant the capability there.",
                     self.base()
                 ))
@@ -58,7 +58,7 @@ impl Setup<'_> {
         };
         // These report their own sessions and need no choice by the owner.
         if !matches!(capability, "acp" | "pi" | "ade" | "herdr" | "happy") {
-            plan.done(format!("SwB Companion reaches {app} on {}.", device.name));
+            plan.done(format!("crabwire Companion reaches {app} on {}.", device.name));
             return Ok(());
         }
         let bound = saved["approved"] == true && (wanted.is_none() || saved["companion"] == device.id.as_str());

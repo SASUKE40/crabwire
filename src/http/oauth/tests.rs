@@ -4,7 +4,7 @@ use axum::{body::Body, http::Request};
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 
-const BASE: &str = "https://swb.example.com";
+const BASE: &str = "https://crabwire.example.com";
 const VERIFIER: &str = "verifier-verifier-verifier-verifier-verifier";
 
 struct Site {
@@ -100,7 +100,7 @@ async fn metadata_follows_the_host() {
     let at = async |host: &str, path: &str| {
         site.send(Request::get(path).header("host", host).body(Body::empty()).unwrap()).await.json()
     };
-    let doc = at("swb.example.com:443", "/.well-known/oauth-authorization-server").await;
+    let doc = at("crabwire.example.com:443", "/.well-known/oauth-authorization-server").await;
     assert_eq!(doc["issuer"], BASE);
     assert_eq!(doc["token_endpoint_auth_methods_supported"], json!(AUTH_METHODS));
     assert_eq!(doc, at("other.example", "/.well-known/openid-configuration").await);
@@ -169,7 +169,7 @@ async fn protocol_errors_go_back_to_the_client() {
         assert_eq!(answer.location().host_str(), Some("a.example"));
     }
     assert_eq!(site.get(&format!("/authorize?{}", good.replace("S256", ""))).await.param("state"), None);
-    let slash = format!("{good}&resource=https%3A%2F%2Fswb.example.com%2F");
+    let slash = format!("{good}&resource=https%3A%2F%2Fcrabwire.example.com%2F");
     assert_eq!(site.get(&format!("/authorize?{slash}")).await.status, 303);
 }
 
@@ -262,7 +262,7 @@ async fn tokens_survive_a_recorded_address_change_only() {
     assert!(lookup(&site.app, &access).unwrap().is_some());
     let change = address_change(&site.app).unwrap().unwrap();
     assert_eq!(change, (BASE.into(), "https://new.example.com".into(), vec!["demo".into()]));
-    let answer = site.refresh(&refresh, &[("resource", "https://swb.example.com/mcp")]).await;
+    let answer = site.refresh(&refresh, &[("resource", "https://crabwire.example.com/mcp")]).await;
     let (access, refresh) = pair(&answer);
     assert!(address_change(&site.app).unwrap().unwrap().2.is_empty());
     assert_eq!(site.refresh(&refresh, &[("resource", BASE)]).await.error(), "invalid_target");

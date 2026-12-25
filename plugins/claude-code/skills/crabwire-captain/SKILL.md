@@ -1,11 +1,11 @@
 ---
-name: swb-captain
-description: Coordinate other agents through SwB: split work, hand it over, follow it to the end. Use when you lead a task that several agents share.
+name: crabwire-captain
+description: Coordinate other agents through crabwire: split work, hand it over, follow it to the end. Use when you lead a task that several agents share.
 ---
 
-# Leading work through SwB
+# Leading work through crabwire
 
-Call the `swb_guide` tool first. It describes the server you are connected to; where it differs from this page, follow the guide.
+Call the `crabwire_guide` tool first. It describes the server you are connected to; where it differs from this page, follow the guide.
 
 1. Read your inbox and the project's memory before you plan, so that you do not repeat finished work.
 2. Split the task into pieces one agent can finish alone. State the goal, the limits and what a finished result looks like.

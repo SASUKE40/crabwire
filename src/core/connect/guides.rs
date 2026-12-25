@@ -25,7 +25,7 @@ const fn kind_of(
 const TOOL: &str = "\
 - The tool gets a key of its own through a pairing code. The code works once, for ten minutes; the key is shown once.
 - The person exchanges the code on the computer that keeps the key. Do not ask to see the key.
-- SwB Companion on the same computer is optional. With it, a message can wake the tool; without it, the tool sees messages when it calls `inbox`.";
+- crabwire Companion on the same computer is optional. With it, a message can wake the tool; without it, the tool sees messages when it calls `inbox`.";
 
 const CLOUD_AGENT: &str = "\
 - Turning it on needs the owner's approval, then the owner pastes an API key on a private page.
@@ -80,13 +80,13 @@ pub const KINDS: &[KindInfo] = &[
 - The app on the Mac gets a key through a pairing code.
 - With a Conductor API key as well, its cloud projects and sessions become targets."),
     kind_of("openclaw", "OpenClaw", PAIRED, "\
-- OpenClaw keeps the key in the environment variable `SWB_KEY`; its configuration only refers to it.
-- To wake OpenClaw on a message, run SwB Companion with the capability `webhook` on the same computer."),
+- OpenClaw keeps the key in the environment variable `CRABWIRE_KEY`; its configuration only refers to it.
+- To wake OpenClaw on a message, run crabwire Companion with the capability `webhook` on the same computer."),
     kind_of("paseo", "Paseo", PAIRED, TOOL),
     kind_of("herdr", "Herdr", PAIRED, TOOL),
     kind_of("happy", "Happy", PAIRED, "\
 - Happy gets a key through a pairing code.
-- SwB Companion lets messages wake one Happy session. The owner picks and approves that session."),
+- crabwire Companion lets messages wake one Happy session. The owner picks and approves that session."),
     kind_of("copilot", "Copilot CLI", PAIRED, TOOL),
     kind_of("pi", "Pi", PAIRED, TOOL),
     kind_of("omp", "Omp", PAIRED, TOOL),
@@ -110,7 +110,7 @@ pub const KINDS: &[KindInfo] = &[
         "\
 - The first link opens Slack with a complete app description. The person only picks the workspace, creates the app and installs it.
 - Two tokens are needed: the app-level token (`xapp-`) and the bot token (`xoxb-`). The user token (`xoxp-`) is optional and lets agents act as the person, with approval for each post.
-- Invite the bot to a channel with `/invite @SwB`. Mention it there, or write to it directly, to reach an agent.",
+- Invite the bot to a channel with `/invite @crabwire`. Mention it there, or write to it directly, to reach an agent.",
     ),
     kind_of(
         "discord",
@@ -162,9 +162,9 @@ pub const KINDS: &[KindInfo] = &[
         "iMessage",
         &["handles", "project"],
         "\
-- This needs a Mac that is signed in to Messages and stays on, with SwB Companion.
+- This needs a Mac that is signed in to Messages and stays on, with crabwire Companion.
 - `handles` are the phone numbers and email addresses the owner writes from. Messages from anybody else are ignored.
-- On the Mac, SwB Companion needs Full Disk Access to read messages and the Automation permission to send them.",
+- On the Mac, crabwire Companion needs Full Disk Access to read messages and the Automation permission to send them.",
     ),
     kind_of(
         "webhook",
@@ -192,7 +192,7 @@ pub const KINDS: &[KindInfo] = &[
         "\
 - A routine in Claude with an API trigger lets this server start Claude when a message arrives.
 - The agent passes the trigger's address and the title of the Claude Project. The token of the trigger goes only into the private link.
-- The prompt of the routine is exactly `routine_prompt`. The working rules come from `swb_guide`, so nothing else belongs there.",
+- The prompt of the routine is exactly `routine_prompt`. The working rules come from `crabwire_guide`, so nothing else belongs there.",
     ),
     kind_of(
         "grok-bot",

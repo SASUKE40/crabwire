@@ -30,7 +30,7 @@
   {
     "name": "event_get",
     "title": "Get a delivered event",
-    "description": "Return the payload of a webhook that SwB sent you, by the value of its webhook-id header.",
+    "description": "Return the payload of a webhook that crabwire sent you, by the value of its webhook-id header.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
       "type": "object",
@@ -41,8 +41,8 @@
     }
   },
   {
-    "name": "swb_guide",
-    "title": "How to work with SwB",
+    "name": "crabwire_guide",
+    "title": "How to work with crabwire",
     "description": "Return the working instructions for your role. Call it once at the start of a session or wake, and follow it.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
@@ -56,7 +56,7 @@
   {
     "name": "report_issue",
     "title": "Draft a bug report",
-    "description": "Prepare a bug report about SwB for the owner to review. Nothing is published: you get a link that the owner opens and submits. Leave out secrets and private data; common ones are removed automatically.",
+    "description": "Prepare a bug report about crabwire for the owner to review. Nothing is published: you get a link that the owner opens and submits. Leave out secrets and private data; common ones are removed automatically.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -67,7 +67,7 @@
         "steps": {"default": "", "type": "string", "description": "How to make it happen again."},
         "summary": {"default": "", "type": "string", "description": "Short context."},
         "notes": {"default": "", "type": "string", "description": "Anything else that helps."},
-        "notice": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "The SwB notice this is about, if any."}
+        "notice": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "The crabwire notice this is about, if any."}
       },
       "required": ["title", "what_happened", "expected"]
     }
@@ -88,7 +88,7 @@
   {
     "name": "modes_status",
     "title": "Show channel modes",
-    "description": "Show how SwB behaves in each connected chat channel and repository, and which agent handles it.",
+    "description": "Show how crabwire behaves in each connected chat channel and repository, and which agent handles it.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
       "type": "object",
@@ -98,7 +98,7 @@
   {
     "name": "space_mode",
     "title": "Set a channel mode",
-    "description": "Owner only. Set how SwB behaves in a chat space, channel or repository.",
+    "description": "Owner only. Set how crabwire behaves in a chat space, channel or repository.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -1188,7 +1188,7 @@
   {
     "name": "cloud_session_register",
     "title": "Register a cloud session",
-    "description": "Tell SwB which cloud coding session belongs to an agent, so that mail for the agent also starts or prompts that session. Registering again replaces the earlier one. Do the steps in `next` when there are any.",
+    "description": "Tell crabwire which cloud coding session belongs to an agent, so that mail for the agent also starts or prompts that session. Registering again replaces the earlier one. Do the steps in `next` when there are any.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -1197,7 +1197,7 @@
         "session": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Id of the session, thread or issue to prompt."},
         "account": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Organisation, environment, workspace id or owner/repo, depending on the app."},
         "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Address of a self-hosted or automation endpoint; public HTTPS only."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
         "mention": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Agent or computer id that the app needs to address the right worker."},
         "workspace": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Workspace id, for paradev and bb."},
         "provider": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Coding agent that should run in a new session, for apps that offer several."},
@@ -1417,7 +1417,7 @@
   {
     "name": "routine_list",
     "title": "List Claude routines",
-    "description": "List the Claude routines SwB can start, with their project, status and any registration that waits for the owner.",
+    "description": "List the Claude routines crabwire can start, with their project, status and any registration that waits for the owner.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
       "type": "object",
@@ -1434,7 +1434,7 @@
       "properties": {
         "routine": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Routine name or trig_ id."},
         "claude_project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Title of the Claude Project you run in."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."}
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
       }
     }
   },
@@ -1448,7 +1448,7 @@
       "properties": {
         "fire_url": {"type": "string", "description": "The routine's API trigger address or its trig_ id."},
         "claude_project": {"type": "string", "description": "Title of the Claude Project the routine belongs to."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
         "project_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Display name for a new project."},
         "description": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Description for a new project."},
         "create_new": {"default": false, "type": "boolean", "description": "true to create a new project although similar ones exist."},
@@ -1468,7 +1468,7 @@
       "properties": {
         "fire_url": {"type": "string", "description": "The routine's API trigger address or its trig_ id."},
         "token": {"type": "string", "description": "The routine's token. Only the owner's own client should pass it."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug; none for a general routine."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug; none for a general routine."},
         "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Name for the routine."},
         "primary": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true to make it the main routine for this project."},
         "replace": {"default": false, "type": "boolean", "description": "true to give an existing name to another routine."}
@@ -1497,8 +1497,8 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "scope": {"default": "delegated", "enum": ["delegated", "captain", "project"], "type": "string", "description": "delegated for threads started through SwB, captain for one Captain's threads, project for a project's."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."},
+        "scope": {"default": "delegated", "enum": ["delegated", "captain", "project"], "type": "string", "description": "delegated for threads started through crabwire, captain for one Captain's threads, project for a project's."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
         "captain": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Captain id or name."},
         "limit": {"default": 10, "maximum": 30, "minimum": 1, "type": "integer", "description": "Most rows, 1 to 30."}
       }
@@ -1513,7 +1513,7 @@
       "type": "object",
       "properties": {
         "captain": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Captain id or name; the routed one when omitted."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."}
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
       }
     }
   },
@@ -1536,7 +1536,7 @@
       "type": "object",
       "properties": {
         "task": {"type": "string", "description": "What to do, complete in itself."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
         "title": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Short title."},
         "target": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Captain, project or thread; the route decides when omitted."},
         "repos": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Repositories as \"owner/repo\"."},
@@ -1560,7 +1560,7 @@
       "properties": {
         "handle": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Conversation handle (h_...) from an inbox item or a send result."},
         "timeout_s": {"anyOf": [{"minimum": 0, "type": "number"}, {"type": "null"}], "default": null, "description": "Longest time to wait in seconds."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."}
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
       }
     }
   },
@@ -1575,7 +1575,7 @@
         "since_cursor": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Return items after this cursor."},
         "handle": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Conversation handle (h_...) from an inbox item or a send result."},
         "limit": {"default": 50, "maximum": 100, "minimum": 1, "type": "integer", "description": "Most items, 1 to 100."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "SwB project slug."}
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
       }
     }
   },
@@ -1845,7 +1845,7 @@
   {
     "name": "slack_channels",
     "title": "List Slack channels",
-    "description": "Find channels in a workspace by name. Shows whether the account is a member and whether SwB watches the channel.",
+    "description": "Find channels in a workspace by name. Shows whether the account is a member and whether crabwire watches the channel.",
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
     "inputSchema": {
       "type": "object",
@@ -1913,7 +1913,7 @@
   {
     "name": "slack_watched",
     "title": "List watched channels",
-    "description": "List the channels SwB watches in each workspace, and configured names that match no channel.",
+    "description": "List the channels crabwire watches in each workspace, and configured names that match no channel.",
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
     "inputSchema": {
       "type": "object",

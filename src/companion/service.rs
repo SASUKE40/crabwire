@@ -70,8 +70,8 @@ pub fn dir_suffix(dir: &Path) -> String {
 pub async fn companion(dir: &Path, action: ServiceAction) -> Result<i32> {
     let suffix = if dir == state::standard_dir() { String::new() } else { format!("-{}", dir_suffix(dir)) };
     let service = Service::new(Spec {
-        name: format!("swb-companion{suffix}"),
-        description: "SwB companion".into(),
+        name: format!("crabwire-companion{suffix}"),
+        description: "crabwire companion".into(),
         args: vec!["companion".into(), "background".into(), dir.to_string_lossy().into_owned()],
         files: dir.into(),
         legacy: vec![format!("switchboard-companion{suffix}")],
@@ -279,12 +279,12 @@ impl Service {
 
     fn log(&self) -> PathBuf {
         match self.manager {
-            Manager::Launchd => state::home().join("Library/Logs/swb").join(format!("{}.log", self.spec.name)),
+            Manager::Launchd => state::home().join("Library/Logs/crabwire").join(format!("{}.log", self.spec.name)),
             _ => self.spec.files.join(format!("{}.log", self.short_name())),
         }
     }
 
-    /// `swb-companion-<hash>` is `companion`: the folder already tells instances apart.
+    /// `crabwire-companion-<hash>` is `companion`: the folder already tells instances apart.
     fn short_name(&self) -> &str {
         self.spec.name.split('-').nth(1).unwrap_or("service")
     }
@@ -452,7 +452,7 @@ async fn user_sid() -> Result<String> {
 }
 
 fn label(name: &str) -> String {
-    format!("one.swb.{name}")
+    format!("io.github.sasuke40.{name}")
 }
 
 fn domain() -> String {
@@ -496,8 +496,8 @@ mod tests {
         state::set_mode(&tool, 0o755).unwrap();
         Service {
             spec: Spec {
-                name: "swb-companion".into(),
-                description: "SwB companion".into(),
+                name: "crabwire-companion".into(),
+                description: "crabwire companion".into(),
                 args: vec!["companion".into(), "background".into(), "/home/me/50% \"$x\"".into()],
                 files: root.into(),
                 legacy: vec!["switchboard-companion".into()],
@@ -530,8 +530,8 @@ mod tests {
             "disable --now switchboard-companion",
             "daemon-reload",
             "daemon-reload",
-            "enable swb-companion",
-            "restart swb-companion",
+            "enable crabwire-companion",
+            "restart crabwire-companion",
         ];
         assert_eq!(calls(root.path()), want);
         assert!(service.installed().await && service.running().await);
@@ -541,11 +541,11 @@ mod tests {
 
         service.stop().await.unwrap();
         service.install().await.unwrap();
-        assert_eq!(calls(root.path()), ["stop swb-companion", "start swb-companion"]);
+        assert_eq!(calls(root.path()), ["stop crabwire-companion", "start crabwire-companion"]);
 
         service.path = "/usr/bin".into();
         service.install().await.unwrap();
-        assert_eq!(calls(root.path()).last().unwrap(), "restart swb-companion");
+        assert_eq!(calls(root.path()).last().unwrap(), "restart crabwire-companion");
 
         service.uninstall().await.unwrap();
         assert!(!service.installed().await);
@@ -566,13 +566,13 @@ mod tests {
             assert!(unit.contains(line));
         }
         let plist = service(root.path(), Manager::Launchd).plist();
-        assert!(plist.contains("<string>one.swb.swb-companion</string>"));
+        assert!(plist.contains("<string>io.github.sasuke40.crabwire-companion</string>"));
         assert!(plist.contains("<string>/usr/bin:/opt/a&amp;b</string>"));
         assert!(plist.contains("<string>/home/me/50% &quot;$x&quot;</string>"));
 
         let mut task = service(root.path(), Manager::TaskScheduler);
         assert!(task.task_xml("S-1-5-21-1").is_err(), "cmd.exe would expand the percent sign");
-        task.spec.args[2] = r"C:\Users\me\AppData\Roaming\swb".into();
+        task.spec.args[2] = r"C:\Users\me\AppData\Roaming\crabwire".into();
         let xml = task.task_xml("S-1-5-21-1").unwrap();
         assert!(xml.contains("LeastPrivilege") && xml.contains("PT0S") && xml.contains("IgnoreNew"));
     }

@@ -185,9 +185,9 @@ mod forward {
             let input = json!({"session_id": "s", "hook_event_name": "PostToolUse", "tool_name": "Edit", "cwd": "/w/app",
                                "tool_input": {"file_path": folder.join("a.md")}});
             let env = |name: &str| (name == "CLAUDE_CONFIG_DIR").then(|| config.to_string_lossy().into_owned());
-            let dir = root.path().join("swb");
+            let dir = root.path().join("crabwire");
             assert!(read_event(&dir, "claude-code", None, &input, &env).is_none());
-            let mut pairing = state::sample("https://swb.example.com");
+            let mut pairing = state::sample("https://crabwire.example.com");
             state::save(&dir, &pairing).unwrap();
             let event = read_event(&dir, "claude-code", None, &input, &env).unwrap();
             assert_eq!((event.dir.as_str(), event.memory.unwrap().path.as_str()), ("app", "p/a.md"));

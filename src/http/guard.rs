@@ -122,7 +122,7 @@ pub fn audit_refusal(app: &SharedApp, ip: IpAddr, action: &str, target: &str, de
     let entry = audit::Entry {
         origin: "http".into(),
         client: label(ip),
-        destination: "swb".into(),
+        destination: "crabwire".into(),
         action: action.into(),
         ..Default::default()
     };
@@ -301,7 +301,7 @@ fn admit(app: &SharedApp, req: Request, ip: IpAddr, oversized: &Arc<AtomicBool>)
         let caller = bearer::gate(app, &parts).map_err(Box::new)?;
         parts.extensions.insert(caller);
     } else if !path.starts_with("/companion/")
-        && matches!(credential(&parts.headers), Credential::Token(t) if t.starts_with("swbd_"))
+        && matches!(credential(&parts.headers), Credential::Token(t) if t.starts_with("cwd_"))
     {
         return Err(Box::new(bearer::refuse_device_key(app, ip, &path)));
     }

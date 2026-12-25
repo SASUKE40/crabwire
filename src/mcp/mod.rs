@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn exports_carry_an_embedded_file_and_no_structured_content() {
         let resource =
-            json!({"type": "resource", "resource": {"uri": "swb://memory/export/20260105.zip", "blob": "UEs="}});
+            json!({"type": "resource", "resource": {"uri": "crabwire://memory/export/20260105.zip", "blob": "UEs="}});
         let out =
             success("memory_export", ToolOutput { structured: json!("1 entry"), content: vec![resource.clone()] });
         assert_eq!(out["content"], json!([{"type": "text", "text": "1 entry"}, resource]));
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn owner_only_refusal_carries_the_approval_link() {
-        let link = "https://swb.example.com/grant/abc";
+        let link = "https://crabwire.example.com/grant/abc";
         let v = failure("connect_code", &Error::new(403, "owner_required", link), false);
         assert_eq!(v["structuredContent"], json!({"error": "owner_required", "approval_link": link}));
         assert!(text(&v).contains(link));

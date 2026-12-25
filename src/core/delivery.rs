@@ -462,9 +462,9 @@ pub fn retry_after(headers: &HeaderMap) -> Option<f64> {
     Some((at as f64 - util::now()).max(0.0))
 }
 
-/// `/.well-known/swb-webhook-keys`.
+/// `/.well-known/crabwire-webhook-keys`.
 pub fn routes() -> Router<SharedApp> {
-    Router::new().route("/.well-known/swb-webhook-keys", get(well_known))
+    Router::new().route("/.well-known/crabwire-webhook-keys", get(well_known))
 }
 
 async fn well_known(Shared(app): Shared<SharedApp>) -> Result<impl IntoResponse> {
@@ -556,7 +556,7 @@ mod tests {
         assert_eq!(run(&app, &agent("codex"), "webhook_keys", json!({})).await.unwrap_err().status, 403);
 
         let request =
-            axum::http::Request::get("/.well-known/swb-webhook-keys").body(axum::body::Body::empty()).unwrap();
+            axum::http::Request::get("/.well-known/crabwire-webhook-keys").body(axum::body::Body::empty()).unwrap();
         let response = routes().with_state(app).oneshot(request).await.unwrap();
         assert_eq!(response.headers()["cache-control"], "public, max-age=300");
         let body = axum::body::to_bytes(response.into_body(), 1 << 20).await.unwrap();

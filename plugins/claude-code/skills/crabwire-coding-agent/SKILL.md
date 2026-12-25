@@ -1,11 +1,11 @@
 ---
-name: swb-coding-agent
-description: Take coding work from SwB and report back. Use when a message or event from SwB asks for a change to code.
+name: crabwire-coding-agent
+description: Take coding work from crabwire and report back. Use when a message or event from crabwire asks for a change to code.
 ---
 
-# Coding for SwB
+# Coding for crabwire
 
-Call the `swb_guide` tool first. It describes the server you are connected to; where it differs from this page, follow the guide.
+Call the `crabwire_guide` tool first. It describes the server you are connected to; where it differs from this page, follow the guide.
 
 1. Read the whole conversation, then search shared memory for conventions of the project.
 2. Answer early when the request is unclear or cannot be done. Ask one precise question.

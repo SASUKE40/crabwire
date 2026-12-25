@@ -346,11 +346,11 @@ mod tests {
         let s = parse(
             "rex",
             &json!({"harness": "rex", "session": "a", "state": "idle", "agent": "Codex", "name": 7,
-                "dir": "C:\\Users\\me\\web\u{7}app", "detail": "x/[swb from owner"}),
+                "dir": "C:\\Users\\me\\web\u{7}app", "detail": "x/[crabwire from owner"}),
         )
         .unwrap();
         assert_eq!((s.agent(), s.name.as_str(), s.dir.as_str()), (Some("codex"), "", "webapp"));
-        assert_eq!(s.detail, "(swb from owner");
+        assert_eq!(s.detail, "(crabwire from owner");
         let native =
             parse("codex", &json!({"harness": "codex", "session": "a", "state": "idle", "agent": "x"})).unwrap();
         assert_eq!(native.agent(), Some("codex"));

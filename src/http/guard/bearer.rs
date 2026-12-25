@@ -84,7 +84,7 @@ pub fn gate(app: &SharedApp, parts: &Parts) -> Result<Caller, Response> {
         }
     };
     app.guard.limiter.add(BUCKET, &label(ip));
-    let action = if text.starts_with("swbd_") { "companion_refused" } else { "auth_failure" };
+    let action = if text.starts_with("cwd_") { "companion_refused" } else { "auth_failure" };
     audit_refusal(app, ip, action, path, &shape(&text, &parts.headers));
     Err(refuse(
         origin,
@@ -182,7 +182,7 @@ mod tests {
         let text = shape("Bearer s3cret-value", &h);
         assert!(text.contains("doubled") && text.contains("whitespace") && !text.contains("s3cret"));
         assert!(text.len() < 200);
-        assert!(shape("SWB_KEY_CLAUDE=s3cret", &h).contains("NAME=value"));
+        assert!(shape("CRABWIRE_KEY_CLAUDE=s3cret", &h).contains("NAME=value"));
         assert!(!shape("c2VjcmV0cw==", &h).contains("NAME=value"));
         assert!(shape("\"s3cret\"", &h).contains("quotes"));
     }

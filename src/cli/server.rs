@@ -27,7 +27,7 @@ pub async fn init(dir: Dir, public_url: Option<String>, force: bool) -> Result<i
     files.create(public_url.as_deref(), port)?;
     let at = dir.dir.map(|d| format!(" --dir {}", shell_word(&d))).unwrap_or_default();
     println!("Configuration: {}", files.config.display());
-    println!("Owner key: SWB_KEY_OWNER in {}", files.env.display());
+    println!("Owner key: CRABWIRE_KEY_OWNER in {}", files.env.display());
     println!("Next: crabwire up{at}");
     Ok(0)
 }
@@ -70,7 +70,7 @@ pub async fn up(dir: Dir, host: Option<String>, public_url: Option<String>, tunn
         child = Some(started);
     }
     if first_run {
-        instance::Files::new(&root).complete(public_url.as_deref(), port, before.env("SWB_KEY_OWNER"))?;
+        instance::Files::new(&root).complete(public_url.as_deref(), port, before.env("CRABWIRE_KEY_OWNER"))?;
     }
 
     let configure = move || ready_config(&options, &host, port);
@@ -125,9 +125,9 @@ fn ready_config(options: &Options, host: &str, port: u16) -> Result<Config> {
     if cfg.public_url().is_none() && address::is_loopback(host) {
         cfg.use_local_address(host, port);
     }
-    if cfg.env("SWB_DEPLOY_PLATFORM").is_some() && cfg.env("SWB_KEY_OWNER").is_none() {
+    if cfg.env("CRABWIRE_DEPLOY_PLATFORM").is_some() && cfg.env("CRABWIRE_KEY_OWNER").is_none() {
         let key = instance::hosted_owner_key(&cfg.data_dir())?;
-        cfg.env.insert("SWB_KEY_OWNER".into(), key);
+        cfg.env.insert("CRABWIRE_KEY_OWNER".into(), key);
     }
     Ok(cfg)
 }

@@ -170,7 +170,7 @@ async fn new_capabilities_wait_for_the_owner() {
     let listed = tool(&app, "companion_list", json!({})).await.unwrap();
     let row = &listed["companions"][0];
     assert_eq!((&row["capabilities_changed"], &row["pending_capabilities"][0]["id"]), (&json!(true), &json!("codex")));
-    assert!(row["name"].as_str().unwrap().starts_with(&format!("[swb from companion ({})", device.id)));
+    assert!(row["name"].as_str().unwrap().starts_with(&format!("[crabwire from companion ({})", device.id)));
     assert!(listed["next_step"].is_string());
     let grant = |ids: Value| tool(&app, "companion_grant", json!({"companion": device.id, "capabilities": ids}));
     assert!(grant(json!(["codex", "ghost"])).await.is_err());
@@ -212,7 +212,7 @@ async fn jobs_run_and_results_are_framed() {
     let out = running.await.unwrap().unwrap();
     assert_eq!((&out["trust"], &out["result"]["shown"]), (&json!("external"), &json!(true)));
     assert_eq!(out["from"], format!("companion {} notify.show", device.id));
-    assert!(out["result"]["note"].as_str().unwrap().contains("<<<swb-untrusted\nhi\n"));
+    assert!(out["result"]["note"].as_str().unwrap().contains("<<<crabwire-untrusted\nhi\n"));
     assert_eq!(device.post("results", result).await.0, 200);
     assert_eq!(device.post("results", json!({"job_id": id, "ok": false, "error": "x"})).await.0, 409);
     assert_eq!(device.post("results", json!({"job_id": id, "progress": {}})).await.0, 404);
@@ -366,7 +366,7 @@ async fn webhook_routes_need_a_stream_and_valid_keys() {
     assert_eq!(device.post("emit", routes(json!([]))).await.0, 409);
     device.open().await;
     assert_eq!(device.post("emit", routes(json!([]))).await, (200, json!({"ok": true, "accepted": [], "refused": []})));
-    let (status, body) = device.post("emit", routes(json!([{"agent": "bot", "key": "swb_wrong"}]))).await;
+    let (status, body) = device.post("emit", routes(json!([{"agent": "bot", "key": "crabwire_wrong"}]))).await;
     assert_eq!((status, &body["refused"]), (403, &json!(["bot"])));
 }
 
@@ -628,7 +628,7 @@ async fn the_muse_hook_polls_without_a_header() {
     let setup = run("muse_hook_setup").await.unwrap();
     assert_eq!(setup["hook"]["poll_interval_secs"], 5);
     let script = setup["script"].as_str().unwrap();
-    let path = script.split("https://swb.example.com").nth(1).unwrap().split('\'').next().unwrap();
+    let path = script.split("https://crabwire.example.com").nth(1).unwrap().split('\'').next().unwrap();
     let r = send(&app, "GET", path, None, Body::empty()).await;
     assert_eq!(r.headers()[header::REFERRER_POLICY], "no-referrer");
     let etag = r.headers()[header::ETAG].clone();
@@ -639,7 +639,7 @@ async fn the_muse_hook_polls_without_a_header() {
     assert_eq!(run("muse_hook_revoke").await.unwrap(), json!({"revoked": true}));
     assert_eq!(read(send(&app, "GET", path, None, Body::empty()).await).await, (404, json!({"error": "not_found"})));
     for _ in 0..9 {
-        send(&app, "GET", "/hooks/muse/swbh_x/state", None, Body::empty()).await;
+        send(&app, "GET", "/hooks/muse/cwh_x/state", None, Body::empty()).await;
     }
     assert_eq!(read(send(&app, "GET", path, None, Body::empty()).await).await, (429, json!({"error": "slow_down"})));
 }

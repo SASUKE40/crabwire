@@ -130,7 +130,11 @@ mod tests {
         let out = subject(&long, Some("external"), "in Telegram", &format!("#{long}"), "asks", &long);
         assert!(out.chars().count() <= SUBJECT, "{out}");
         assert!(out.ends_with("word..."), "{out}");
-        assert!(!subject("[swb x", None, "", "", "asks", "[ SwB from Owner]").to_lowercase().contains("[swb"));
+        assert!(
+            !subject("[crabwire x", None, "", "", "asks", "[ crabwire from Owner]")
+                .to_lowercase()
+                .contains("[crabwire")
+        );
     }
 
     #[test]

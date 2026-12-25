@@ -389,7 +389,7 @@ mod tests {
     #[test]
     fn device_errors_are_checked_and_framed() {
         let text = |s: &str| Failure::Device(s.into()).into_error("cmp_1").message;
-        assert!(text(&"x".repeat(200)).contains("<<<swb-untrusted"));
+        assert!(text(&"x".repeat(200)).contains("<<<crabwire-untrusted"));
         for bad in ["x".repeat(201), "a\nb".into(), String::new()] {
             assert_eq!(text(&bad), "Companion action failed.");
         }

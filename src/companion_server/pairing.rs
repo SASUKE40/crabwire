@@ -27,7 +27,7 @@ fn normalise(code: &str) -> Option<String> {
 /// `{code, url, expires_in_s}`. Only the hash of the code is stored.
 pub fn mint(app: &SharedApp, who: &Caller) -> Result<Value> {
     let url = app.cfg.public_url().ok_or_else(|| {
-        Error::invalid("Set public_url (or SWB_PUBLIC_URL) first; a companion needs an address to connect to.")
+        Error::invalid("Set public_url (or CRABWIRE_PUBLIC_URL) first; a companion needs an address to connect to.")
     })?;
     // 256 is a multiple of 32, so the choice is uniform.
     let code: String = random_bytes::<10>().iter().map(|b| ALPHABET[usize::from(b % 32)] as char).collect();
@@ -59,7 +59,7 @@ pub fn redeem(app: &SharedApp, body: &Value, address: Option<&str>) -> Result<Va
     }
     let declared: Declaration = super::manifest::parse(body)?;
     let id = format!("cmp_{}", hex::encode(random_bytes::<12>()));
-    let key = format!("swbd_{}", util::token(32));
+    let key = format!("cwd_{}", util::token(32));
     app.store.tx(|tx| {
         if !usable(tx, &hash)? {
             return Err(refused());
@@ -84,7 +84,7 @@ mod tests {
     fn codes_work_once_in_any_spelling() {
         let app = App::for_tests(test_config(json!({})));
         let minted = mint(&app, &Caller::system("test")).unwrap();
-        assert_eq!((&minted["url"], &minted["expires_in_s"]), (&json!("https://swb.example.com"), &json!(600)));
+        assert_eq!((&minted["url"], &minted["expires_in_s"]), (&json!("https://crabwire.example.com"), &json!(600)));
         let code = minted["code"].as_str().unwrap().to_lowercase().replace('-', " ");
         let mut bad = declaration(&code);
         bad["name"] = json!("");

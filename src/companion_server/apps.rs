@@ -18,7 +18,7 @@ const HAPPY: &str = "happy";
 pub const DIRECT: &[&str] = &["cmux", "paseo", "agent-of-empires"];
 
 fn credential_name(app_name: &str) -> String {
-    format!("SWB_INTERNAL_COMPANION_{}", app_name.to_uppercase().replace('-', "_"))
+    format!("CRABWIRE_INTERNAL_COMPANION_{}", app_name.to_uppercase().replace('-', "_"))
 }
 
 /// Reads the agents that exist only on a device into memory, where `Block::manifest` finds them without a query.

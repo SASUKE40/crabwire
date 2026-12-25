@@ -69,7 +69,7 @@ pub fn routes() -> Router<SharedApp> {
 async fn resource_metadata(PublicUrl(base): PublicUrl) -> Response {
     let body = json!({
         "resource": resource(&base), "authorization_servers": [base], "scopes_supported": [SCOPE],
-        "bearer_methods_supported": ["header"], "resource_name": "SwB",
+        "bearer_methods_supported": ["header"], "resource_name": "crabwire",
     });
     axum::Json(body).into_response()
 }
@@ -163,7 +163,7 @@ pub fn note_address(app: &SharedApp) {
     match store_address(app, &url) {
         Ok(previous) => {
             if let Some(previous) = previous {
-                let entry = audit::Entry::by(&Caller::system("http"), "swb", "public_url_changed");
+                let entry = audit::Entry::by(&Caller::system("http"), "crabwire", "public_url_changed");
                 audit::record(app, entry.target(&url).outcome("ok", format!("was {previous}")));
             }
             *noted = Some(url);

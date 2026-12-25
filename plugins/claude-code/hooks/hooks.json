@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1,
             "async": true
           }
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -63,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -74,7 +74,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
+            "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook claude-code >/dev/null 2>&1; exit 0",
             "timeout": 1
           }
         ]

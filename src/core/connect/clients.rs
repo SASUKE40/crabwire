@@ -23,67 +23,67 @@ const CLIENTS: &[Client] = &[
         name: "claude-code",
         title: "Claude Code",
         place: TERMINAL,
-        oauth: Some("claude mcp add --transport http --scope user swb {url}"),
-        sign_in: "Start claude, run /mcp, choose swb and sign in.",
-        bearer: "claude mcp add --transport http --scope user swb {url} --header \"Authorization: Bearer <key>\"",
+        oauth: Some("claude mcp add --transport http --scope user crabwire {url}"),
+        sign_in: "Start claude, run /mcp, choose crabwire and sign in.",
+        bearer: "claude mcp add --transport http --scope user crabwire {url} --header \"Authorization: Bearer <key>\"",
     },
     Client {
         name: "codex",
         title: "Codex",
         place: "~/.codex/config.toml",
-        oauth: Some("[mcp_servers.swb]\nurl = \"{url}\""),
-        sign_in: "Run codex mcp login swb and sign in.",
-        bearer: "[mcp_servers.swb]\nurl = \"{url}\"\nbearer_token_env_var = \"SWB_KEY\"",
+        oauth: Some("[mcp_servers.crabwire]\nurl = \"{url}\""),
+        sign_in: "Run codex mcp login crabwire and sign in.",
+        bearer: "[mcp_servers.crabwire]\nurl = \"{url}\"\nbearer_token_env_var = \"CRABWIRE_KEY\"",
     },
     Client {
         name: "antigravity-cli",
         title: "Antigravity CLI",
         place: "~/.gemini/config/mcp_config.json",
-        oauth: Some("{\"mcpServers\": {\"swb\": {\"serverUrl\": \"{url}\"}}}"),
-        sign_in: "Start agy, run /mcp, choose swb and sign in.",
-        bearer: "{\"mcpServers\": {\"swb\": {\"serverUrl\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
+        oauth: Some("{\"mcpServers\": {\"crabwire\": {\"serverUrl\": \"{url}\"}}}"),
+        sign_in: "Start agy, run /mcp, choose crabwire and sign in.",
+        bearer: "{\"mcpServers\": {\"crabwire\": {\"serverUrl\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
         name: "goose",
         title: "Goose",
         place: "~/.config/goose/config.yaml",
         oauth: Some(
-            "extensions:\n  swb:\n    enabled: true\n    type: streamable_http\n    name: swb\n    uri: {url}\n    timeout: 300",
+            "extensions:\n  crabwire:\n    enabled: true\n    type: streamable_http\n    name: crabwire\n    uri: {url}\n    timeout: 300",
         ),
         sign_in: "Start goose. It opens the browser for the sign-in at the first connection.",
-        bearer: "extensions:\n  swb:\n    enabled: true\n    type: streamable_http\n    name: swb\n    uri: {url}\n    timeout: 300\n    headers:\n      Authorization: Bearer <key>",
+        bearer: "extensions:\n  crabwire:\n    enabled: true\n    type: streamable_http\n    name: crabwire\n    uri: {url}\n    timeout: 300\n    headers:\n      Authorization: Bearer <key>",
     },
     Client {
         name: "opencode",
         title: "OpenCode",
         place: "~/.config/opencode/opencode.json",
-        oauth: Some("{\"mcp\": {\"swb\": {\"type\": \"remote\", \"url\": \"{url}\", \"enabled\": true}}}"),
-        sign_in: "Run opencode mcp auth swb and sign in.",
-        bearer: "{\"mcp\": {\"swb\": {\"type\": \"remote\", \"url\": \"{url}\", \"enabled\": true, \"oauth\": false, \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
+        oauth: Some("{\"mcp\": {\"crabwire\": {\"type\": \"remote\", \"url\": \"{url}\", \"enabled\": true}}}"),
+        sign_in: "Run opencode mcp auth crabwire and sign in.",
+        bearer: "{\"mcp\": {\"crabwire\": {\"type\": \"remote\", \"url\": \"{url}\", \"enabled\": true, \"oauth\": false, \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
         name: "cline",
         title: "Cline",
         place: "~/.cline/data/settings/cline_mcp_settings.json",
-        oauth: Some("{\"mcpServers\": {\"swb\": {\"type\": \"streamableHttp\", \"url\": \"{url}\"}}}"),
-        sign_in: "Run cline mcp, choose swb and sign in.",
-        bearer: "{\"mcpServers\": {\"swb\": {\"type\": \"streamableHttp\", \"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
+        oauth: Some("{\"mcpServers\": {\"crabwire\": {\"type\": \"streamableHttp\", \"url\": \"{url}\"}}}"),
+        sign_in: "Run cline mcp, choose crabwire and sign in.",
+        bearer: "{\"mcpServers\": {\"crabwire\": {\"type\": \"streamableHttp\", \"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
         name: "kiro",
         title: "Kiro",
         place: "~/.kiro/settings/mcp.json",
-        oauth: Some("{\"mcpServers\": {\"swb\": {\"url\": \"{url}\"}}}"),
-        sign_in: "Start Kiro and sign in when it asks for the swb server.",
-        bearer: "{\"mcpServers\": {\"swb\": {\"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
+        oauth: Some("{\"mcpServers\": {\"crabwire\": {\"url\": \"{url}\"}}}"),
+        sign_in: "Start Kiro and sign in when it asks for the crabwire server.",
+        bearer: "{\"mcpServers\": {\"crabwire\": {\"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
         name: "qwen-code",
         title: "Qwen Code",
         place: "~/.qwen/settings.json",
-        oauth: Some("{\"mcpServers\": {\"swb\": {\"httpUrl\": \"{url}\"}}}"),
-        sign_in: "Start qwen, run /mcp auth swb and sign in.",
-        bearer: "{\"mcpServers\": {\"swb\": {\"httpUrl\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
+        oauth: Some("{\"mcpServers\": {\"crabwire\": {\"httpUrl\": \"{url}\"}}}"),
+        sign_in: "Start qwen, run /mcp auth crabwire and sign in.",
+        bearer: "{\"mcpServers\": {\"crabwire\": {\"httpUrl\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
         name: "amp",
@@ -91,15 +91,15 @@ const CLIENTS: &[Client] = &[
         place: "~/.config/amp/settings.json",
         oauth: None,
         sign_in: "",
-        bearer: "{\"amp.mcpServers\": {\"swb\": {\"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
+        bearer: "{\"amp.mcpServers\": {\"crabwire\": {\"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
         name: "droid",
         title: "Droid",
         place: TERMINAL,
-        oauth: Some("droid mcp add swb {url} --type http"),
-        sign_in: "Start droid, run /mcp, choose swb and sign in.",
-        bearer: "droid mcp add swb {url} --type http --no-oauth --header \"Authorization: Bearer <key>\"",
+        oauth: Some("droid mcp add crabwire {url} --type http"),
+        sign_in: "Start droid, run /mcp, choose crabwire and sign in.",
+        bearer: "droid mcp add crabwire {url} --type http --no-oauth --header \"Authorization: Bearer <key>\"",
     },
     Client {
         name: "other",
@@ -111,8 +111,8 @@ const CLIENTS: &[Client] = &[
     },
 ];
 
-const GENERIC: &str = "{\"mcpServers\": {\"swb\": {\"type\": \"http\", \"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}";
-const OPENCLAW: &str = "openclaw mcp set swb '{\"transport\":\"streamable-http\",\"url\":\"{url}\",\"headers\":{\"Authorization\":\"Bearer ${SWB_KEY}\"}}'";
+const GENERIC: &str = "{\"mcpServers\": {\"crabwire\": {\"type\": \"http\", \"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}";
+const OPENCLAW: &str = "openclaw mcp set crabwire '{\"transport\":\"streamable-http\",\"url\":\"{url}\",\"headers\":{\"Authorization\":\"Bearer ${CRABWIRE_KEY}\"}}'";
 
 pub fn is_coding_agent(name: &str) -> bool {
     CLIENTS.iter().any(|c| c.name == name && name != "other")
@@ -146,7 +146,7 @@ impl Setup<'_> {
             ),
             "claude" => (
                 "Claude",
-                "In Claude, open Settings, then Connectors, and choose Add custom connector. Name it SwB and paste this \
+                "In Claude, open Settings, then Connectors, and choose Add custom connector. Name it crabwire and paste this \
                  address",
             ),
             "grok" => {
@@ -173,7 +173,7 @@ impl Setup<'_> {
         );
         plan.next(
             Step::person(format!(
-                "Start a new chat in {title}, turn SwB on in it, and ask: \"Call setup_test, then inbox.\""
+                "Start a new chat in {title}, turn crabwire on in it, and ask: \"Call setup_test, then inbox.\""
             ))
             .optional(),
         );
@@ -236,8 +236,8 @@ impl Setup<'_> {
 
     fn use_key(&self, place: &str, snippet: &str) -> Step {
         let put = if place == TERMINAL { "Run this in a terminal".into() } else { format!("Add this to {place}") };
-        let key = if snippet.contains("SWB_KEY") {
-            "Set the environment variable SWB_KEY to the key."
+        let key = if snippet.contains("CRABWIRE_KEY") {
+            "Set the environment variable CRABWIRE_KEY to the key."
         } else {
             "Replace <key> with the key."
         };
@@ -286,7 +286,7 @@ impl Setup<'_> {
             plan.next(self.use_key(client.place, client.bearer));
         }
         let wait = Step::person(format!(
-            "In {title}, ask: \"Call swb_guide, then inbox. Look into inbox again whenever you finish a task.\" A terminal \
+            "In {title}, ask: \"Call crabwire_guide, then inbox. Look into inbox again whenever you finish a task.\" A terminal \
              agent sees new messages only when it calls inbox or wait."
         ));
         plan.next(if connected { wait.optional() } else { wait });

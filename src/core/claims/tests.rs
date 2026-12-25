@@ -179,8 +179,8 @@ async fn a_replacement_link_cannot_overwrite_a_newer_value() {
 async fn a_reveal_shows_the_value_once() {
     let app = app(json!({}));
     let (cookie, csrf) = sign_in(&app).await;
-    store_secret(&app, "SWB_INTERNAL_HOOK", "s<cret").unwrap();
-    let path = link(&app, vec![field("SWB_INTERNAL_HOOK", Kind::Reveal)], Then::default());
+    store_secret(&app, "CRABWIRE_INTERNAL_HOOK", "s<cret").unwrap();
+    let path = link(&app, vec![field("CRABWIRE_INTERNAL_HOOK", Kind::Reveal)], Then::default());
     let headers = [("cookie", cookie.as_str())];
     assert!(!call(&app, "GET", &path, &headers, "").await.text.contains("cret"));
     let shown = call(&app, "POST", &path, &headers, &format!("csrf={csrf}")).await;
@@ -211,15 +211,15 @@ fn messages_never_repeat_the_value() {
 fn precedence_and_reserved_names() {
     let mut cfg = crate::config::test_config(json!({}));
     cfg.env.insert("A_TOKEN".into(), "env".into());
-    cfg.env.insert("SWB_INTERNAL_X".into(), "hidden".into());
+    cfg.env.insert("CRABWIRE_INTERNAL_X".into(), "hidden".into());
     let app = crate::app::App::for_tests(cfg);
     assert_eq!((secret(&app, "A_TOKEN").as_deref(), is_stored(&app, "A_TOKEN")), (Some("env"), false));
     store_secret(&app, "A_TOKEN", "stored").unwrap();
     assert_eq!((secret(&app, "A_TOKEN").as_deref(), is_stored(&app, "A_TOKEN")), (Some("stored"), true));
     assert!(delete_secret(&app, "A_TOKEN").unwrap() && !delete_secret(&app, "A_TOKEN").unwrap());
     assert_eq!(secret(&app, "A_TOKEN").as_deref(), Some("env"));
-    assert_eq!(secret(&app, "SWB_INTERNAL_X"), None);
-    assert_eq!(internal_secret(&app, "SWB_INTERNAL_X").as_deref(), Some("hidden"));
+    assert_eq!(secret(&app, "CRABWIRE_INTERNAL_X"), None);
+    assert_eq!(internal_secret(&app, "CRABWIRE_INTERNAL_X").as_deref(), Some("hidden"));
 
     store_secret(&app, "A_TOKEN", "stored").unwrap();
     app.store

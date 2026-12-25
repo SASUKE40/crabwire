@@ -46,13 +46,13 @@ pub struct State {}
 
 /// Resolves a bearer token of any kind (static, inbox-only, paired, OAuth, companion). `None` when unknown.
 pub fn authenticate(app: &SharedApp, token: &str) -> Result<Option<Caller>> {
-    if token.starts_with("swbd_") {
+    if token.starts_with("cwd_") {
         return companion_server::authenticate(app, token);
     }
     if let Some(name) = static_key(app, token) {
         return static_caller(app, &name).map(Some);
     }
-    if token.starts_with("swb_") {
+    if token.starts_with("crabwire_") {
         let Some(key) = pairing::lookup(app, token)? else { return Ok(None) };
         let caller = agent_caller(app, &key.agent, AuthKind::Connect, &format!("connect:{}", key.id))?;
         return Ok(Some(Caller { grants: Some(key.grants), project: key.project, ..caller }));
@@ -241,7 +241,7 @@ fn agent_name(text: &str) -> String {
 pub fn note_new_agent(app: &SharedApp, who: &Caller, agent: &str) -> Result<()> {
     let (on, source) = owner_access(app, agent, &stored(app, agent)?);
     let detail = format!("owner access {} ({source})", if on { "on" } else { "off" });
-    audit::record(app, audit::Entry::by(who, "swb", "agent_scope_default").target(agent).outcome("ok", detail));
+    audit::record(app, audit::Entry::by(who, "crabwire", "agent_scope_default").target(agent).outcome("ok", detail));
     Ok(())
 }
 
@@ -291,7 +291,7 @@ pub fn change(app: &SharedApp, by: &Caller, agent: &str, patch: &Map<String, Val
     }
     store(app, agent, &next, &by.client_id)?;
     let fields: Vec<&str> = patch.keys().map(String::as_str).collect();
-    let audit_as = |action: &str| audit::Entry::by(by, "swb", action).target(agent);
+    let audit_as = |action: &str| audit::Entry::by(by, "crabwire", action).target(agent);
     audit::record(app, audit_as("agent_access_set").outcome("ok", fields.join(", ")));
     if current["owner_access"] == true && patch.get("owner_access") == Some(&Value::Bool(false)) {
         audit::record(app, audit_as("owner_grant_revoked"));
@@ -410,7 +410,7 @@ pub fn admit(app: &SharedApp, who: &Caller, tool: &str, args: &Value) -> Result<
     {
         let handle = ["conversation", "handle"].iter().find_map(|k| args.get(k)?.as_str());
         let known = handle.filter(|h| matches!(conversations::get(app, h), Ok(Some(_))));
-        let mut entry = audit::Entry::by(who, "swb", "tool_refused").target(tool).outcome("refused", &e.message);
+        let mut entry = audit::Entry::by(who, "crabwire", "tool_refused").target(tool).outcome("refused", &e.message);
         entry.conversation = known.map(str::to_string);
         audit::record(app, entry);
     }
@@ -592,7 +592,7 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
     }
     require_owner(who)?;
     let (url, expires_in) = http::login::create_link(app)?;
-    audit::record(app, audit::Entry::by(who, "swb", "login_link_minted"));
+    audit::record(app, audit::Entry::by(who, "crabwire", "login_link_minted"));
     Ok(json!({"url": url, "expires_in": expires_in}).into())
 }
 

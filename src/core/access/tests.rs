@@ -26,7 +26,7 @@ fn static_keys() {
     assert_eq!((claude.auth, claude.trust, claude.owner), (AuthKind::Key, Trust::OwnerAgent, true));
     assert!(authenticate(&app, "nope").unwrap().is_none());
     assert!(authenticate(&app, "").unwrap().is_none());
-    assert!(authenticate(&app, "swbd_x").unwrap().is_none());
+    assert!(authenticate(&app, "cwd_x").unwrap().is_none());
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn approval_link_flow() {
     assert!(may_list(&app, &who, "login_link"));
     let e = authorize(&app, &who, "login_link", &json!({})).unwrap_err();
     assert_eq!(e.code, "owner_required");
-    let token = e.message.strip_prefix("https://swb.example.com/grant/").unwrap();
+    let token = e.message.strip_prefix("https://crabwire.example.com/grant/").unwrap();
     app.store
         .with(|c| Ok(c.execute("UPDATE owner_grants SET status='once' WHERE hash=?1", [util::sha256_hex(token)])?))
         .unwrap();

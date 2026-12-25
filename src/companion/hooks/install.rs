@@ -36,13 +36,13 @@ pub async fn plugin(name: &str) -> Result<i32> {
 fn install_amp(config: &Path) -> Result<PathBuf> {
     let dir = config.join("amp/plugins");
     fs::create_dir_all(&dir)?;
-    state::write_atomic(&dir, "swb.ts", AMP.as_bytes())?;
-    Ok(dir.join("swb.ts"))
+    state::write_atomic(&dir, "crabwire.ts", AMP.as_bytes())?;
+    Ok(dir.join("crabwire.ts"))
 }
 
-/// Replaces `<config>/swb/plugins/<name>`.
+/// Replaces `<config>/crabwire/plugins/<name>`.
 fn copy_plugin(config: &Path, name: &str, files: &[(&str, &str)]) -> Result<PathBuf> {
-    let dir = config.join("swb/plugins").join(name);
+    let dir = config.join("crabwire/plugins").join(name);
     if fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
         fs::remove_dir_all(&dir)?;
     }
@@ -74,7 +74,7 @@ mod tests {
         let config = tempfile::tempdir().unwrap();
         let file = install_amp(config.path()).unwrap();
         fs::write(&file, "old").unwrap();
-        assert_eq!(install_amp(config.path()).unwrap(), config.path().join("amp/plugins/swb.ts"));
+        assert_eq!(install_amp(config.path()).unwrap(), config.path().join("amp/plugins/crabwire.ts"));
         assert_eq!(fs::read_to_string(&file).unwrap(), AMP);
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
     }
@@ -96,7 +96,7 @@ mod tests {
         let codex = read(include_str!("../../../plugins/codex/hooks.json"));
         let antigravity = read(ANTIGRAVITY[1].1);
         for (name, events) in
-            [("claude-code", &claude["hooks"]), ("codex", &codex["hooks"]), ("antigravity", &antigravity["swb"])]
+            [("claude-code", &claude["hooks"]), ("codex", &codex["hooks"]), ("antigravity", &antigravity["crabwire"])]
         {
             for (event, groups) in events.as_object().unwrap() {
                 let sample = super::super::event::Event {

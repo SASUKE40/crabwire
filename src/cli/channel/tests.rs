@@ -96,7 +96,7 @@ impl Client {
     fn start(url: &str, state: &Path, paired: bool) -> Self {
         let settings = Settings {
             url: url.into(),
-            key: "swb_secret".into(),
+            key: "crabwire_secret".into(),
             agent: paired.then(|| "claude-code".into()),
             paired,
             state: state.into(),
@@ -145,7 +145,7 @@ async fn follows_the_mailbox_from_the_head_and_resumes() {
     let state = tempfile::tempdir().unwrap();
     let mut client = Client::start(&url, state.path(), false);
     let hello = client.call("initialize", json!({"protocolVersion": "2025-06-18"})).await["result"].take();
-    assert_eq!(hello["serverInfo"]["name"], "swb");
+    assert_eq!(hello["serverInfo"]["name"], "crabwire");
     assert_eq!(hello["capabilities"], json!({"experimental": {"claude/channel": {}}, "tools": {}}));
     assert_eq!(client.call("tools/list", json!({})).await["result"], json!({"tools": []}));
     assert_eq!(client.call("nope", json!({})).await["error"]["code"], -32601);
@@ -165,7 +165,7 @@ async fn follows_the_mailbox_from_the_head_and_resumes() {
     assert_eq!(paths[0], "GET /inbox/events");
     assert_eq!(paths[1], "GET /inbox/events?agent=claude-code&after=9007199254740992");
     assert_eq!(paths[2], format!("GET /inbox/events?agent=claude-code&after={}", big + 1));
-    assert_eq!(fake.seen.lock().unwrap()[0].1, "Bearer swb_secret");
+    assert_eq!(fake.seen.lock().unwrap()[0].1, "Bearer crabwire_secret");
 
     drop(client.input);
     drop(client.lines);
@@ -243,13 +243,13 @@ async fn replies_go_through_the_server_once() {
         let (ok, message) = client.reply(handle, text).await;
         assert!(!ok && message.starts_with("Invalid arguments"), "{message}");
     }
-    let error = json!({"content": [{"type": "text", "text": "closed for swb_secret"}], "isError": true});
+    let error = json!({"content": [{"type": "text", "text": "closed for crabwire_secret"}], "isError": true});
     fake.answer(200, json!({"jsonrpc": "2.0", "id": 2, "result": error}));
-    assert_eq!(client.reply("h_1", "x").await, (false, "SwB refused the reply. closed for [redacted]".into()));
+    assert_eq!(client.reply("h_1", "x").await, (false, "crabwire refused the reply. closed for [redacted]".into()));
     fake.answer(502, json!({}));
     assert!(client.reply("h_1", "x").await.1.contains("did not confirm"));
     fake.answer(200, json!({"jsonrpc": "2.0", "id": 2, "result": {"content": []}}));
-    assert_eq!(client.reply("h_1", &"x".repeat(20_000)).await, (true, "Reply sent to SwB.".into()));
+    assert_eq!(client.reply("h_1", &"x".repeat(20_000)).await, (true, "Reply sent to crabwire.".into()));
     assert!(!client.reply("h_1", "again").await.0);
     let seen = fake.seen.lock().unwrap();
     let calls: Vec<_> = seen.iter().filter(|s| s.2["method"] == "tools/call").collect();
@@ -263,7 +263,7 @@ async fn pairing_waits_for_the_owner() {
     let (fake, url) = Fake::start().await;
     let root = tempfile::tempdir().unwrap();
     let dir = root.path().join("channel");
-    let request = |poll: &str| json!({"poll_url": poll, "poll_token": "poll-secret", "approve_link": "https://swb/claim/X", "expires_in_s": 1800});
+    let request = |poll: &str| json!({"poll_url": poll, "poll_token": "poll-secret", "approve_link": "https://crabwire/claim/X", "expires_in_s": 1800});
     let poll = format!("{url}/connect/register/0AF9");
     for bad in ["https://evil.example/connect/register/0AF9", &format!("{poll}/../x"), &format!("{poll}?x")] {
         fake.answer(200, request(bad));
@@ -279,15 +279,18 @@ async fn pairing_waits_for_the_owner() {
     for (agent, ok) in [("codex", false), ("claude-code", true)] {
         fake.answer(200, request(&poll));
         fake.answer(200, json!({"status": "approved", "code": "ABCDE-FGHJK"}));
-        fake.answer(200, json!({"agent": agent, "key": "swb_new"}));
+        fake.answer(200, json!({"agent": agent, "key": "crabwire_new"}));
         assert_eq!(pairing::run(&url, Some("atlas".into()), &dir, FAST).await.is_ok(), ok);
     }
     let seen = fake.seen.lock().unwrap();
     let last = &seen[seen.len() - 3..];
-    assert_eq!(last[0].2, json!({"agent": "claude-code", "client": "SwB Claude Code channel", "project": "atlas"}));
+    assert_eq!(
+        last[0].2,
+        json!({"agent": "claude-code", "client": "crabwire Claude Code channel", "project": "atlas"})
+    );
     assert_eq!((last[1].1.as_str(), &last[2].2), ("Bearer poll-secret", &json!({"code": "ABCDE-FGHJK"})));
     let settings = Settings::load(&|_| None, &dir).unwrap();
-    assert_eq!((settings.url, settings.key), (url, "swb_new".into()));
+    assert_eq!((settings.url, settings.key), (url, "crabwire_new".into()));
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;

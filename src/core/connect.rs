@@ -158,7 +158,7 @@ async fn connect(app: &SharedApp, who: &Caller, args: Args) -> Result<Value> {
         return Ok(setup.finish(setup.for_others()?, kind));
     }
     let plan = setup.plan().await;
-    let entry = audit::Entry::by(who, "swb", &format!("connect_{}", setup.what.replace('-', "_")));
+    let entry = audit::Entry::by(who, "crabwire", &format!("connect_{}", setup.what.replace('-', "_")));
     let entry = entry.target(setup.project.clone().unwrap_or_default());
     audit::record(
         app,
@@ -341,7 +341,7 @@ impl Setup<'_> {
             out["state"] = json!("connected");
         }
         out["guide"] =
-            json!({"prompt": format!("setup-{}", kind.name), "resource": format!("swb://setup/{}", kind.name)});
+            json!({"prompt": format!("setup-{}", kind.name), "resource": format!("crabwire://setup/{}", kind.name)});
         out["done"] = json!(plan.done);
         out["next"] = plan.next.into_iter().map(|s| s.0).collect();
         for (key, value) in plan.more {

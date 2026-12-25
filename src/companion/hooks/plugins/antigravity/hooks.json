@@ -1,23 +1,23 @@
 {
-  "swb": {
+  "crabwire": {
     "SessionStart": [
       {
         "type": "command",
-        "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook antigravity SessionStart >/dev/null 2>&1; printf '{}'",
+        "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook antigravity SessionStart >/dev/null 2>&1; printf '{}'",
         "timeout": 5
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook antigravity PreInvocation >/dev/null 2>&1; printf '{}'",
+        "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook antigravity PreInvocation >/dev/null 2>&1; printf '{}'",
         "timeout": 5
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "test -S \"${SWB_COMPANION_HOME:-$HOME/.config/swb}/hooks.sock\" && crabwire hook antigravity Stop >/dev/null 2>&1; printf '{}'",
+        "command": "test -S \"${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}/hooks.sock\" && crabwire hook antigravity Stop >/dev/null 2>&1; printf '{}'",
         "timeout": 5
       }
     ]

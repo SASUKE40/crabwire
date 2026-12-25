@@ -58,7 +58,7 @@ pub fn page(app: &SharedApp, status: StatusCode, title: &str, body: &str, form_a
         "default-src 'none'; style-src 'sha256-{}'; form-action {form_action}; frame-ancestors 'none'; base-uri 'none'",
         util::b64(Sha256::digest(&style))
     );
-    let brand = escape(app.cfg.str("branding.display_name").unwrap_or("SwB"));
+    let brand = escape(app.cfg.str("branding.display_name").unwrap_or("crabwire"));
     let title = escape(title);
     let html = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\

@@ -38,15 +38,15 @@ fn instance_dir(dir: &Dir) -> Result<PathBuf> {
 }
 
 fn exists(dir: &Path) -> bool {
-    dir.join("config/swb.yaml").exists() || dir.join("data/crabwire.db").exists()
+    dir.join("config/crabwire.yaml").exists() || dir.join("data/crabwire.db").exists()
 }
 
 fn spec(dir: &Path, tunnel: Option<String>) -> Spec {
     let mut args = vec!["up".to_string(), "--dir".into(), dir.to_string_lossy().into_owned()];
     args.extend(tunnel.into_iter().flat_map(|t| ["--tunnel".to_string(), t]));
     Spec {
-        name: format!("swb-instance-{}", dir_suffix(dir)),
-        description: "SwB server".into(),
+        name: format!("crabwire-instance-{}", dir_suffix(dir)),
+        description: "crabwire server".into(),
         args,
         files: dir.join("data"),
         legacy: vec![],
@@ -61,7 +61,7 @@ mod tests {
     fn one_service_per_directory() {
         let a = spec(Path::new("/srv/a"), Some("tailscale".into()));
         assert_eq!(a.args, ["up", "--dir", "/srv/a", "--tunnel", "tailscale"]);
-        assert_eq!(a.name, format!("swb-instance-{}", &crate::util::sha256_hex("/srv/a")[..16]));
+        assert_eq!(a.name, format!("crabwire-instance-{}", &crate::util::sha256_hex("/srv/a")[..16]));
         assert_ne!(a.name, spec(Path::new("/srv/b"), None).name);
     }
 }

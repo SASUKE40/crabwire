@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn routes_are_checked_strictly() {
-        let route = |agent: &str| json!({"agent": agent, "key": "swb_x"});
+        let route = |agent: &str| json!({"agent": agent, "key": "crabwire_x"});
         assert_eq!(parse(&json!({"routes": [route("bot"), route("other")]})).unwrap().len(), 2);
         assert!(parse(&json!({"routes": []})).unwrap().is_empty());
         for bad in [

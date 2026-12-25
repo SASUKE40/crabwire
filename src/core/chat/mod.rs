@@ -170,7 +170,7 @@ pub struct Message {
 pub struct Outcome {
     /// `routed`, `context`, `digest`, `command`, `duplicate`, `dropped`
     pub result: String,
-    /// Why it was dropped; none for chatter nobody asked SwB about.
+    /// Why it was dropped; none for chatter nobody asked crabwire about.
     pub reason: Option<String>,
     pub conversation: Option<String>,
     /// Address of the chosen target.

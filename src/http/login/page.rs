@@ -49,7 +49,7 @@ pub fn page(app: &SharedApp, status: StatusCode, title: &str, body: &str) -> Res
 }
 
 fn render(app: &SharedApp, status: StatusCode, title: &str, body: &str, head: &str, csp: &'static str) -> Response {
-    let (title, brand) = (esc(title), esc(app.cfg.str("branding.display_name").unwrap_or("SwB")));
+    let (title, brand) = (esc(title), esc(app.cfg.str("branding.display_name").unwrap_or("crabwire")));
     let html = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\

@@ -36,7 +36,7 @@ pub fn count_turn(app: &SharedApp, root: &str) -> Result<()> {
     if newly {
         audit::record(
             app,
-            audit::Entry { source: "swb".into(), ref_: root.into(), ..entry("core", "turn_cap", root) }
+            audit::Entry { source: "crabwire".into(), ref_: root.into(), ..entry("core", "turn_cap", root) }
                 .outcome("refused", format!("paused after {cap} turns")),
         );
         let text = format!("{root} was paused after {cap} turns. Resume it in the console's inbox.");

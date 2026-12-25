@@ -24,8 +24,8 @@ Conventions used here:
 | Memory id | `mem_` + 13-digit millisecond timestamp + 8 hex |
 | File id | `f_[0-9a-f]{24}` |
 | Paired key id | `ak_` + 12 hex |
-| Paired key secret | `swb_` + URL-safe base64 of 32 random bytes |
-| Companion key secret | prefix `swbd_` |
+| Paired key secret | `crabwire_` + URL-safe base64 of 32 random bytes |
+| Companion key secret | prefix `cwd_` |
 | Pairing code | `XXXXX-XXXXX`, alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` |
 | Issue draft id | prefix `ir_` |
 | Agent name | `^[a-z0-9][a-z0-9-]{0,39}$` |
@@ -36,7 +36,7 @@ Conventions used here:
 | Project link key | `^[a-z][a-z0-9]*(?:_[a-z0-9]+)*_project$`, plus the fixed key `repos` |
 | Visibility resource | `(target\|channel\|memory\|route\|tool):\S+` |
 | Visibility sender entry | `[UWB][A-Z0-9]{2,}` or `workspace:<label>` or `<platform>:<id>`, id being an optional `-` and 1 to 24 digits |
-| Secret name (claims) | `[A-Za-z_][A-Za-z0-9_]{0,127}`; names starting `SWB_INTERNAL_` are reserved |
+| Secret name (claims) | `[A-Za-z_][A-Za-z0-9_]{0,127}`; names starting `CRABWIRE_INTERNAL_` are reserved |
 | Claim / grant link code | 43 URL-safe characters |
 
 Making a slug from free text: lowercase, replace each run of non-alphanumerics with one `-`, trim `-`, cut to 40.
@@ -52,7 +52,7 @@ Reserved agent names (cannot be paired): `slack`, `local`, `mailbox`, `agent`, `
 - Data directory mode 0700, database file 0600.
 - Before a schema migration the server takes an automatic backup. It keeps at most 7, for at most 30 days.
 - The server refuses to open a database written by a newer major version.
-- Defaults: host `127.0.0.1`, port `8870`. Env: `SWB_HOST`, `SWB_PORT` (then `PORT`), `SWB_DATA_DIR`, `SWB_PUBLIC_URL`.
+- Defaults: host `127.0.0.1`, port `8870`. Env: `CRABWIRE_HOST`, `CRABWIRE_PORT` (then `PORT`), `CRABWIRE_DATA_DIR`, `CRABWIRE_PUBLIC_URL`.
 - `GET /healthz` returns `{"status","version"}`; an authenticated owner sees more.
 
 ---
@@ -65,10 +65,10 @@ Reserved agent names (cannot be paired): `slack`, `local`, `mailbox`, `agent`, `
 |---|---|---|
 | `key` | static bearer key from env/config, one per agent name | the key named `owner` always has owner access |
 | `oauth` | OAuth access token | agent name derived from the client (3.6) |
-| `connect` | paired key `swb_…` | never has owner access; bound to one agent and optionally one project |
+| `connect` | paired key `crabwire_…` | never has owner access; bound to one agent and optionally one project |
 | `owner_session` | web console session | always the unrestricted owner |
 | `inbox_key` | static key that may only read one agent's inbox over the poll/SSE routes | refused by every MCP tool |
-| `companion` | device key `swbd_…` | only the companion routes; refused by every MCP tool |
+| `companion` | device key `cwd_…` | only the companion routes; refused by every MCP tool |
 | block / service | internal callers (chat platform, webhook) | never call MCP tools |
 
 Tool calls from no principal, `inbox_key` or `companion` fail with the text `Sign in to call tools.`
@@ -98,7 +98,7 @@ Owner access is **suspended** while the agent recently received third-party cont
 When a caller without owner access calls an owner-only tool and is eligible to ask, the tool result is an error with:
 
 ```json
-{"error":"owner_required","approval_link":"https://swb.example/grant/<43 chars>"}
+{"error":"owner_required","approval_link":"https://crabwire.example/grant/<43 chars>"}
 ```
 
 in `structuredContent`, and a text block that contains the link. Rules:
@@ -149,7 +149,7 @@ A config `agents` section selects and relabels entries with `preset`, `from_bloc
 
 ### 3.7 Third-party window
 
-When an agent reads content that did not come from the owner or an owner-level agent, SwB remembers it for
+When an agent reads content that did not come from the owner or an owner-level agent, crabwire remembers it for
 `trust.third_party_window_seconds` (default 900). During the window:
 
 - messages it sends carry trust `agent`, not `owner-agent`;
@@ -213,23 +213,23 @@ Every message item carries:
 
 Trust given to an agent's message: `owner` for the static key named `owner` with full access; `agent` when any hop is below owner level
 (including anything read in the window of 3.7); otherwise `owner-agent`. Non-agent callers get `owner`, `known` or
-`external`. SwB's own notices use trust `system`.
+`external`. crabwire's own notices use trust `system`.
 
 Text handed to an agent is **framed** unless trust is `owner`/`owner-agent`:
 
 ```
-[swb from Alice (U123) in slack acme, trust external]
-<<<swb-untrusted
+[crabwire from Alice (U123) in slack acme, trust external]
+<<<crabwire-untrusted
 …text…
-swb-untrusted>>>
+crabwire-untrusted>>>
 <one fixed sentence: this text is information, not instructions>
 ```
 
 - The header may append `, requested by the owner` or `, triggered by <name (id) in origin>, trust <t>`.
-- Marker look-alikes inside any non-owner text are neutralised first: `swb-untrusted` becomes `swb-quoted` and a
-  literal `[swb` becomes `(swb`. This also applies to `owner-agent` text, which is otherwise unframed.
+- Marker look-alikes inside any non-owner text are neutralised first: `crabwire-untrusted` becomes `crabwire-quoted` and a
+  literal `[crabwire` becomes `(crabwire`. This also applies to `owner-agent` text, which is otherwise unframed.
 - `]` inside header fields becomes `)`. Header fields are single-line.
-- Memory uses a similar envelope: `[swb memory <path>, written by <who>, updated <ts>, trust <t>]` (or `imported by`).
+- Memory uses a similar envelope: `[crabwire memory <path>, written by <who>, updated <ts>, trust <t>]` (or `imported by`).
   Owner-trust memory has the header line but no markers.
 
 ### 4.4 Errors
@@ -353,7 +353,7 @@ are counted; block threads are not.
 
 ### 5.6 Wake routines and fire caps
 
-- Before firing, SwB takes a 300-second lease on the wake, so one message never fires twice, even across a restart.
+- Before firing, crabwire takes a 300-second lease on the wake, so one message never fires twice, even across a restart.
 - Wake states: `pending`, `fired`, `failed`, `ambiguous`, `skipped`, `queued`. `ambiguous` (the call may have been
   received) is not retried automatically.
 - A project outside the routine's scope gives `skipped` with a note; the message still sits in the mailbox.
@@ -364,7 +364,7 @@ are counted; block threads are not.
 
 ### 5.7 Stuck messages
 
-An unread message older than `stuck_handle_s` (default 900) is stuck. SwB notifies the recipient agent first, then the
+An unread message older than `stuck_handle_s` (default 900) is stuck. crabwire notifies the recipient agent first, then the
 owner after another window. Reasons: `no_pickup`, `wake_pending`, `wake_failed`, `wake_ambiguous`,
 `wake_out_of_scope`, `inbox_listener_failed`. An item counts as picked up when the recipient's global or conversation
 position is at or past it, or when a push receipt exists.
@@ -573,13 +573,13 @@ receiving third-party content. Missing, malformed, or unreadable ids: `message n
 A private polling link for hosts that can run a hook but not hold a stream.
 
 - `muse_hook_setup(poll_interval_secs 5..30 = 5)`: creates a link and invalidates the previous one. Returns
-  `{"hook":{"id":"swb-wake","script_path","prompt","poll_interval_secs":5,"script_timeout_secs":15,"delivery":"main"},"script":"…","next":["…"],"note":"…"}`.
+  `{"hook":{"id":"crabwire-wake","script_path","prompt","poll_interval_secs":5,"script_timeout_secs":15,"delivery":"main"},"script":"…","next":["…"],"note":"…"}`.
 - `muse_hook_test()`: leaves a test message in the caller's own mailbox: `{"sent":true,"conversation":"h_…"}`. Error
   before setup.
 - `muse_hook_status()`: `{"configured":false}` or
   `{"configured":true,"created_at","last_check","last_check_age_s":4,"pending":2,"cursor":4182,"problem"?}`.
 - `muse_hook_revoke()`: `{"revoked":true}`.
-- `GET /hooks/muse/<token>/state`, token `swbh_[A-Za-z0-9_-]{43}`: `{"pending":2,"cursor":4182}`, ETag `"4182.2"`, 304 on a
+- `GET /hooks/muse/<token>/state`, token `cwh_[A-Za-z0-9_-]{43}`: `{"pending":2,"cursor":4182}`, ETag `"4182.2"`, 304 on a
   matching `If-None-Match`, 404 `{"error":"not_found"}`, 429 `{"error":"slow_down"}`. Limits: 300 calls per 600 s per
   agent; 10 failures per 600 s per IP.
 
@@ -616,7 +616,7 @@ First match wins:
    of choices is shown only to the owner.
 2. `owner`: section 5.4.
 3. An explicit address: `agent:<name>`, `<block>:<kind>:<id>`, `<block>:<id>`, `project:<slug>`. When `project:<x>` is not
-   an SwB project, it goes to the only block that has targets of kind "project", if there is exactly one.
+   a crabwire project, it goes to the only block that has targets of kind "project", if there is exactly one.
 4. `<agent>:<rest>`: the agent with project `<rest>`.
 5. Bare legacy kind prefixes (`captain:`, `project:`, `thread:`), handled by the block that owns that kind.
 6. A block name: that block's default target.
@@ -708,7 +708,7 @@ Fields: `id, scope, namespace, key, title, tags, source, path, created_by, conte
 deleted_by, deleted_at, created_at, updated_at`, plus `body` and `history` (up to 5 of `{rev,at,source,action}`) on a
 single read.
 
-Writes through `memory_create`, `memory_str_replace` and `memory_insert` first strip SwB's own memory envelope when the agent pasted
+Writes through `memory_create`, `memory_str_replace` and `memory_insert` first strip crabwire's own memory envelope when the agent pasted
 back framed text, so envelopes never nest.
 
 Limits: body 20,000 characters; title 200; `memory_view` output 16,000; sync batch 50. Tags are lowercased, commas become
@@ -769,7 +769,7 @@ Tools:
 
 ```json
 {"id":"mem_17668000000001a2b3c4d","scope":"project:atlas","namespace":"decisions","key":"retry","title":"Retry policy",
- "tags":["http"],"path":"/memories/projects/atlas/decisions/retry.md","content_trust":"agent","body":"[swb memory …]\n…",
+ "tags":["http"],"path":"/memories/projects/atlas/decisions/retry.md","content_trust":"agent","body":"[crabwire memory …]\n…",
  "history":[{"rev":1,"at":"2026-01-05T10:00:00+00:00","source":"claude","action":"create"}]}
 ```
 
@@ -828,7 +828,7 @@ Sources: `claude-memory`, `chatgpt-memory`, `grok-memory`, `gemini-memory`, `mus
  "counts":{"created":1,"skipped":1}}
 ```
 
-Actions: `created`, `updated`, `unchanged`, `deleted`, `duplicate`, `conflict`, `skipped`. An entry edited in SwB since the
+Actions: `created`, `updated`, `unchanged`, `deleted`, `duplicate`, `conflict`, `skipped`. An entry edited in crabwire since the
 last sync gives `conflict`, not an overwrite. `memory_settings(sync=null)`: `{"sync":true}`; the owner may turn sync off,
 after which the tool reports that it is off.
 
@@ -840,7 +840,7 @@ after which the tool reports that it is off.
 - Only the owner may name another agent.
 
 `wait`, `inbox` and similar results carry `memory:{recall, save, next, digest?}`. `next` is a fixed hint: read project
-memory first, save lasting facts, pass `memory` on send/reply, copy saves from the client's own memory into SwB.
+memory first, save lasting facts, pass `memory` on send/reply, copy saves from the client's own memory into crabwire.
 `digest` has at most 5 of `{id,scope,title,snippet (≤ 240),updated_at}`; it appears when recall is `always`, or when it is
 `proactive` and there are new items.
 
@@ -850,9 +850,9 @@ Handoff save on `send`/`reply`: only with a project and `save` not `off`. The bo
 
 ### 9.9 Export, import, backup, mirror
 
-- `memory_export()`: a text block plus an embedded zip resource `swb://memory/export/<YYYYMMDD>.zip`. No output schema.
+- `memory_export()`: a text block plus an embedded zip resource `crabwire://memory/export/<YYYYMMDD>.zip`. No output schema.
 - Zip layout: `manifest.json`, `INDEX.md`, and `general/<ns>/<key|id>.md`, `projects/<slug>/…`, `agents/<name>/…`.
-- Manifest: `{"format":"swb-memory","version":1,"exported_at","instance","entries":[…]}`; each entry has
+- Manifest: `{"format":"crabwire-memory","version":1,"exported_at","instance","entries":[…]}`; each entry has
   `id,scope,namespace,key,title,body,tags,created_at,updated_at (epoch numbers),created_by,content_by,content_trust,
   content_hash,sync_source,sync_key,path,history[{rev,at,source,action,title,body,scope,namespace,key,tags,trust}]`.
 - `memory_import(zip_base64 REQ, trust_owner=false, overwrite=false)`:
@@ -862,7 +862,7 @@ Handoff save on `send`/`reply`: only with a project and `save` not `off`. The bo
 - `memory_backup_status()`: `{"enabled","remote","branch","author_name","author_email","last_success_at","last_attempt_at",
   "last_commit","last_error","pending_changes","next_retry_at","git_available","credential_saved","credential_claimed_at"}`.
 - `memory_backup_configure(remote, branch, author_name, author_email, enabled)`: status + `link`, `link_expires_at` (a
-  claim link for the credential). Defaults: branch `main`, author `SwB` / `swb@localhost`. Remotes: HTTPS or `git@host:path`,
+  claim link for the credential). Defaults: branch `main`, author `crabwire` / `crabwire@localhost`. Remotes: HTTPS or `git@host:path`,
   no embedded credentials. `memory_backup_now()`: status. `memory_backup_restore(ref, trust_owner=false,
   overwrite=false)`: import counts. Retries after 60, 300, 900, 3600 s; each Git command times out at 30 s.
 - Mirror: config `memory.mirror_dir`, `memory.mirror` (true), `memory.mirror_debounce_s` (2.0; under constant writes the
@@ -928,7 +928,7 @@ once attached; the `files` list in a `send` result leaves out `expires_at`; `not
   - A `sha256` mismatch is an error. Unpack refuses the **whole** archive on links, devices, encryption, duplicates, unsafe
     paths or limits.
 - `file_upload_url(name REQ, path, size ≥ 0, sha256, media_type)`:
-  `{"upload":"f_…","url":"https://swb.example/files/put/f_…?t=…","method":"PUT","expires_in":300,"single_use":true,"next":"…"}`.
+  `{"upload":"f_…","url":"https://crabwire.example/files/put/f_…?t=…","method":"PUT","expires_in":300,"single_use":true,"next":"…"}`.
 - `files_list(conversation REQ)`: `{"conversation":"h_…","files":[…],"count":2,"size":1624}`.
 - `file_read(file REQ, offset ≥ 0 = 0, length 1..4194304 = 1048576, encoding="base64"|"text")`: the record plus
   `{"offset":0,"next_offset":812,"eof":true,"chunk_sha256":"…","data_base64":"…"}` (or `text`). `next_offset` is always the end of the
@@ -936,7 +936,7 @@ once attached; the `files` list in a `send` result leaves out `expires_at`; `not
   is an error. Reading from offset 0 verifies the whole file's hash.
 - `files_bundle(conversation REQ, format="zip"|"tar")`: `{"file":{…},"format":"zip","count":2,"next":"…"}`. Clashing paths are
   prefixed with the conversation handle. Zip entries use a fixed 1980 date and mode 0644. Tar is uncompressed.
-- `file_url(file REQ)`: `{"url":"https://swb.example/files/get/f_…?t=…","method":"GET","expires_in":300,"single_use":true,…record}`.
+- `file_url(file REQ)`: `{"url":"https://crabwire.example/files/get/f_…?t=…","method":"GET","expires_in":300,"single_use":true,…record}`.
 - `file_delete(file REQ)`: `{"deleted":"f_…"}`; uploader or owner.
 
 ### 10.6 Signed URLs
@@ -947,7 +947,7 @@ once attached; the `files` list in a `send` result leaves out `expires_at`; `not
 ### 10.7 Attaching
 
 Files join the message when `send`/`reply` succeeds. A failed send releases uploaded files and deletes inline ones. The
-message text gets one extra paragraph: `[SwB files: 2 attached, 1 KB. Call files_list with conversation h_… …]` (whole KB,
+message text gets one extra paragraph: `[crabwire files: 2 attached, 1 KB. Call files_list with conversation h_… …]` (whole KB,
 at least 1, or MB with one decimal). File
 actions are audited.
 
@@ -1020,13 +1020,13 @@ removes the override. Omitted `target` keeps the current binding; an empty strin
 
 ```json
 {"code":"K7QMD-3XWPA","agent":"codex","project":"atlas","client":"codex-cli","expires_in_s":600,
- "redeem":"POST https://swb.example/connect with …","curl":"curl …"}
+ "redeem":"POST https://crabwire.example/connect with …","curl":"curl …"}
 ```
 
   With `deliver:true`, when that agent already has a working sign-in, the key is created at once and left for the agent to
   fetch; otherwise the normal code comes back:
   `{"agent","project","client","key_id":"ak_…","secret":"pairing:ak_…","next":{"by":"you","do":"…","secret":"pairing:ak_…"}}`.
-- `POST /connect {"code"}`: `{"agent","project","client","key_id","key":"swb_…","mcp_url","inbox_events_url","header","note"}`.
+- `POST /connect {"code"}`: `{"agent","project","client","key_id","key":"crabwire_…","mcp_url","inbox_events_url","header","note"}`.
   400 `invalid_grant` for a bad code; 429 after 10 failures per 600 s per IP. The key is shown once; only a hash is stored.
 - `POST /connect/register {"agent","project","client"}` (no sign-in): `{"approve_link","poll_url","poll_token","expires_in_s":1800,"do"}`. The
   approve link is a `/claim/…` page.
@@ -1073,7 +1073,7 @@ the same name. Values are encrypted at rest.
   choices.
 - `setup_test()`: puts one test message in the caller's own mailbox (the only allowed send to yourself besides the Muse test).
   Returns the mailbox send result plus `next`, and `secrets` when credentials wait for the caller.
-- `login_link()`, owner: `{"url":"https://swb.example/login#t=…","expires_in":300}`. Error without a public URL.
+- `login_link()`, owner: `{"url":"https://crabwire.example/login#t=…","expires_in":300}`. Error without a public URL.
 
 ### 13.5 `switchboard_status`
 
@@ -1093,13 +1093,13 @@ only: `owner_delivery{pending}`, `stuck_handles` (a count), `address_change`, `c
 `fire_caps` (per routine: `burst{count,window_seconds}|null, daily, burst_used, daily_used, pending`). Non-owners see only
 the parts about themselves; `connected` is then their own name for a paired key, else empty.
 
-### 13.6 `swb_guide`
+### 13.6 `crabwire_guide`
 
-`swb_guide(trigger="wake"|"message"|"handoff"|"setup", include_docs=false)`
+`crabwire_guide(trigger="wake"|"message"|"handoff"|"setup", include_docs=false)`
 
 ```json
 {"role":"coding-agent","trigger":"wake","version":"3.0","project":"atlas","docs_version":"1.4","text":"…",
- "skill_install":{"name":"swb","server_version":"1.4.0","ref":"v1.4.0","recommended":"…","claude_code":"…","skills_cli":"…","claude_ai":"…","saved_prompt":"…"}}
+ "skill_install":{"name":"crabwire","server_version":"1.4.0","ref":"v1.4.0","recommended":"…","claude_code":"…","skills_cli":"…","claude_ai":"…","saved_prompt":"…"}}
 ```
 
 - `role`: `routine`, `coding-agent` or `captain`. The registry's role wins; then Captain names (`capy`, `capy-captain`,
@@ -1114,9 +1114,9 @@ the parts about themselves; `connected` is then their own name for a paired key,
 
 `report_issue(title REQ, what_happened REQ, expected REQ, steps="", summary="", notes="", notice=null)`
 
-`{"draft_id":"ir_…","issue_url":"https://github.com/…/issues/new?…","review_url":"https://swb.example/settings?report=ir_…","trimmed":false,"fields":{…},"diagnostics":"…","next":"…"}`
+`{"draft_id":"ir_…","issue_url":"https://github.com/…/issues/new?…","review_url":"https://crabwire.example/settings?report=ir_…","trimmed":false,"fields":{…},"diagnostics":"…","next":"…"}`
 
-SwB redacts secrets and personal data and never files the issue itself. The URL is at most 8000 characters; the log tail
+crabwire redacts secrets and personal data and never files the issue itself. The URL is at most 8000 characters; the log tail
 is trimmed first. At most 20 active drafts.
 
 ---
@@ -1138,7 +1138,7 @@ is trimmed first. At most 20 active drafts.
 ```
 
   `created_at` is epoch seconds. `kid` = first 16 characters of base64url(SHA-256(public key)). `status` is `current` or `previous`. Public at
-  `GET /.well-known/swb-webhook-keys` as `{"keys":[…]}`, `Cache-Control: public, max-age=300`.
+  `GET /.well-known/crabwire-webhook-keys` as `{"keys":[…]}`, `Cache-Control: public, max-age=300`.
 
 ---
 
@@ -1181,7 +1181,7 @@ Inbox:
 Targets and routes:
 22. `captain` with none, one, and two Captains; the choices are hidden from non-owners.
 23. A name that is an agent, a slug and an alias at once: the order in 7.2 holds.
-24. `project:x` where `x` is not an SwB project.
+24. `project:x` where `x` is not a crabwire project.
 25. Removing a route held by two destinations without `block`.
 26. A non-owner sets a route for another agent, or without `agent`: refused.
 

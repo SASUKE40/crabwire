@@ -50,9 +50,9 @@ impl App {
         crate::util::restrict_dir(&dir)?;
         let store = Store::open(&private_file(&dir.join(crate::config::DATABASE))?)?;
         let cfg = cfg.with_stored_blocks(&store)?;
-        let sealer = Sealer::load_or_create(&key_file(&dir, "claim-key"))?;
-        let file_sealer = Sealer::load_or_create(&key_file(&dir, "files-key"))?;
-        core::status::opened(&store, &sealer, &dir)?;
+        let sealer = Sealer::load_or_create(&dir.join("claim-key"))?;
+        let file_sealer = Sealer::load_or_create(&dir.join("files-key"))?;
+        core::status::opened(&store, &sealer)?;
         Self::assemble(cfg, store, sealer, file_sealer, BTreeMap::new())
     }
 
@@ -67,6 +67,13 @@ impl App {
         Self::assemble(cfg, Store::memory().unwrap(), Sealer::from_key(&key), Sealer::from_key(&key), extra).unwrap()
     }
 
+    /// As `for_tests`, without any block, so that no block type has to accept the settings.
+    #[cfg(test)]
+    pub fn without_blocks(cfg: Config) -> SharedApp {
+        let key = crate::util::random_bytes::<32>();
+        Arc::new(Self::bare(cfg, Store::memory().unwrap(), Sealer::from_key(&key), Sealer::from_key(&key)).unwrap())
+    }
+
     fn assemble(
         cfg: Config,
         store: Store,
@@ -74,7 +81,16 @@ impl App {
         file_sealer: Sealer,
         extra: BTreeMap<String, Arc<dyn Block>>,
     ) -> Result<SharedApp> {
-        let app = Arc::new(Self {
+        let app = Arc::new(Self::bare(cfg, store, sealer, file_sealer)?);
+        let mut built = blocks::build(&app)?;
+        built.extend(extra);
+        let _ = app.blocks.set(built);
+        Ok(app)
+    }
+
+    /// Everything but the blocks.
+    fn bare(cfg: Config, store: Store, sealer: Sealer, file_sealer: Sealer) -> Result<Self> {
+        Ok(Self {
             net: Net::new()?,
             bus: Bus::default(),
             started_at: crate::util::now(),
@@ -97,11 +113,7 @@ impl App {
             store,
             sealer,
             file_sealer,
-        });
-        let mut built = blocks::build(&app)?;
-        built.extend(extra);
-        let _ = app.blocks.set(built);
-        Ok(app)
+        })
     }
 
     /// Starts background work: module loops, then every block.
@@ -130,11 +142,4 @@ impl App {
 fn private_file(path: &Path) -> Result<PathBuf> {
     crate::util::private_file().append(true).create(true).open(path)?;
     Ok(path.to_path_buf())
-}
-
-/// A key file of the original program can have another format. It is left alone and ours gets its own name.
-fn key_file(dir: &Path, name: &str) -> PathBuf {
-    let path = dir.join(name);
-    let foreign = std::fs::metadata(&path).is_ok_and(|m| m.len() != 32);
-    if foreign && core::status::original_database(dir).is_some() { dir.join(format!("crabwire-{name}")) } else { path }
 }

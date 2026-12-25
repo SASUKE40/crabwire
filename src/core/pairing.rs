@@ -127,9 +127,9 @@ impl Grantee {
 
 // ---- Keys ----
 
-/// Active key for a `swb_...` token; updates its last-used time at most once a minute.
+/// Active key for a `crabwire_...` token; updates its last-used time at most once a minute.
 pub fn lookup(app: &SharedApp, token: &str) -> Result<Option<PairedKey>> {
-    if !token.starts_with("swb_") {
+    if !token.starts_with("crabwire_") {
         return Ok(None);
     }
     let now = util::now();
@@ -185,7 +185,7 @@ fn grants(app: &SharedApp, to: &Grantee) -> Result<Vec<String>> {
 /// Inserts a key and returns its id and token.
 fn insert_key(tx: &Transaction, to: &Grantee, grants: &[String], by: &str) -> Result<(String, String)> {
     let id = format!("ak_{}", hex::encode(util::random_bytes::<6>()));
-    let token = format!("swb_{}", util::token(32));
+    let token = format!("crabwire_{}", util::token(32));
     tx.execute(
         "INSERT INTO pair_keys (id, token, agent, project, client, grants, created_by, created_at)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
@@ -394,7 +394,8 @@ fn open_request(app: &SharedApp, client: &Client, body: &[u8]) -> Result<Value> 
         kind: Kind::Approval,
     };
     let then = Then { owner: "pairing".into(), data: json!({"request": id}) };
-    let (code, expires_at) = claims::new_code(app, &format!("Connect {} to SwB", to.agent), vec![field], then, false)?;
+    let (code, expires_at) =
+        claims::new_code(app, &format!("Connect {} to crabwire", to.agent), vec![field], then, false)?;
     app.store.tx(|tx| {
         tx.execute("DELETE FROM pair_requests WHERE expires_at<?1", [util::now() - 86_400.0])?;
         tx.execute(

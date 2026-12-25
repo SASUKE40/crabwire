@@ -50,7 +50,7 @@ fn core_role(tool: &str) -> Option<Role> {
         | "file_delete" => Role::Any,
         "files_settings" => Role::OwnerToSet,
         "modes_status" | "chat_main" => Role::Any,
-        "secrets_get" | "connect" | "report_issue" | "swb_guide" | "switchboard_status" => Role::Any,
+        "secrets_get" | "connect" | "report_issue" | "crabwire_guide" | "switchboard_status" => Role::Any,
         "event_get" | "event_verify" => Role::Any,
         "muse_hook_setup" | "muse_hook_test" | "muse_hook_status" | "muse_hook_revoke" => Role::Any,
         _ => return None,

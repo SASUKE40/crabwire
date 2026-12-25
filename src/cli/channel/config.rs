@@ -14,7 +14,7 @@ use url::Url;
 
 pub const PAIRED_AGENT: &str = "claude-code";
 pub const PAIRING_FILE: &str = "pairing.json";
-const NO_URL: &str = "Set SWB_URL to the base URL of your SwB server";
+const NO_URL: &str = "Set CRABWIRE_URL to the base URL of your crabwire server";
 const NOT_PAIRED: &str = "the channel has no server yet; run `crabwire channel-pair --url https://YOUR-SERVER`";
 
 /// Holds the pairing file and, unless the environment says otherwise, the cursors.
@@ -78,11 +78,11 @@ fn base(url: &str) -> Option<String> {
     plain.then(|| url.to_string())
 }
 
-/// `SWB_<name>`, else its old name. An empty new variable still counts.
+/// `CRABWIRE_<name>`, else its old name. An empty new variable still counts.
 fn variable(env: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<String> {
-    env(&format!("SWB_{name}")).or_else(|| {
+    env(&format!("CRABWIRE_{name}")).or_else(|| {
         let old = env(&format!("SWITCHBOARD_{name}"))?;
-        log(&format!("Use SWB_{name} in place of SWITCHBOARD_{name}."));
+        log(&format!("Use CRABWIRE_{name} in place of SWITCHBOARD_{name}."));
         Some(old)
     })
 }
@@ -98,31 +98,37 @@ mod tests {
     #[test]
     fn the_environment_applies_without_a_pairing_file() {
         let dir = tempfile::tempdir().unwrap();
-        let settings = load(dir.path(), &[("SWB_URL", "https://swb.example.com//"), ("SWITCHBOARD_KEY", "k")]).unwrap();
-        assert_eq!((settings.url.as_str(), settings.key.as_str()), ("https://swb.example.com", "k"));
+        let settings =
+            load(dir.path(), &[("CRABWIRE_URL", "https://crabwire.example.com//"), ("SWITCHBOARD_KEY", "k")]).unwrap();
+        assert_eq!((settings.url.as_str(), settings.key.as_str()), ("https://crabwire.example.com", "k"));
         assert!(!settings.paired && settings.agent.is_none() && settings.state == dir.path());
         let settings = load(
             dir.path(),
-            &[("SWB_URL", "http://a"), ("SWB_KEY", "k"), ("SWB_AGENT", "x"), ("SWB_CHANNEL_STATE", "/s")],
+            &[
+                ("CRABWIRE_URL", "http://a"),
+                ("CRABWIRE_KEY", "k"),
+                ("CRABWIRE_AGENT", "x"),
+                ("CRABWIRE_CHANNEL_STATE", "/s"),
+            ],
         );
         let settings = settings.unwrap();
         assert_eq!((settings.agent.as_deref(), settings.state), (Some("x"), "/s".into()));
         let message = |vars: &[(&str, &str)]| load(dir.path(), vars).err().unwrap().message;
-        assert_eq!(message(&[("SWB_URL", ""), ("SWITCHBOARD_URL", "https://old"), ("SWB_KEY", "k")]), NO_URL);
+        assert_eq!(message(&[("CRABWIRE_URL", ""), ("SWITCHBOARD_URL", "https://old"), ("CRABWIRE_KEY", "k")]), NO_URL);
         assert!(message(&[]).contains("channel-pair"));
-        assert!(message(&[("SWB_URL", "https://a")]).contains("channel-pair"));
+        assert!(message(&[("CRABWIRE_URL", "https://a")]).contains("channel-pair"));
     }
 
     #[test]
     fn a_pairing_file_wins_or_fails() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(PAIRING_FILE);
-        let vars = [("SWB_URL", "https://other"), ("SWB_KEY", "other"), ("SWB_AGENT", "other")];
-        std::fs::write(&file, r#"{"url":"https://swb.example.com","key":"swb_x"}"#).unwrap();
+        let vars = [("CRABWIRE_URL", "https://other"), ("CRABWIRE_KEY", "other"), ("CRABWIRE_AGENT", "other")];
+        std::fs::write(&file, r#"{"url":"https://crabwire.example.com","key":"crabwire_x"}"#).unwrap();
         let settings = load(dir.path(), &vars).unwrap();
         assert_eq!(
             (settings.key.as_str(), settings.agent.as_deref(), settings.paired),
-            ("swb_x", Some("claude-code"), true)
+            ("crabwire_x", Some("claude-code"), true)
         );
         for bad in ["", "{}", r#"{"url":"nope","key":"x"}"#, r#"{"url":"https://a","key":""}"#] {
             std::fs::write(&file, bad).unwrap();

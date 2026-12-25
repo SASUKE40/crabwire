@@ -7,7 +7,7 @@ use crabwire::{
 fn main() {
     // The setup code must not reach child processes. The snapshot keeps it for this process.
     env::process();
-    for name in ["SWB_SETUP_CODE", "SWITCHBOARD_SETUP_CODE"] {
+    for name in ["CRABWIRE_SETUP_CODE", "SWITCHBOARD_SETUP_CODE"] {
         // SAFETY: no other thread runs yet.
         unsafe { std::env::remove_var(name) };
     }

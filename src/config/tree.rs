@@ -9,35 +9,35 @@ use serde_json::{Map, Value};
 use serde_yaml_ng::Value as Yaml;
 use std::path::{Path, PathBuf};
 
-const NAMES: [&str; 2] = ["swb.yaml", "switchboard.yaml"];
+const NAMES: [&str; 2] = ["crabwire.yaml", "switchboard.yaml"];
 
-/// The configuration file in use: the instance's own, then `SWB_CONFIG`, then the usual places.
+/// The configuration file in use: the instance's own, then `CRABWIRE_CONFIG`, then the usual places.
 pub fn find(dir: Option<&Path>, env: &Env, cwd: &Path) -> Result<Option<PathBuf>> {
     let in_dir = |dir: &Path| NAMES.iter().map(|n| dir.join("config").join(n)).find(|p| p.is_file());
     let found = if let Some(dir) = dir {
         in_dir(dir)
-    } else if let Some(named) = env::get(env, "SWB_CONFIG") {
+    } else if let Some(named) = env::get(env, "CRABWIRE_CONFIG") {
         let path = cwd.join(super::expand_home(named, env));
         if !path.is_file() {
-            return Err(error("SWB_CONFIG names a file that does not exist."));
+            return Err(error("CRABWIRE_CONFIG names a file that does not exist."));
         }
         Some(path)
     } else {
         in_dir(cwd).or_else(|| in_dir(Path::new("/")))
     };
     if let Some(path) = found.as_ref().filter(|p| p.ends_with("switchboard.yaml")) {
-        warn_once(format!("{} has an old name; rename it to swb.yaml.", path.display()));
+        warn_once(format!("{} has an old name; rename it to crabwire.yaml.", path.display()));
     }
     Ok(found)
 }
 
 /// The base file with its overlay merged over it, in version 2 form.
 pub fn load(file: Option<&Path>, dir: &Path, env: &Env) -> Result<Value> {
-    let overlay = match env::get(env, "SWB_OVERLAY") {
+    let overlay = match env::get(env, "CRABWIRE_OVERLAY") {
         Some(named) => {
             let path = dir.join(super::expand_home(named, env));
             if !path.is_file() {
-                return Err(error("SWB_OVERLAY names a file that does not exist."));
+                return Err(error("CRABWIRE_OVERLAY names a file that does not exist."));
             }
             Some(path)
         }
@@ -67,7 +67,7 @@ pub fn parse(text: &str, name: &str) -> Result<Value> {
     }
     let mut yaml: Yaml = serde_yaml_ng::from_str(text).map_err(bad)?;
     yaml.apply_merge().map_err(bad)?;
-    match to_json(yaml).ok_or_else(|| error(format!("{name} holds a key or number that SwB cannot use.")))? {
+    match to_json(yaml).ok_or_else(|| error(format!("{name} holds a key or number that crabwire cannot use.")))? {
         Value::Null => Ok(Value::Object(Map::new())),
         root @ Value::Object(_) => Ok(root),
         _ => Err(error(format!("{name} must be a mapping of keys to values."))),
@@ -141,7 +141,7 @@ mod tests {
             "sk-secret-value",
             "a: 1\na: 2",
         ] {
-            let e = parse(text, "swb.yaml").unwrap_err();
+            let e = parse(text, "crabwire.yaml").unwrap_err();
             assert!(!e.message.contains("secret"), "{}", e.message);
             assert_eq!(e.status, 400);
         }

@@ -88,8 +88,10 @@ fn migrate(dir: &Path, file: &Path) {
     if has_cursor {
         return;
     }
-    let renamed =
-        dir.file_name().is_some_and(|n| n == "swb-swb").then(|| dir.with_file_name("switchboard-switchboard"));
+    let renamed = dir
+        .file_name()
+        .is_some_and(|n| n == "crabwire-crabwire")
+        .then(|| dir.with_file_name("switchboard-switchboard"));
     for old in [Some(dir.to_path_buf()), renamed].into_iter().flatten().map(|d| d.join("cursor")) {
         let Some(position) = fs::read_to_string(&old).ok().and_then(|text| parse(text.trim())) else { continue };
         let name = file.file_name().unwrap_or_default().to_string_lossy();
@@ -131,8 +133,8 @@ mod tests {
     #[test]
     fn positions_survive_and_only_grow() {
         let dir = tempfile::tempdir().unwrap();
-        let hash = mailbox_hash("https://swb.example.com", "claude-code");
-        assert_eq!(hash, util::sha256_hex(r#"["https://swb.example.com","claude-code"]"#));
+        let hash = mailbox_hash("https://crabwire.example.com", "claude-code");
+        assert_eq!(hash, util::sha256_hex(r#"["https://crabwire.example.com","claude-code"]"#));
         let mut cursor = Cursor::open(dir.path(), &hash);
         assert_eq!(cursor.position(), None);
         cursor.advance(5);
@@ -164,7 +166,7 @@ mod tests {
     #[test]
     fn older_files_are_taken_over_once() {
         let root = tempfile::tempdir().unwrap();
-        let (dir, old) = (root.path().join("swb-swb"), root.path().join("switchboard-switchboard"));
+        let (dir, old) = (root.path().join("crabwire-crabwire"), root.path().join("switchboard-switchboard"));
         fs::create_dir(&old).unwrap();
         fs::write(old.join("cursor"), "17\n").unwrap();
         assert_eq!(Cursor::open(&dir, "h").position(), Some(17));

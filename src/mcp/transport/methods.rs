@@ -23,8 +23,8 @@ impl Call {
             "prompts/get" => self.prompts_get(params)?,
             "resources/list" => self.resources_list(),
             "resources/templates/list" => json!({"resourceTemplates": [{
-                "uriTemplate": "swb://inbox/{token}", "name": "inbox", "title": "Inbox signal",
-                "description": "Changes when a new message arrives. Read swb://inbox/me for your own address.",
+                "uriTemplate": "crabwire://inbox/{token}", "name": "inbox", "title": "Inbox signal",
+                "description": "Changes when a new message arrives. Read crabwire://inbox/me for your own address.",
                 "mimeType": "application/json",
             }]}),
             "resources/read" => self.resources_read(params)?,
@@ -190,7 +190,7 @@ impl Call {
     fn resources_read(&self, params: &Value) -> Result<Value, RpcError> {
         let uri = params["uri"].as_str().ok_or_else(RpcError::params)?;
         let data = json!({"uri": uri});
-        if let Some(token) = uri.strip_prefix("swb://inbox/") {
+        if let Some(token) = uri.strip_prefix("crabwire://inbox/") {
             let own = self.inbox_uri();
             let readable = token == "me" || crate::util::ct_eq(uri, &own);
             if !readable || !self.may_read_inbox() {
@@ -212,7 +212,7 @@ impl Call {
     /// Private address of the caller's own mailbox. Nobody else can derive it, and it changes with every start.
     pub(super) fn inbox_uri(&self) -> String {
         let mac = crate::util::hmac_sha256(&self.app.mcp.transport.salt, self.who.agent.as_bytes());
-        format!("swb://inbox/{}", hex::encode(&mac[..16]))
+        format!("crabwire://inbox/{}", hex::encode(&mac[..16]))
     }
 
     pub(super) fn may_read_inbox(&self) -> bool {
@@ -220,9 +220,9 @@ impl Call {
     }
 }
 
-/// `setup-slack` is `swb://setup/slack`.
+/// `setup-slack` is `crabwire://setup/slack`.
 fn resource_uri(name: &str) -> String {
-    format!("swb://setup/{}", name.strip_prefix("setup-").unwrap_or(name))
+    format!("crabwire://setup/{}", name.strip_prefix("setup-").unwrap_or(name))
 }
 
 fn tasks_enabled(app: &SharedApp) -> bool {

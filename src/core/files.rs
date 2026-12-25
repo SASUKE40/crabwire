@@ -1013,7 +1013,7 @@ pub fn attach(app: &SharedApp, handle: &str, files: &[FileRef], from: &Provenanc
     }
     let size = file_size(files.iter().map(|f| f.size).sum());
     Ok(Some(format!(
-        "[SwB files: {} attached, {size}. Call files_list with conversation {handle} to see them and file_read to \
+        "[crabwire files: {} attached, {size}. Call files_list with conversation {handle} to see them and file_read to \
          read one.]",
         files.len()
     )))

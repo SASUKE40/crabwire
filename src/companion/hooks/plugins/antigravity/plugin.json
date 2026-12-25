@@ -1,7 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-  "name": "swb",
-  "displayName": "SwB",
+  "name": "crabwire",
+  "displayName": "crabwire",
   "version": "0.1.0",
-  "description": "Shows Antigravity sessions of this computer in SwB through the local companion."
+  "description": "Shows Antigravity sessions of this computer in crabwire through the local companion."
 }

@@ -540,7 +540,7 @@ fn notifies(sub: &Subscription, item: &Value) -> bool {
 
 fn enqueue(c: &Connection, sub: &Subscription, item: &Value) -> Result<()> {
     let Some(cursor) = cursor_of(item) else { return Ok(()) };
-    let event_id = format!("swb_evt_{}", &util::sha256_hex(format!("{}:{cursor}", sub.id))[..24]);
+    let event_id = format!("crabwire_evt_{}", &util::sha256_hex(format!("{}:{cursor}", sub.id))[..24]);
     let message = format!("msg_{cursor}");
     let conversation = item["handle"].as_str().unwrap_or_default();
     let at = item["at"].as_str().and_then(util::parse_iso).unwrap_or_else(util::now);
@@ -709,7 +709,7 @@ fn signed_headers(
         ("content-type", "application/json"),
         ("x-mcp-subscription-id", sub.id.as_str()),
         ("accept-encoding", "identity"),
-        ("user-agent", "SwB-Webhook"),
+        ("user-agent", "crabwire-Webhook"),
     ] {
         headers.push((name.into(), value.into()));
     }

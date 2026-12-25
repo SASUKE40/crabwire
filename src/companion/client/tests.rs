@@ -451,10 +451,10 @@ fn connect_args(args: &[&str]) -> ConnectArgs {
 async fn pairing_checks_everything_before_it_sends() {
     let (fake, url) = Fake::start().await;
     let root = tempfile::tempdir().unwrap();
-    let dir = root.path().join("swb");
+    let dir = root.path().join("crabwire");
     let code = ["--code", "ABCDE-FGHJK", "--no-run"];
     for bad in [
-        vec!["http://swb.example.com"],
+        vec!["http://crabwire.example.com"],
         vec![&url, "--name", " "],
         vec![&url, "--name", "a\nb"],
         vec![&url, "--cap", "mcp"],
@@ -469,9 +469,9 @@ async fn pairing_checks_everything_before_it_sends() {
     assert!(fake.seen.lock().unwrap().is_empty() && !dir.exists());
 
     let pair = |body: Value| fake.script("pair", &[(200, body)]);
-    pair(json!({"companion_id": "cmp_1", "device_key": "swbd_short"}));
+    pair(json!({"companion_id": "cmp_1", "device_key": "cwd_short"}));
     let error = connect(&dir, connect_args(&[&[url.as_str()], &code[..]].concat())).await.unwrap_err();
-    assert!(!error.message.contains("swbd_") && !dir.exists());
+    assert!(!error.message.contains("cwd_") && !dir.exists());
 
     let sample = state::sample(&url);
     pair(json!({"companion_id": sample.companion_id, "device_key": sample.device_key}));

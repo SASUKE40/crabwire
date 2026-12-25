@@ -177,7 +177,7 @@ fn a_digest_goes_out_when_it_is_full_or_old() {
     let app = base(json!({}));
     let mails = || app.chat.fake.lock().unwrap().as_ref().unwrap().mails.clone();
     for _ in 0..49 {
-        note(&app, "[swb from Owner] hello");
+        note(&app, "[crabwire from Owner] hello");
     }
     assert!(mails().is_empty());
     assert_eq!(pending(&app, "slack", "acme", "C1").unwrap().count, 49);
@@ -188,7 +188,7 @@ fn a_digest_goes_out_when_it_is_full_or_old() {
     assert_eq!((&mail.extra["count"], &mail.extra["channel"]), (&json!(50), &json!("C1")));
     let first = &mail.extra["items"][0];
     assert_eq!(first["at"], "1970-01-01T00:00:00+00:00");
-    assert_eq!(first["excerpt"].as_str().unwrap().matches("[swb").count(), 1);
+    assert_eq!(first["excerpt"].as_str().unwrap().matches("[crabwire").count(), 1);
     assert_eq!(text_len(&mail.extra["items"][49]["excerpt"]), 500);
     assert_eq!(pending(&app, "slack", "acme", "").unwrap().count, 0);
 

@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use tower::ServiceExt;
 
-pub const BASE: &str = "https://swb.example.com";
+pub const BASE: &str = "https://crabwire.example.com";
 /// An RSA key for these tests, made anew by every run.
 static RSA_PEM: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     let made = std::process::Command::new("openssl")
@@ -96,7 +96,7 @@ async fn signed_out_session_info() {
 async fn a_link_works_once() {
     let app = app(json!({}));
     let (url, life) = create_link(&app).unwrap();
-    let token = url.strip_prefix("https://swb.example.com/login#t=").unwrap();
+    let token = url.strip_prefix("https://crabwire.example.com/login#t=").unwrap();
     assert_eq!((token.len(), life), (43, 300));
     let body = json!({"token": token}).to_string();
     let wrong = call(&app, "POST", "/auth/link", &[("origin", "https://evil.example")], &body).await;
@@ -145,7 +145,7 @@ async fn sessions_expire_and_end() {
 
     let headers = [("cookie", cookie.as_str()), ("x-csrf-token", &csrf)];
     let res = call(&app, "POST", "/auth/logout", &headers, "").await;
-    assert_eq!((res.status, res.set_cookie(SESSION_COOKIE).as_str()), (204, "__Host-swb_session="));
+    assert_eq!((res.status, res.set_cookie(SESSION_COOKIE).as_str()), (204, "__Host-crabwire_session="));
     assert!(!signed_in().await);
 }
 
@@ -175,8 +175,8 @@ async fn writes_need_the_token_of_their_session() {
     assert_eq!(answer(&[c, good, ("origin", BASE)]).await.0, 404);
     assert_eq!(answer(&[c]).await, refused);
     assert_eq!(answer(&[c, ("x-csrf-token", &other_csrf)]).await, refused);
-    assert_eq!(answer(&[c, ("x-swb-csrf", &csrf)]).await, refused);
-    for origin in ["null", "https://evil.example", "https://alias.example.com", "http://swb.example.com"] {
+    assert_eq!(answer(&[c, ("x-crabwire-csrf", &csrf)]).await, refused);
+    for origin in ["null", "https://evil.example", "https://alias.example.com", "http://crabwire.example.com"] {
         assert_eq!(answer(&[c, good, ("origin", origin)]).await, refused, "{origin}");
     }
     assert_eq!(answer(&[c, good, ("origin", BASE), ("origin", "https://evil.example")]).await, refused);
@@ -246,7 +246,7 @@ async fn login_page_and_assets() {
 #[tokio::test]
 async fn first_setup() {
     let code = "ab".repeat(32);
-    let app = app_with_env(json!({}), "SWB_SETUP_CODE", &code);
+    let app = app_with_env(json!({}), "CRABWIRE_SETUP_CODE", &code);
     let info = call(&app, "GET", "/auth/session", &[], "").await.json();
     assert_eq!(info["methods"]["setup"], true);
     let send = async |code: &str, headers: &[(&str, &str)]| {
@@ -266,7 +266,7 @@ async fn first_setup() {
 #[tokio::test]
 async fn any_sign_in_closes_setup() {
     let code = "ab".repeat(32);
-    let app = app_with_env(json!({}), "SWB_SETUP_CODE", &code);
+    let app = app_with_env(json!({}), "CRABWIRE_SETUP_CODE", &code);
     sign_in(&app).await;
     let res = call(&app, "POST", "/auth/setup", &[("origin", BASE)], &json!({"code": code}).to_string()).await;
     assert_eq!(res.status, 404);
@@ -290,7 +290,7 @@ struct Authenticator {
 
 impl Authenticator {
     fn new(key: Key) -> Self {
-        Self { key, id: vec![7; 16], rp_id: "swb.example.com", origin: BASE, flags: 0x05 }
+        Self { key, id: vec![7; 16], rp_id: "crabwire.example.com", origin: BASE, flags: 0x05 }
     }
     fn ec() -> Self {
         let rng = SystemRandom::new();
@@ -368,7 +368,7 @@ impl Authenticator {
         let headers = [("cookie", cookie), ("x-csrf-token", csrf)];
         let options = call(app, "POST", "/auth/passkey/register/options", &headers, "").await;
         assert_eq!(options.status, 200);
-        let cookies = format!("{cookie}; {}", options.set_cookie("__Host-swb_wa"));
+        let cookies = format!("{cookie}; {}", options.set_cookie("__Host-crabwire_wa"));
         let headers = [("cookie", cookies.as_str()), ("x-csrf-token", csrf)];
         let body = self.create(&options.json(), count).to_string();
         call(app, "POST", "/auth/passkey/register/verify", &headers, &body).await
@@ -377,7 +377,7 @@ impl Authenticator {
     async fn login(&self, app: &SharedApp, count: u32) -> Answer {
         let options = call(app, "POST", "/auth/passkey/login/options", &[], "").await;
         assert_eq!(options.status, 200);
-        let cookie = options.set_cookie("__Host-swb_wa");
+        let cookie = options.set_cookie("__Host-crabwire_wa");
         let body = self.get(&options.json(), count).to_string();
         call(app, "POST", "/auth/passkey/login/verify", &[("cookie", &cookie)], &body).await
     }
@@ -471,7 +471,7 @@ async fn bad_assertions_are_refused() {
     assert_eq!(impostor.login(&app, 0).await.status, 401, "another key with the same credential id");
 
     let options = call(&app, "POST", "/auth/passkey/login/options", &[], "").await;
-    let headers_cookie = options.set_cookie("__Host-swb_wa");
+    let headers_cookie = options.set_cookie("__Host-crabwire_wa");
     let headers = [("cookie", headers_cookie.as_str())];
     let body = device.get(&options.json(), 0).to_string();
     assert_eq!(call(&app, "POST", "/auth/passkey/login/verify", &headers, "{}").await.status, 401);
@@ -479,7 +479,7 @@ async fn bad_assertions_are_refused() {
     assert_eq!(late.status, 401, "any attempt uses the challenge up");
 
     let options = call(&app, "POST", "/auth/passkey/login/options", &[], "").await;
-    let login_challenge = options.set_cookie("__Host-swb_wa");
+    let login_challenge = options.set_cookie("__Host-crabwire_wa");
     let cookies = format!("{cookie}; {login_challenge}");
     let headers = [("cookie", cookies.as_str()), ("x-csrf-token", csrf.as_str())];
     let mut other = Authenticator::ec();
@@ -579,7 +579,7 @@ async fn oidc_provider(claims: Arc<Mutex<Value>>) -> String {
         let fields = form_fields(body.as_bytes());
         // Both parts are form-encoded first.
         assert_eq!(headers["authorization"], format!("Basic {}", util::b64("client+1:s%3Aecret")));
-        assert_eq!(fields["redirect_uri"], "https://swb.example.com/auth/oidc/callback");
+        assert_eq!(fields["redirect_uri"], "https://crabwire.example.com/auth/oidc/callback");
         assert_eq!(fields["code_verifier"].len(), 43);
         Json(json!({"id_token": sign(&claims.lock().unwrap())}))
     };
@@ -601,7 +601,7 @@ async fn oidc_sign_in() {
     let run = async |change: Value, query: &str| {
         let started = call(&app, "GET", "/auth/oidc/start?next=/inbox", &[], "").await;
         assert_eq!(started.status, 303);
-        let cookie = started.set_cookie("__Host-swb_oidc");
+        let cookie = started.set_cookie("__Host-crabwire_oidc");
         let url = Url::parse(started.header("location")).unwrap();
         let sent: HashMap<String, String> = url.query_pairs().into_owned().collect();
         assert_eq!((sent["x"].as_str(), sent["code_challenge_method"].as_str()), ("1", "S256"));

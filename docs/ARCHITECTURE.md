@@ -1,6 +1,6 @@
 # Architecture
 
-crabwire is a clean-room Rust implementation of the SwB protocol: one binary, one SQLite database, no other services.
+crabwire is a self-hosted switchboard for AI agents, written in Rust from a specification: one binary, one SQLite database, no other services.
 
 ## Clean-room rule
 

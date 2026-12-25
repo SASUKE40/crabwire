@@ -28,12 +28,12 @@ pub use probe::check_mcp;
 use probe::{Choices, Probe};
 use runner::{End, Event, Runner};
 
-const DISCONNECTED: &str = "This computer is disconnected from SwB.";
+const DISCONNECTED: &str = "This computer is disconnected from crabwire.";
 const PAIR_HINT: &str = "Pair it with `crabwire companion connect URL`.";
 const EVENT_QUEUE: usize = 64;
 
 #[derive(Debug, Parser)]
-#[command(name = "crabwire companion", about = "Connect this computer to SwB")]
+#[command(name = "crabwire companion", about = "Connect this computer to crabwire")]
 struct Cli {
     #[command(subcommand)]
     action: Action,
@@ -76,7 +76,7 @@ struct ConnectArgs {
     #[arg(long = "cap", value_name = "ID", value_parser = probe::IDS)]
     caps: Vec<String>,
     /// Folder for files sent to this computer
-    #[arg(long, value_name = "PATH", default_value = "~/SwB Drop")]
+    #[arg(long, value_name = "PATH", default_value = "~/crabwire Drop")]
     drop_dir: String,
     /// Local MCP server, NAME=COMMAND or NAME=URL; repeat for more
     #[arg(long, value_name = "NAME=TARGET")]

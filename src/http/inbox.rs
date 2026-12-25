@@ -351,7 +351,7 @@ mod tests {
         for _ in 0..2 {
             assert_eq!(frame(&mut s).await, "event: heartbeat\ndata: {}\n\n");
         }
-        let mut revoked = Box::pin(open(Some("swb_gone".into())));
+        let mut revoked = Box::pin(open(Some("crabwire_gone".into())));
         frame(&mut revoked).await;
         app.bus.emit(Bus::Access { agent: "codex".into() });
         assert!(revoked.next().await.is_none());

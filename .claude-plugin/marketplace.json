@@ -1,14 +1,14 @@
 {
-  "name": "swb",
+  "name": "crabwire",
   "owner": {
     "name": "crabwire"
   },
-  "description": "SwB for Claude Code",
+  "description": "crabwire for Claude Code",
   "plugins": [
     {
-      "name": "swb",
+      "name": "crabwire",
       "source": "./plugins/claude-code",
-      "description": "Receive SwB messages in a running Claude Code session and answer them."
+      "description": "Receive crabwire messages in a running Claude Code session and answer them."
     }
   ]
 }

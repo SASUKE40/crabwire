@@ -20,7 +20,7 @@ pub fn normalise(key: &str, raw: &str) -> Result<String> {
     if raw.contains(|c: char| c == '\\' || c.is_whitespace() || c.is_control()) {
         return Err(bad("must not contain a backslash, spaces or control characters."));
     }
-    let url = Url::parse(raw).map_err(|_| bad("must be a full URL such as https://swb.example.com."))?;
+    let url = Url::parse(raw).map_err(|_| bad("must be a full URL such as https://crabwire.example.com."))?;
     let loopback = match url.host() {
         Some(Host::Domain(d)) => d == "localhost",
         Some(Host::Ipv4(ip)) => ip.is_loopback(),
@@ -45,13 +45,13 @@ pub fn normalise(key: &str, raw: &str) -> Result<String> {
 
 /// The address from the environment or the hosting platform, used when the file has no `public_url` key.
 pub fn from_env(env: &Env) -> Result<Option<String>> {
-    for name in ["SWB_PUBLIC_URL", "PUBLIC_URL"] {
+    for name in ["CRABWIRE_PUBLIC_URL", "PUBLIC_URL"] {
         if let Some(url) = env::get(env, name) {
             return normalise(name, url).map(Some);
         }
     }
     let host = |name: &str| env::get(env, name).map(|h| (name.to_string(), format!("https://{h}")));
-    let found = match env::get(env, "SWB_DEPLOY_PLATFORM") {
+    let found = match env::get(env, "CRABWIRE_DEPLOY_PLATFORM") {
         Some("fly") => host("FLY_APP_NAME").map(|(name, url)| (name, format!("{url}.fly.dev"))),
         Some("render") => env::get(env, "RENDER_EXTERNAL_URL").map(|u| ("RENDER_EXTERNAL_URL".into(), u.into())),
         Some("koyeb") => host("KOYEB_PUBLIC_DOMAIN"),
@@ -64,9 +64,9 @@ pub fn from_env(env: &Env) -> Result<Option<String>> {
     }
 }
 
-/// `SWB_COMPOSE_ORIGIN`: where the host reaches this container.
+/// `CRABWIRE_COMPOSE_ORIGIN`: where the host reaches this container.
 pub fn compose_origin(env: &Env) -> Result<Option<String>> {
-    const NAME: &str = "SWB_COMPOSE_ORIGIN";
+    const NAME: &str = "CRABWIRE_COMPOSE_ORIGIN";
     let Some(raw) = env::get(env, NAME) else { return Ok(None) };
     let url = normalise(NAME, raw)?;
     let host = host_of(&url).unwrap_or_default();
@@ -120,14 +120,17 @@ mod tests {
     #[test]
     fn platforms_name_their_address() {
         let of = |pairs: &[(&str, &str)]| from_env(&env(pairs)).unwrap();
-        assert_eq!(of(&[("SWB_DEPLOY_PLATFORM", "fly"), ("FLY_APP_NAME", "hub")]).unwrap(), "https://hub.fly.dev");
-        let render = [("SWB_DEPLOY_PLATFORM", "render"), ("RENDER_EXTERNAL_URL", "https://hub.onrender.com")];
+        assert_eq!(of(&[("CRABWIRE_DEPLOY_PLATFORM", "fly"), ("FLY_APP_NAME", "hub")]).unwrap(), "https://hub.fly.dev");
+        let render = [("CRABWIRE_DEPLOY_PLATFORM", "render"), ("RENDER_EXTERNAL_URL", "https://hub.onrender.com")];
         assert_eq!(of(&render).unwrap(), "https://hub.onrender.com");
-        let railway = [("SWB_DEPLOY_PLATFORM", "railway"), ("RAILWAY_PUBLIC_DOMAIN", "hub.up.railway.app")];
+        let railway = [("CRABWIRE_DEPLOY_PLATFORM", "railway"), ("RAILWAY_PUBLIC_DOMAIN", "hub.up.railway.app")];
         assert_eq!(of(&railway).unwrap(), "https://hub.up.railway.app");
-        assert_eq!(of(&[("SWB_DEPLOY_PLATFORM", "koyeb")]), None);
-        assert_eq!(of(&[("PUBLIC_URL", "https://b.example"), ("SWB_PUBLIC_URL", "")]).unwrap(), "https://b.example");
-        assert_eq!(of(&[("SWB_COMPOSE_ORIGIN", "http://localhost:9")]).unwrap(), "http://localhost:9");
-        assert!(from_env(&env(&[("SWB_COMPOSE_ORIGIN", "https://hub.example.com")])).is_err());
+        assert_eq!(of(&[("CRABWIRE_DEPLOY_PLATFORM", "koyeb")]), None);
+        assert_eq!(
+            of(&[("PUBLIC_URL", "https://b.example"), ("CRABWIRE_PUBLIC_URL", "")]).unwrap(),
+            "https://b.example"
+        );
+        assert_eq!(of(&[("CRABWIRE_COMPOSE_ORIGIN", "http://localhost:9")]).unwrap(), "http://localhost:9");
+        assert!(from_env(&env(&[("CRABWIRE_COMPOSE_ORIGIN", "https://hub.example.com")])).is_err());
     }
 }

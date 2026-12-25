@@ -6,8 +6,8 @@ use crate::core::{guide, projects};
 pub fn claude_routine_steps(project: Option<&str>) -> Vec<String> {
     let project = project.unwrap_or("<project>");
     [
-        &format!("In Claude Code on the web, create a routine called swb {project} for the Claude Project."),
-        "Give the routine the SwB connector.",
+        &format!("In Claude Code on the web, create a routine called crabwire {project} for the Claude Project."),
+        "Give the routine the crabwire connector.",
         "Use routine_prompt as its complete prompt.",
         "Add a trigger of the type API.",
         "Copy the address of the trigger, or its trig_ id, and pass it on to the agent that sets this up.",
@@ -23,7 +23,7 @@ fn grok_routine_steps(auth: Option<&str>) -> Vec<String> {
     let secret = if auth == Some("signature") { "signing secret" } else { "key" };
     [
         "In Grok, create a routine for the bot.",
-        "Give the routine the SwB connector.",
+        "Give the routine the crabwire connector.",
         "Use routine_prompt as its complete prompt.",
         "Add a custom webhook as its trigger.",
         &format!("Keep the webhook address and its {secret} at hand. Both go only into the private link."),

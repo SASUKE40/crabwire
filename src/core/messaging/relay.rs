@@ -99,7 +99,8 @@ async fn post(app: &SharedApp, handle: &str, reply: Value) {
     };
     if let Err(e) = result {
         tracing::warn!(handle, block, code = e.code, "answer not posted to its origin");
-        let who = Caller { agent: reply["from"]["agent"].as_str().unwrap_or("swb").into(), ..Caller::system("core") };
+        let who =
+            Caller { agent: reply["from"]["agent"].as_str().unwrap_or("crabwire").into(), ..Caller::system("core") };
         let entry = audit::Entry::by(&who, block, "reply_relay").outcome("error", e.code).conversation(handle);
         audit::record(app, entry);
     }

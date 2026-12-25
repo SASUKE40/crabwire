@@ -432,9 +432,9 @@ impl<'a> Turn<'a> {
             && (self.owner || (!self.platform.owner_only && self.space.command_senders.contains(&self.m.user)))
     }
 
-    /// `/swb agents` or `/agents`.
+    /// `/crabwire agents` or `/agents`.
     fn command_name(&self, command: &str) -> String {
-        if self.platform.is_slack() { format!("/swb {command}") } else { format!("/{command}") }
+        if self.platform.is_slack() { format!("/crabwire {command}") } else { format!("/{command}") }
     }
 
     fn choose_hint(&self) -> String {

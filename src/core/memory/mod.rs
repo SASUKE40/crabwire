@@ -316,11 +316,13 @@ async fn dispatch(app: &SharedApp, who: &Caller, tool: &str, input: Value) -> Re
         "memory_export" => {
             let (name, bytes, count) = export_counted(app, who).await?;
             let resource = json!({
-                "uri": format!("swb://memory/export/{name}"), "mimeType": "application/zip", "blob": util::b64(bytes),
+                "uri": format!("crabwire://memory/export/{name}"), "mimeType": "application/zip", "blob": util::b64(bytes),
             });
             ToolOutput {
-                structured: format!("The archive swb-memory-{name} holds {count} memory entries with their history.")
-                    .into(),
+                structured: format!(
+                    "The archive crabwire-memory-{name} holds {count} memory entries with their history."
+                )
+                .into(),
                 content: vec![json!({"type": "resource", "resource": resource})],
             }
         }

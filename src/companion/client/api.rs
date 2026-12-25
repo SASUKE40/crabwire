@@ -11,7 +11,7 @@ const STREAM_TIMEOUT: Duration = Duration::from_secs(75);
 const MAX_REPLY: usize = 1024 * 1024;
 
 pub fn user_agent() -> &'static str {
-    concat!("SwB/", env!("CARGO_PKG_VERSION"))
+    concat!("crabwire/", env!("CARGO_PKG_VERSION"))
 }
 
 /// Client for a paired server: no proxies, no redirects, so the key goes nowhere else.
@@ -204,8 +204,8 @@ mod tests {
     #[test]
     fn server_urls() {
         for (raw, want) in [
-            ("https://swb.example.com/", "https://swb.example.com"),
-            ("https://swb.example.com:8443", "https://swb.example.com:8443"),
+            ("https://crabwire.example.com/", "https://crabwire.example.com"),
+            ("https://crabwire.example.com:8443", "https://crabwire.example.com:8443"),
             ("http://localhost:8870/", "http://localhost:8870"),
             ("http://127.0.0.1", "http://127.0.0.1"),
             ("http://[::1]:9", "http://[::1]:9"),
@@ -214,13 +214,13 @@ mod tests {
         }
         for bad in [
             "",
-            "swb.example.com",
-            "http://swb.example.com",
+            "crabwire.example.com",
+            "http://crabwire.example.com",
             "http://127.1",
             "http://127.0.0.2",
             "http://localhost.example",
             "https://user:pw@example.com",
-            "https://example.com/swb",
+            "https://example.com/crabwire",
             "https://example.com//",
             "https://example.com?x",
             "https://example.com/#",

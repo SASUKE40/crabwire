@@ -98,9 +98,9 @@ fn tell(app: &SharedApp, agent: &str, waiting: &[&items::Item]) -> Result<()> {
     let project = waiting[0].project.clone().filter(|p| waiting.iter().all(|i| i.project.as_ref() == Some(p)));
     let (noun, one) = if handles.len() == 1 { ("message", "It waits") } else { ("messages", "They wait") };
     let body = json!({
-        "subject": format!("SwB: {} unread {noun}", handles.len()),
+        "subject": format!("crabwire: {} unread {noun}", handles.len()),
         "text": format!("{one} in your inbox. Read with inbox and answer with reply: {}", handles.join(", ")),
-        "from": {"kind": "system", "label": "SwB", "trust": "system"},
+        "from": {"kind": "system", "label": "crabwire", "trust": "system"},
         "trust": "system", "handles": handles,
     });
     let item = inbox::NewItem {

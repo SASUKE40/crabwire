@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use std::{collections::HashMap, sync::Arc};
 use url::{Host, Url};
 
-const FLOW_COOKIE: &str = "__Host-swb_oidc";
+const FLOW_COOKIE: &str = "__Host-crabwire_oidc";
 const FLOW_LIFE: f64 = 300.0;
 const FLOW_PLACE: &str = "login:oidc-flow";
 

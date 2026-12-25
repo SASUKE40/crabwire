@@ -30,8 +30,8 @@ pub fn gather(process: &Env, dir: Option<&Path>) -> Result<Env> {
     let Some(dir) = dir else { return Ok(process) };
     let mut out = with_new_names(read_file(&dir.join(".env"))?);
     let port_from_file = get(&process, "PORT").is_none();
-    out.extend(process.into_iter().filter(|(k, v)| !v.trim().is_empty() || k == "SWB_SETUP_CODE"));
-    if port_from_file && get(&out, "SWB_PORT").is_some() {
+    out.extend(process.into_iter().filter(|(k, v)| !v.trim().is_empty() || k == "CRABWIRE_SETUP_CODE"));
+    if port_from_file && get(&out, "CRABWIRE_PORT").is_some() {
         out.remove("PORT");
     }
     Ok(out)
@@ -48,20 +48,20 @@ fn read_file(path: &Path) -> Result<Env> {
     }
 }
 
-/// Copies each `SWITCHBOARD_X` to `SWB_X` where the new name is not set.
+/// Copies each `SWITCHBOARD_X` to `CRABWIRE_X` where the new name is not set.
 fn with_new_names(mut env: Env) -> Env {
     let old: Vec<(String, String)> = env
         .iter()
         .filter(|(_, v)| !v.trim().is_empty())
-        .filter_map(|(k, v)| Some((format!("SWB_{}", k.strip_prefix(OLD_PREFIX)?), v.clone())))
+        .filter_map(|(k, v)| Some((format!("CRABWIRE_{}", k.strip_prefix(OLD_PREFIX)?), v.clone())))
         .collect();
     for (name, value) in old {
         // An empty setup code is a mistake to report, not an absent value.
-        let set = if name == "SWB_SETUP_CODE" { env.contains_key(&name) } else { get(&env, &name).is_some() };
+        let set = if name == "CRABWIRE_SETUP_CODE" { env.contains_key(&name) } else { get(&env, &name).is_some() };
         // Any new name for the data directory goes before any old one.
-        let shadowed = name == "SWB_DATA_DIR" && get(&env, "SWB_DATA").is_some();
+        let shadowed = name == "CRABWIRE_DATA_DIR" && get(&env, "CRABWIRE_DATA").is_some();
         if !set && !shadowed {
-            let old_name = name.replacen("SWB_", OLD_PREFIX, 1);
+            let old_name = name.replacen("CRABWIRE_", OLD_PREFIX, 1);
             warn_once(format!("{old_name} is an old name; use {name} instead."));
             env.insert(name, value);
         }
@@ -153,29 +153,30 @@ mod tests {
     #[test]
     fn process_beats_file_and_new_names_beat_old() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(".env"), "SWB_HOST=file\nPORT=1\nSWB_KEY_A=file\nEMPTY=file\n").unwrap();
+        std::fs::write(dir.path().join(".env"), "CRABWIRE_HOST=file\nPORT=1\nCRABWIRE_KEY_A=file\nEMPTY=file\n")
+            .unwrap();
         let process = env(&[
             ("SWITCHBOARD_HOST", "old-process"),
-            ("SWB_PORT", "2"),
-            ("SWB_X", "new"),
+            ("CRABWIRE_PORT", "2"),
+            ("CRABWIRE_X", "new"),
             ("SWITCHBOARD_X", "old"),
             ("EMPTY", ""),
         ]);
         let got = gather(&process, Some(dir.path())).unwrap();
-        assert_eq!(got["SWB_HOST"], "old-process");
-        assert_eq!(got["SWB_X"], "new");
+        assert_eq!(got["CRABWIRE_HOST"], "old-process");
+        assert_eq!(got["CRABWIRE_X"], "new");
         assert_eq!(got["EMPTY"], "file");
-        assert_eq!(get(&got, "PORT"), None, "SWB_PORT of the process wins over PORT of the file");
+        assert_eq!(get(&got, "PORT"), None, "CRABWIRE_PORT of the process wins over PORT of the file");
         assert_eq!(get(&gather(&env(&[]), Some(dir.path())).unwrap(), "PORT"), Some("1"));
-        assert!(!gather(&process, None).unwrap().contains_key("SWB_KEY_A"));
+        assert!(!gather(&process, None).unwrap().contains_key("CRABWIRE_KEY_A"));
     }
 
     #[test]
     fn data_directory_names_keep_their_order() {
-        let got = with_new_names(env(&[("SWB_DATA", "/new"), ("SWITCHBOARD_DATA_DIR", "/old")]));
-        assert_eq!(got.get("SWB_DATA_DIR"), None);
+        let got = with_new_names(env(&[("CRABWIRE_DATA", "/new"), ("SWITCHBOARD_DATA_DIR", "/old")]));
+        assert_eq!(got.get("CRABWIRE_DATA_DIR"), None);
         assert_eq!(
-            with_new_names(env(&[("SWB_SETUP_CODE", ""), ("SWITCHBOARD_SETUP_CODE", "x")]))["SWB_SETUP_CODE"],
+            with_new_names(env(&[("CRABWIRE_SETUP_CODE", ""), ("SWITCHBOARD_SETUP_CODE", "x")]))["CRABWIRE_SETUP_CODE"],
             ""
         );
     }

@@ -67,7 +67,7 @@ Validation rules:
 - `known`: the sender id is in `known`.
 - `external`: everyone else.
 
-Text from anyone other than an owner is delivered inside an untrusted frame whose opening marker begins `<<<swb-untrusted`. Any such marker inside the sender's text is neutralised first.
+Text from anyone other than an owner is delivered inside an untrusted frame whose opening marker begins `<<<crabwire-untrusted`. Any such marker inside the sender's text is neutralised first.
 
 For visibility rules a chat user is identified as `<platform>:<user id>`. A channel has the resource `channel:<space>/<channel>` and, where a name is known and matches `[a-z0-9][a-z0-9_.-]{0,79}` after lowercasing, the alias `channel:<space>/#<name>`.
 
@@ -75,7 +75,7 @@ For visibility rules a chat user is identified as `<platform>:<user id>`. A chan
 A message is addressed to the bot when any of these holds:
 1. It mentions the bot (platform-specific detection).
 2. It is a direct message.
-3. It is in a thread that SwB started or has answered.
+3. It is in a thread that crabwire started or has answered.
 4. It is a reply to a message the bot sent.
 5. The platform is direct-only (WeChat, iMessage).
 
@@ -235,8 +235,8 @@ A bot token never passes through an agent. The agent gets a link, the owner open
 ### 3.2 Link forms
 | Deployment | Link |
 |---|---|
-| Cloudflare Access sign-in is configured, or `SWB_KEY_OWNER` is not set | First form: `<public_url>/claims/<block>/<code>`, where code is 24 random bytes, URL-safe base64 |
-| `SWB_KEY_OWNER` is set and Access is not configured | Second form: `<base_url>/claim/<code>`, where code is 43 characters |
+| Cloudflare Access sign-in is configured, or `CRABWIRE_KEY_OWNER` is not set | First form: `<public_url>/claims/<block>/<code>`, where code is 24 random bytes, URL-safe base64 |
+| `CRABWIRE_KEY_OWNER` is set and Access is not configured | Second form: `<base_url>/claim/<code>`, where code is 43 characters |
 
 Both live 1800 s and work once. In the first form, opening a new link for a block invalidates its earlier open links.
 
@@ -370,7 +370,7 @@ The gateway does not start until this server instance is live (after an update h
 
 Handshake:
 - HELLO (op 10) must arrive within 15 s with a positive, finite `heartbeat_interval` in milliseconds.
-- With no session, send IDENTIFY (op 2): `{token, intents, properties: {os, browser: "swb", device: "swb"}}`.
+- With no session, send IDENTIFY (op 2): `{token, intents, properties: {os, browser: "crabwire", device: "crabwire"}}`.
 - With a session, send RESUME (op 6): `{token, session_id, seq}`, connecting to the validated resume URL.
 - READY or RESUMED must follow within 30 s.
 - Any send must finish within 10 s.
@@ -473,7 +473,7 @@ Applies when `threads` is true and the channel is type 0 (text) or 5 (announceme
 Thread name:
 - The first non-blank line of the original message, with user mentions shown as `@name` and channel mentions as `#channel`. Role mentions and the bot's own mention are removed.
 - Whitespace is collapsed and the result cut to 100 characters.
-- If empty: "Reply to <author>". If the author is unknown: "swb".
+- If empty: "Reply to <author>". If the author is unknown: "crabwire".
 
 A thread given to a post must belong to the given channel.
 
@@ -486,11 +486,11 @@ A thread given to a post must belong to the given channel.
 
 ### 4.13 Posting as an agent
 Used when `personas` is true, the channel is in a guild, an agent persona is known, and there is no message reference.
-1. `GET /channels/{parent channel}/webhooks`. Reuse one created by this bot user or application whose token matches `[A-Za-z0-9_-]+`. Otherwise `POST` to the same path with `{name: "swb"}`.
+1. `GET /channels/{parent channel}/webhooks`. Reuse one created by this bot user or application whose token matches `[A-Za-z0-9_-]+`. Otherwise `POST` to the same path with `{name: "crabwire"}`.
 2. `POST /webhooks/{id}/{token}?wait=true`, plus `thread_id` for a thread.
 3. The body adds `username` and, when available, `avatar_url`.
 
-- `username`: every occurrence of "discord" or "clyde", in any case, is replaced by "swb", because Discord refuses them. Limit 80 characters; fallback "swb".
+- `username`: every occurrence of "discord" or "clyde", in any case, is replaced by "crabwire", because Discord refuses them. Limit 80 characters; fallback "crabwire".
 - `avatar_url` must be https. A configured or saved file gives `<public_url>/avatars/<file>`, with `?v=<modification time in ns>` for files that can change in place. The default file is `<persona id>.png`.
 - A 403 at any step posts the same text as the bot instead. Status then shows `personas: "missing Manage Webhooks"`, and `missing` asks for the invite URL to be opened again. Later posts try the webhook again; a success clears the flag.
 - DMs are always posted as the bot.
@@ -541,7 +541,7 @@ Token format: `[0-9]{5,16}:[A-Za-z0-9_-]{30,64}`. Chat id format in tools: `^-?[
 ### 5.3 Connecting
 1. Wait until this instance is live. A malformed token is treated as rejected without a call.
 2. `getMe`: id, `username` (`[A-Za-z0-9_]{1,32}`), name, `can_read_all_group_messages`. Privacy mode is on when that last field is false.
-3. `getWebhookInfo`: a non-empty `url` means another program receives this bot's messages. Stop with a receiver conflict. SwB never sets or deletes a webhook.
+3. `getWebhookInfo`: a non-empty `url` means another program receives this bot's messages. Stop with a receiver conflict. crabwire never sets or deletes a webhook.
 4. Avatar, if due: `setMyProfilePhoto`, multipart. Field `photo` is `{"type":"static","photo":"attach://p"}`; part `p` is `avatar.jpg`, JPEG quality 92.
 5. `setMyCommands` with `use`, `who` and `agents`.
 6. Every 60 s, `getChat` for each configured group. A failure adds the step "add the bot to <label> chat <id>". Stored topic names older than 14 days are pruned.
@@ -566,7 +566,7 @@ Stopping:
 - Stores a SHA-256 fingerprint of the token, so a restart with the same token stays stopped.
 - Audits `receiver_conflict` with outcome refused.
 - Sets status `state: "in_use_elsewhere"`.
-- Makes `missing` exactly one entry: "This bot already sends messages to another program. Create a new bot for SwB in BotFather." If the token came from the environment, " Open a new token link from telegram_provision and save the new token." is appended.
+- Makes `missing` exactly one entry: "This bot already sends messages to another program. Create a new bot for crabwire in BotFather." If the token came from the environment, " Open a new token link from telegram_provision and save the new token." is appended.
 
 A new token clears the state.
 
@@ -591,8 +591,8 @@ Online check when a token is claimed: call `getWebhookInfo`.
 10. A forwarded message (`forward_origin` or `forward_date`) is never a command or a mention.
 
 Addressing in groups:
-- `/swb ...` always addresses the bot; the prefix is removed.
-- `/swb@<this bot>` and `/<command>@<this bot>` address it; the handle is removed.
+- `/crabwire ...` always addresses the bot; the prefix is removed.
+- `/crabwire@<this bot>` and `/<command>@<this bot>` address it; the handle is removed.
 - `/<command>@<another bot>` does not.
 - The known commands `use`, `who` and `agents` stay in the text for command handling.
 - An entity of type `mention` whose text equals `@<bot username>` (any case), or `text_mention` whose user id is the bot's, addresses it. Offsets and lengths are in UTF-16 units.
@@ -624,7 +624,7 @@ Typing: `sendChatAction {chat_id, action: "typing", message_thread_id?}` every 4
 Identity: `setMyName` and `setMyProfilePhoto`. These apply to the whole bot; there is no per-chat identity.
 
 ### 5.8 Status details
-`setup`: `{bot_father_url, bot_url, add_to_group_url, bot: {id, username, name}, privacy_mode, token_source, claim_pending, seen_chats: [{id, title, type}], steps}`. `add_to_group_url` ends in `?startgroup=swb`.
+`setup`: `{bot_father_url, bot_url, add_to_group_url, bot: {id, username, name}, privacy_mode, token_source, claim_pending, seen_chats: [{id, title, type}], steps}`. `add_to_group_url` ends in `?startgroup=crabwire`.
 
 `missing`, in order (a receiver conflict replaces them all):
 1. "no bot token: open the link from telegram_provision"
@@ -662,7 +662,7 @@ Identity: `setMyName` and `setMyProfilePhoto`. These apply to the whole bot; the
 - Invites are accepted (`POST join/{room}`) only when the inviter is an owner of the room's space, or of the one catch-all that matches. 403 and 404 on joining are ignored.
 - A room is a DM when the invite was marked direct, or it is in `m.direct`, or it has exactly two joined members and the other is an owner, a command sender or a known user.
 - Members come from `GET rooms/{room}/joined_members`, cached until a membership change or a limited timeline.
-- Encrypted rooms are never read or written. The owner gets one notice (`m.notice`) in a private DM, which is created if needed with `createRoom {preset: "private_chat", is_direct: true, invite: [owner]}`. The text is "Create the Matrix room with encryption off to use SwB." It is sent once per room and remembered across restarts.
+- Encrypted rooms are never read or written. The owner gets one notice (`m.notice`) in a private DM, which is created if needed with `createRoom {preset: "private_chat", is_direct: true, invite: [owner]}`. The text is "Create the Matrix room with encryption off to use crabwire." It is sent once per room and remembered across restarts.
 - Before a send, encryption is checked with `GET rooms/{room}/state/m.room.encryption`; 404 `M_NOT_FOUND` means unencrypted.
 
 ### 6.5 Inbound
@@ -715,7 +715,7 @@ Verification:
 | Status | Condition |
 |---|---|
 | 200 `{"challenge": ...}` | `url_verification` with the right token. A signature is not required, but is checked when present |
-| 200 | Event accepted, a duplicate, or a type or schema SwB does not use |
+| 200 | Event accepted, a duplicate, or a type or schema crabwire does not use |
 | 400 | Event id missing or not 1 to 128 characters |
 | 403 | Bad or missing signature, stale timestamp (checked whenever the header is present), body that is not JSON or does not decrypt, not encrypted, wrong `header.token`, or wrong `app_id` |
 | 503 | No credentials saved, or the queue is full |
@@ -741,7 +741,7 @@ Verification:
 ### 7.5 Outbound
 - New message: `POST /open-apis/im/v1/messages?receive_id_type=chat_id` with `{receive_id, msg_type: "text", content}`, where `content` is a JSON string `{"text": ...}`.
 - Reply: `POST /open-apis/im/v1/messages/{id}/reply` with `reply_in_thread`, true when the message is in a known thread.
-- A reply to a message SwB has not seen is first checked with `GET /open-apis/im/v1/messages/{id}`, to confirm it belongs to the chat.
+- A reply to a message crabwire has not seen is first checked with `GET /open-apis/im/v1/messages/{id}`, to confirm it belongs to the chat.
 - Chunks are 4000 characters.
 - Edit: `PUT /open-apis/im/v1/messages/{id}`.
 - Acknowledge: `POST /open-apis/im/v1/messages/{id}/reactions {reaction_type: {emoji_type: "OK"}}`.
@@ -758,7 +758,7 @@ Verification:
 - `https://ilinkai.weixin.qq.com/ilink/bot/<path>`. After sign-in the returned `baseurl` is used (the default when absent). Every host must be https and be `weixin.qq.com` or a subdomain of it.
 - All requests: `iLink-App-Id: bot`, `iLink-App-ClientVersion: 132106`.
 - POST adds `AuthorizationType: ilink_bot_token` and `X-WECHAT-UIN`, the base64 of a random unsigned 32-bit number in decimal. Signed-in calls add `Authorization: Bearer <token>`.
-- Signed-in bodies include `base_info: {channel_version: "2.4.10", bot_agent: "SwB/<version>"}`.
+- Signed-in bodies include `base_info: {channel_version: "2.4.10", bot_agent: "crabwire/<version>"}`.
 - A non-zero `ret` or `errcode` is an error. Code -14, or HTTP 401, means the session ended: the state becomes `reconnect`, polling stops, and this survives a restart.
 
 ### 8.3 Sign-in
@@ -788,7 +788,7 @@ Limits: 3 QR codes and 480 s in total; 1 s between polls, 3 s while waiting for 
 `POST sendmessage` (15 s; 429 retried once after 1 s):
 
 ```
-{msg: {from_user_id: "", to_user_id: <owner>, client_id: "swb-<hex>", message_type: 2,
+{msg: {from_user_id: "", to_user_id: <owner>, client_id: "crabwire-<hex>", message_type: 2,
        message_state: 2, context_token, item_list: [{type: 1, text_item: {text}}]}}
 ```
 - Each reply needs the `context_token` of the message it answers. Tokens are stored sealed for 24 h, the latest 512. Without one the error is "Reply to a recent message from the WeChat owner". So unprompted posts are not possible.
@@ -834,7 +834,7 @@ Server side:
 - Delivers only one-to-one chats, over iMessage or SMS, with one of the given handles, and with non-blank text. Tapbacks and attachments without text are skipped.
 - When the text column is null, text is decoded from the attributed body. When both exist the text column wins.
 - Dates count from 978307200 (Unix time); values of 10^12 and above are nanoseconds.
-- Messages the owner sends to themselves are delivered with `from_me: true`. Copies of SwB's own replies are suppressed by comparing SHA-256 of the text for 120 s, up to 2048 entries. This starts before the send completes, because the copy can arrive first.
+- Messages the owner sends to themselves are delivered with `from_me: true`. Copies of crabwire's own replies are suppressed by comparing SHA-256 of the text for 120 s, up to 2048 entries. This starts before the send completes, because the copy can arrive first.
 - Sends with `/usr/bin/osascript` and a fixed script. The handle and text are separate process arguments after `--`, never part of the script. Timeout 30 s.
 - If osascript's error ends in `(-1743)`, the error asks for the Automation permission. Any other failure is "Messages could not send the reply." The raw error is not returned.
 - If the database cannot be opened, the reason asks for Full Disk Access.
@@ -842,7 +842,7 @@ Server side:
 ### 9.4 Replies and setup
 - `imessage_reply` works only for a conversation in the caller's own inbox, and only to a configured handle ("owner handles" appears in the error otherwise).
 - `setup`: `{companion_name, handles, last_message_at}`.
-- `missing` says "Start SwB Companion with the iMessage capability on your Mac." while no suitable companion is online. A permission error from the companion is shown there too.
+- `missing` says "Start crabwire Companion with the iMessage capability on your Mac." while no suitable companion is online. A permission error from the companion is shown there too.
 
 `connect` steps, in order: pair the companion; grant the capability; give the handles; grant Full Disk Access; then an optional `chat_main_set` call and "Text the Mac from your iPhone to test."
 
@@ -919,11 +919,11 @@ Discord
 Telegram
 
 28. Three 409s within 10 minutes stop polling, even with successful polls between them. Three spread over a longer time do not.
-29. A webhook found after one 409 stops at once, and SwB never calls `deleteWebhook`.
+29. A webhook found after one 409 stops at once, and crabwire never calls `deleteWebhook`.
 30. A restart with the conflicted token stays stopped; a new token starts.
 31. The offset is per bot: a new bot does not inherit the old offset. An offset older than 6 days is not used.
 32. Mention entities after an emoji are found, because offsets are UTF-16.
-33. `/swb@OtherBot` and a forwarded `/swb` do not address the bot; `@bot` without an entity does not either.
+33. `/crabwire@OtherBot` and a forwarded `/crabwire` do not address the bot; `@bot` without an entity does not either.
 34. An escaped body made of `&` characters splits into chunks of at most 4096 with no broken entity.
 35. A reply in a forum topic carries `message_thread_id`, while the root stays the message id.
 36. An assist reply to a deleted message fails rather than posting unattached.
@@ -953,7 +953,7 @@ WeChat
 
 iMessage
 
-51. SwB's reply in a self-chat is not delivered back, including when the copy arrives before the send finishes.
+51. crabwire's reply in a self-chat is not delivered back, including when the copy arrives before the send finishes.
 52. An inbound message from another person with the same text as a recent reply is still delivered.
 53. The first watch delivers no history; a restart resumes from the stored cursor.
 54. Text containing quotes, `-e` or `$(...)` is sent unchanged and cannot alter the script.

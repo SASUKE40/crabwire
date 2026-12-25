@@ -4,7 +4,7 @@
 # MCP address:     http://localhost:8870/mcp
 #
 # Hosted apps such as ChatGPT and claude.ai need a public HTTPS address: put a tunnel or an HTTPS proxy in front
-# of port 8870 and start with SWB_PUBLIC_URL=https://your.address docker compose up -d
+# of port 8870 and start with CRABWIRE_PUBLIC_URL=https://your.address docker compose up -d
 services:
   crabwire:
     image: ghcr.io/sasuke40/crabwire
@@ -12,7 +12,7 @@ services:
     ports:
       - "127.0.0.1:8870:8870"
     environment:
-      SWB_PUBLIC_URL: ${SWB_PUBLIC_URL:-http://localhost:8870}
+      CRABWIRE_PUBLIC_URL: ${CRABWIRE_PUBLIC_URL:-http://localhost:8870}
     volumes:
       - crabwire:/data
 

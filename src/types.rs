@@ -7,15 +7,15 @@ use std::fmt;
 /// How a caller proved who it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AuthKind {
-    /// Static `SWB_KEY_<NAME>`.
+    /// Static `CRABWIRE_KEY_<NAME>`.
     Key,
     Oauth,
-    /// Paired key (`swb_...`).
+    /// Paired key (`crabwire_...`).
     Connect,
     OwnerSession,
     /// Static key that may only read one inbox.
     InboxKey,
-    /// Device key (`swbd_...`).
+    /// Device key (`cwd_...`).
     Companion,
     /// The server itself or a block acting for a chat sender.
     Internal,

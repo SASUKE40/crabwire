@@ -138,7 +138,7 @@ pub fn rename_project(tx: &Transaction, old: &str, new: &str) -> Result<()> {
 }
 
 /// Frames text by a stored `from` object: name, id and place, and who triggered the work when that was someone else.
-/// Text without a trust, or of SwB's own notices, is only neutralised.
+/// Text without a trust, or of crabwire's own notices, is only neutralised.
 pub fn frame_from(from: &Value, trust: &str, text: &str) -> String {
     if matches!(trust, "" | "system") {
         return text::neutralise(text);

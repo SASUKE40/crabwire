@@ -194,7 +194,7 @@ async fn hello(State(app): State<SharedApp>, req: Request) -> Response {
         },
     };
     if protocol < MIN_PROTOCOL {
-        let error = "Update the SwB companion and start it again.";
+        let error = "Update the crabwire companion and start it again.";
         return json(426, &json!({"error": error, "protocol": PROTOCOL, "min_protocol": MIN_PROTOCOL}));
     }
     answer((|| {

@@ -20,14 +20,14 @@ LABEL org.opencontainers.image.title="crabwire" \
 COPY --chmod=0755 dist/${TARGETARCH}/crabwire /usr/local/bin/crabwire
 COPY --from=files --chown=65532:65532 --chmod=0700 /data /data
 
-# SWB_DEPLOY_PLATFORM makes the server create and keep an owner key in /data, which "login-link" and "status" use.
-# PUBLIC_URL is the weakest setting of the address: SWB_PUBLIC_URL or a public_url in the configuration replaces it.
+# CRABWIRE_DEPLOY_PLATFORM makes the server create and keep an owner key in /data, which "login-link" and "status" use.
+# PUBLIC_URL is the weakest setting of the address: CRABWIRE_PUBLIC_URL or a public_url in the configuration replaces it.
 ENV PATH=/usr/local/bin \
     PORT=8870 \
     PUBLIC_URL=http://localhost:8870 \
-    SWB_DATA_DIR=/data \
-    SWB_DEPLOY_PLATFORM=compose \
-    SWB_REVISION=$REVISION \
+    CRABWIRE_DATA_DIR=/data \
+    CRABWIRE_DEPLOY_PLATFORM=compose \
+    CRABWIRE_REVISION=$REVISION \
     BUILD_DATE=$BUILD_DATE
 
 USER 65532:65532

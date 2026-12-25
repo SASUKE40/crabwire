@@ -1,6 +1,6 @@
 # 34. Companion client: device program, CLI and local capabilities
 
-Functional specification of the program that runs on a user's device, pairs with a SwB server, and
+Functional specification of the program that runs on a user's device, pairs with a crabwire server, and
 lets the server run a closed set of local actions. Server-side behaviour is stated only where the
 client depends on it. "Must" describes observable behaviour. User-facing prose is described, not
 quoted; quoted text is a wire token or something another program matches.
@@ -29,7 +29,7 @@ socket, 11 capabilities, 12 desktop-app drivers, 13 service and macOS app, 14 ed
 
 ## 2. CLI
 
-`swb companion <action>`. Failures print `swb: <sentence>` on stderr with exit code 1; usage errors
+`crabwire companion <action>`. Failures print `crabwire: <sentence>` on stderr with exit code 1; usage errors
 exit 2. Logging of the HTTP library is silenced while running so URLs, headers and keys never print.
 
 ### 2.1 `connect URL [options]`
@@ -40,7 +40,7 @@ exit 2. Logging of the HTTP library is silenced while running so URLs, headers a
 | `--name NAME` | device name; default is the hostname |
 | `--no-run` | pair and exit |
 | `--cap ID` (repeat) | opt in to a capability |
-| `--drop-dir PATH` | Drop folder; default `~/SwB Drop`; `~` expanded, made absolute |
+| `--drop-dir PATH` | Drop folder; default `~/crabwire Drop`; `~` expanded, made absolute |
 | `--mcp NAME=COMMAND` or `NAME=URL` (repeat) | local MCP server |
 | `--no-memory-sync` | keep Claude Code auto-memory files on the device |
 
@@ -78,14 +78,14 @@ Required order, so that nothing is asked for or sent before local validation pas
 - `service install|uninstall|start|stop|status|logs` (13). `install` and `start` need a pairing. The
   other four must work even when the state file is missing or corrupt.
 
-`swb hook ...` is separate (10).
+`crabwire hook ...` is separate (10).
 
 ## 3. Device state
 
 ### 3.1 Location
 
-`companion.json` in, by precedence: `$SWB_COMPANION_HOME` (`~` expanded); on Windows
-`%APPDATA%\swb` (fallback `~\AppData\Roaming\swb`); otherwise `~/.config/swb`. `XDG_CONFIG_HOME` is
+`companion.json` in, by precedence: `$CRABWIRE_COMPANION_HOME` (`~` expanded); on Windows
+`%APPDATA%\crabwire` (fallback `~\AppData\Roaming\crabwire`); otherwise `~/.config/crabwire`. `XDG_CONFIG_HOME` is
 deliberately not consulted for this directory (it is for webhook manifests, ADE manifests and
 plugins). Siblings: `companion.lock`, `companion.runtime`, `hooks.sock`, `dsh.sock`; on Windows also
 `companion-task.xml` and `companion.log`.
@@ -96,7 +96,7 @@ plugins). Siblings: `companion.lock`, `companion.runtime`, `hooks.sock`, `dsh.so
 | --- | --- | --- |
 | `url` | string | normalised base URL |
 | `companion_id` | string | `^cmp_[0-9a-f]{24}$` |
-| `device_key` | string | `^swbd_[A-Za-z0-9_-]{43}$`; secret |
+| `device_key` | string | `^cwd_[A-Za-z0-9_-]{43}$`; secret |
 | `enabled_caps` | string[] | exactly the ids the user passed; unknown ids are retained |
 | `drop_dir` | string | absolute path |
 | `mcp_servers` | string[] | raw `NAME=...` specs; default `[]` |
@@ -137,7 +137,7 @@ or error text. There is no OS keychain use; the 0600 file is the store.
 
 ## 4. HTTP contract (client view)
 
-Base path `<url>/companion/`. Headers: `User-Agent: SwB/<version>` always;
+Base path `<url>/companion/`. Headers: `User-Agent: crabwire/<version>` always;
 `Authorization: Bearer <device_key>` on everything except pairing. Timeout 15 s; stream read timeout
 75 s. Ignore proxy environment variables. Never follow redirects.
 
@@ -316,13 +316,13 @@ running) and retries; revocation passes through. `rex` retries without marking t
 
 ## 10. Hook command and hook socket
 
-### 10.1 `swb hook`
+### 10.1 `crabwire hook`
 
-- `swb hook <name>`: read one JSON event from stdin and forward it. `<name>` is `claude-code`, `codex`, or any
+- `crabwire hook <name>`: read one JSON event from stdin and forward it. `<name>` is `claude-code`, `codex`, or any
   agent name `^[a-z0-9][a-z0-9-]{0,39}$` using the neutral format.
-- `swb hook antigravity <SessionStart|PreInvocation|Stop>`
-- `swb hook <name> --wakes <session>`: stay open and print wake lines.
-- `swb hook amp|antigravity|openclaw --install-plugin`
+- `crabwire hook antigravity <SessionStart|PreInvocation|Stop>`
+- `crabwire hook <name> --wakes <session>`: stay open and print wake lines.
+- `crabwire hook amp|antigravity|openclaw --install-plugin`
 - `-h`/`--help`: usage on stdout.
 
 The forwarding forms run inside other tools' hooks, so they are **silent and exit 0 in every case**:
@@ -412,7 +412,7 @@ the companion closes or its own parent process goes away (checked about once a s
     wake's agent must equal the hook's agent.
   - The event must have been received at or after the wake was registered.
 - Agent names used here match the server's: a pane wake for `claude-code` is answered by
-  `swb hook claude-code`.
+  `crabwire hook claude-code`.
 
 ### 10.5 Claude Code auto-memory sync
 
@@ -442,25 +442,25 @@ as simple `key: value` lines with one layer of matching quotes removed. Title: `
 | --- | --- | --- | --- |
 | Claude Code | hook entries merged into `~/.claude/settings.json` (also shipped in the channel plugin) | `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse` (matcher `Write\|Edit\|MultiEdit`, async), `PermissionRequest`, `Notification` (matcher with the four types above), `Stop`, `StopFailure`, `SessionEnd` | 1 s timeout each |
 | Codex | entries merged into `~/.codex/hooks.json` or the custom Codex folder | the codex row of 10.2 | 1 s timeout |
-| Antigravity CLI | plugin named `swb` | `SessionStart`, `PreInvocation`, `Stop` | must print `{}` on stdout |
+| Antigravity CLI | plugin named `crabwire` | `SessionStart`, `PreInvocation`, `Stop` | must print `{}` on stdout |
 | Amp | one TypeScript plugin file | see below | |
 | OpenClaw | channel plugin | not a companion feature; it follows the server's inbox itself | |
 
 Each hook entry is a shell command that first tests that `hooks.sock` exists in
-`${SWB_COMPANION_HOME:-$HOME/.config/swb}`, then runs `swb hook ...`, and always exits 0.
+`${CRABWIRE_COMPANION_HOME:-$HOME/.config/crabwire}`, then runs `crabwire hook ...`, and always exits 0.
 Claude and Codex files are merged by the user; the CLI does not edit them.
 
 `--install-plugin`:
 
-- `amp`: write `swb.ts` atomically to `$XDG_CONFIG_HOME/amp/plugins/` (absolute values only, else
+- `amp`: write `crabwire.ts` atomically to `$XDG_CONFIG_HOME/amp/plugins/` (absolute values only, else
   `~/.config`), replacing an older version and leaving no temp files. Print the path.
-- `antigravity`, `openclaw`: copy the packaged plugin to `<config>/swb/plugins/<name>`, replacing the old copy,
+- `antigravity`, `openclaw`: copy the packaged plugin to `<config>/crabwire/plugins/<name>`, replacing the old copy,
   then run `agy plugin install <dir>`; or `npm ci --omit=dev --prefix <dir>` followed by
   `openclaw plugins install --link --force --accept-capabilities <dir>`. A missing program or non-zero
   exit fails with a non-zero status and asks the user to rerun.
 
-Amp plugin behaviour: find an executable `swb` on `PATH`, else do nothing. Per thread keep one
-`swb hook amp --wakes <thread>` child. Report `start` on session start, `working` on agent start, `done` with
+Amp plugin behaviour: find an executable `crabwire` on `PATH`, else do nothing. Per thread keep one
+`crabwire hook amp --wakes <thread>` child. Report `start` on session start, `working` on agent start, `done` with
 the text of the last assistant message on success, `idle` on failure (`done` without text if the
 turn came from a wake), and `ended` after 30 minutes idle or on dispose. When a wake arrives and the
 thread is idle, append it as a user message; if a turn is running, hold one wake and continue
@@ -496,8 +496,8 @@ settings and refuse redirects. All child processes discard stderr unless stated.
 - Names: 1..255 characters and at most 255 UTF-8 bytes; only letters, marks, numbers and
   ``space _ - . ( ) + [ ] @ , ' & # !``; no `..`; no trailing space or dot; stem not a Windows device
   name (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1`-`COM9`, `LPT1`-`LPT9` and superscript
-  1-3 forms); not starting `.swb-drop-`; not containing SwB framing markers (`swb-untrusted`, or `[`
-  optional spaces `swb` as a word, any case).
+  1-3 forms); not starting `.crabwire-drop-`; not containing crabwire framing markers (`crabwire-untrusted`, or `[`
+  optional spaces `crabwire` as a word, any case).
 - The folder is created 0700 on first use, not when probing. It must be a real directory, not a link.
 - Only regular files with one hard link are listed or read. Links, hard links, folders and files with
   unacceptable names are not listed. Work relative to an open directory handle and recheck identity after open.
@@ -540,8 +540,8 @@ Socket: `HERDR_SOCKET_PATH`; else `~/.config/herdr/herdr.sock`; with `HERDR_SESS
 `~/.config/herdr/sessions/<name>/herdr.sock` (name `[A-Za-z0-9._-]{1,64}`, not `.` or `..`). Available on POSIX if the
 variable is set, the socket exists, or `herdr` is on `PATH`.
 
-Protocol: one request per connection. Send `{"id":"swb","method","params"}` + LF; receive one line
-`{"id":"swb","result":{"type":...}}` or `{"error":{"code"}}`. Lines up to 1 MiB, 5 s per exchange. Error codes `agent_blocked`,
+Protocol: one request per connection. Send `{"id":"crabwire","method","params"}` + LF; receive one line
+`{"id":"crabwire","result":{"type":...}}` or `{"error":{"code"}}`. Lines up to 1 MiB, 5 s per exchange. Error codes `agent_blocked`,
 `agent_not_running`, `agent_not_found` get their own sentences.
 
 | Method | Params | Result type |
@@ -564,7 +564,7 @@ Protocol: one request per connection. Send `{"id":"swb","method","params"}` + LF
 ### 11.6 `rex` (Rex)
 
 Program `rex` from `REX_BIN_DIR`, then `PATH`. Available if `version --json` exits 0 with integer
-`api_revision` >= 24; an older one gives an "update Rex" reason. `SWB_REX_HOSTS` is a comma-separated list of extra
+`api_revision` >= 24; an older one gives an "update Rex" reason. `CRABWIRE_REX_HOSTS` is a comma-separated list of extra
 host labels (`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`); a bad label makes the capability unavailable.
 
 Every call: `rex --autostart=false --color=never --timeout=5s [--server=<host>] ...`, 10 s hard limit, 1 MiB
@@ -587,11 +587,11 @@ output. Exit 3 means the pane or session is closed, 4 the server unreachable.
 
 ### 11.7 `codex` (Codex app server)
 
-Unix socket: `SWB_CODEX_SOCKET`, else `$CODEX_HOME/app-server-control/app-server-control.sock`, else the same under `~/.codex`.
+Unix socket: `CRABWIRE_CODEX_SOCKET`, else `$CODEX_HOME/app-server-control/app-server-control.sock`, else the same under `~/.codex`.
 Available on POSIX if the variable is set, the socket exists, or `codex` is on `PATH`.
 
 WebSocket over that socket, path `/rpc`, heartbeat 15 s. JSON-RPC-like messages without a `jsonrpc` field; 5 s
-per call. Start with `initialize` (`clientInfo` name `swb`, title `SwB`, version) then notification
+per call. Start with `initialize` (`clientInfo` name `crabwire`, title `crabwire`, version) then notification
 `initialized`. Requests from the server are ignored, never answered, so approvals stay with the user.
 
 - Sessions: `thread/loaded/list` (paged by `nextCursor`, 32 pages max), then `thread/read`
@@ -611,7 +611,7 @@ per call. Start with `initialize` (`clientInfo` name `swb`, title `SwB`, version
 
 ### 11.8 `opencode` (OpenCode)
 
-`SWB_OPENCODE_URL` required: `http` or `https`, `localhost` or a loopback address, no userinfo, query, fragment or
+`CRABWIRE_OPENCODE_URL` required: `http` or `https`, `localhost` or a loopback address, no userinfo, query, fragment or
 whitespace. `OPENCODE_SERVER_PASSWORD` enables Basic auth with user `opencode`. Timeout 10 s.
 
 Route discovery: read the OpenAPI document at `/doc`, else `/openapi.json`. Path parameter may be `{sessionID}` or `{id}`.
@@ -715,7 +715,7 @@ The companion starts these agents itself. Sessions are the installed agents, alw
 ### 11.13 `pi` (Pi)
 
 Agents `pi` and `omp`, same `prompt` shape as `acp`. One process per (agent, root): `<agent> --mode rpc --no-session` (`omp` adds `--no-ui`), JSON lines, ready
-within 7 s, 12 processes. Send `{"id":<conversation>,"type":"prompt","message"}` with the text prefixed by a short SwB heading; if a prompt is already pending
+within 7 s, 12 processes. Send `{"id":<conversation>,"type":"prompt","message"}` with the text prefixed by a short crabwire heading; if a prompt is already pending
 add `"streamingBehavior":"steer"`. Wait 5 s for `{"type":"response","command":"prompt","id","success"}`; refuse if not successful, `data.disposition` is `handled`, or
 `data.agentInvoked` is false. Keep the text of the latest assistant `message_end`; on `agent_settled` (pi) or `session_settled` (omp) send it to every
 conversation in the batch, unless `aborted`. `omp` also sends `prompt_result`; a status other than `completed` removes that conversation. A process
@@ -723,14 +723,14 @@ with no work for an hour, or a turn over 600 s, ends.
 
 ### 11.14 `webhook` (Local webhook)
 
-Delivers mailbox messages for a paired agent to a local HTTP receiver. Manifests: `$XDG_CONFIG_HOME/swb/webhook/*.json` (default `~/.config`), up to 32, 32 KiB each, exactly:
+Delivers mailbox messages for a paired agent to a local HTTP receiver. Manifests: `$XDG_CONFIG_HOME/crabwire/webhook/*.json` (default `~/.config`), up to 32, 32 KiB each, exactly:
 
 ```json
-{"name":"assistant","url":"http://127.0.0.1:8644/hook","auth":"standard-webhooks","key_env":"SWB_KEY_ASSISTANT","secret_env":"SWB_WEBHOOK_ASSISTANT"}
+{"name":"assistant","url":"http://127.0.0.1:8644/hook","auth":"standard-webhooks","key_env":"CRABWIRE_KEY_ASSISTANT","secret_env":"CRABWIRE_WEBHOOK_ASSISTANT"}
 ```
 
 - `name`: agent name `^[a-z0-9][a-z0-9-]{0,39}$`, not reserved (`slack local mailbox agent auto admin config core memory owner`), unique.
-  `auth`: `standard-webhooks` or `bearer`. `key_env`: `^SWB_KEY_[A-Z0-9_]{1,52}$`; `secret_env`: `^SWB_WEBHOOK_[A-Z0-9_]{1,52}$`. Duplicate
+  `auth`: `standard-webhooks` or `bearer`. `key_env`: `^CRABWIRE_KEY_[A-Z0-9_]{1,52}$`; `secret_env`: `^CRABWIRE_WEBHOOK_[A-Z0-9_]{1,52}$`. Duplicate
   JSON keys are an error. A bad file is logged and skipped. The capability is always available, even with no manifests.
 - URL: `http` or `https`, 4096 characters, no userinfo, fragment, whitespace or backslash. Every resolved address must be loopback, `10/8`, `172.16/12`,
   `192.168/16`, `100.64/10` or `fc00::/7` (IPv4-mapped IPv6 counted as IPv4), never `100.100.100.200` or `fd00:ec2::/32`. Bearer over plain `http` requires
@@ -738,7 +738,7 @@ Delivers mailbox messages for a paired agent to a local HTTP receiver. Manifests
 - On connect emit `webhook.routes` `{"routes":[{"agent","key"}]}` using the paired keys from the environment. Send it even when empty so old routes
   are cleared. Retry after 0.5 and 1 s. Reply `{"ok","accepted":[],"refused":[]}`; log refused names, never keys.
 - Action `wake`: exactly `agent`, `conversation`, `handle`, `message_id`, `from` (object), `subject`, `text`. POST compact UTF-8 JSON:
-  the same fields plus `"type":"swb.message"` and `"reply"`, a sentence telling the receiver to call the `reply` tool with this handle. Result `{}` on 2xx.
+  the same fields plus `"type":"crabwire.message"` and `"reply"`, a sentence telling the receiver to call the `reply` tool with this handle. Result `{}` on 2xx.
 - `standard-webhooks`: secret `whsec_` + base64 of 24..64 bytes; headers `webhook-id` = message id, `webhook-timestamp` = Unix seconds,
   `webhook-signature` = `v1,` + base64 HMAC-SHA256 of `<id>.<timestamp>.<body>`. `bearer`: `Authorization: Bearer <secret>`, visible ASCII, 1..4096.
 - 10 s per attempt. Retry after 0.5 and 1 s on transport errors, 429 and 5xx, with the same id and body (fresh timestamp). Other statuses and redirects
@@ -782,12 +782,12 @@ the device.
 
 ### 12.2 Marked terminal answers
 
-For terminal apps, append a request to put the final answer between two lines, `SWB-<16 hex>-START` and `SWB-<16 hex>-END`, with a new random value per
+For terminal apps, append a request to put the final answer between two lines, `CRABWIRE-<16 hex>-START` and `CRABWIRE-<16 hex>-END`, with a new random value per
 prompt. The answer is the text between a line holding only the start marker and a line holding only the end marker. The prompt's own mention of the markers must not match.
 
 ### 12.3 Direct APIs
 
-- **cmux**: Unix socket `CMUX_SOCKET_PATH` or `/tmp/cmux.sock`; `{"id":"swb","method","params"}` lines, reply `{"id","ok":true,"result"}`; 3 s. List
+- **cmux**: Unix socket `CMUX_SOCKET_PATH` or `/tmp/cmux.sock`; `{"id":"crabwire","method","params"}` lines, reply `{"id","ok":true,"result"}`; 3 s. List
   `workspace.list`, `surface.list` (first 32 of each), `surface.input_state`; keep terminal surfaces with an agent, not `CMUX_SURFACE_ID`. `lifecycle` `running`, `idle`,
   `needsInput`. Prompt only if idle, input empty and typing not blocked: `terminal.paste` with `submit_key:"return"`, then `surface.wait_text_change`
   (15 s long poll by `revision`) until the marked answer. Create: `workspace.create` with provider `claude` or `codex`.
@@ -805,7 +805,7 @@ prompt. The answer is the text between a line holding only the start marker and 
 ### 12.4 Built-in drivers
 
 - **Orca** (`orca`; `orca-ide` on Linux): `repo list`, `agent installed`, `agent list`, each `--json` with `ok:true`. Offers `start-<32 hex>` (new workspace per local git repo with
-  the default agent) and `chat-<id>`. Send: `worktree create ... --setup skip --prompt=<text>` or `agent send`. Replies come through hooks or the SwB connector.
+  the default agent) and `chat-<id>`. Send: `worktree create ... --setup skip --prompt=<text>` or `agent send`. Replies come through hooks or the crabwire connector.
 - **Maestro** (`maestro-cli`): `list agents --json`, and for Claude Code agents `list sessions <agent> --limit 10 --json`. Targets are `provider-<32 hex>`. `send [--session <id>] -- <agent> <text>`, up to
   600 s, returns the answer in `response`.
 - **Vibe Kanban** (`vibe-kanban-mcp`, an MCP server on stdio): tools `list_workspaces`, `list_sessions`, `list_repos`; sends with `run_session_prompt`, or
@@ -814,7 +814,7 @@ prompt. The answer is the text between a line holding only the start marker and 
 ### 12.5 Declarative drivers
 
 One JSON manifest per app. Bundled ones cover agent-of-empires, bb, claude-squad, cmux, emdash, maestro, orca, orchestrator, paradev, paseo and traycer. Users
-can add files in `$XDG_CONFIG_HOME/swb/ade/` (default `~/.config`): POSIX only, directory exactly 0700, files exactly 0600, owned, not links, 32 KiB. A
+can add files in `$XDG_CONFIG_HOME/crabwire/ade/` (default `~/.config`): POSIX only, directory exactly 0700, files exactly 0600, owned, not links, 32 KiB. A
 name already loaded is refused. Names follow agent rules and may not be a built-in agent, capability or chat platform name.
 
 | Field | Meaning |
@@ -857,13 +857,13 @@ Bundled behaviour in brief:
 
 ### 13.1 Definitions
 
-Name `swb-companion`; with a non-default state directory add `-` and the first 16 hex digits of SHA-256 of the directory path. The service runs the installed program in a background mode with the state directory as its
+Name `crabwire-companion`; with a non-default state directory add `-` and the first 16 hex digits of SHA-256 of the directory path. The service runs the installed program in a background mode with the state directory as its
 argument; no secret is in the definition. The definition captures the current `PATH` (absolute entries only). Installing from a throwaway cache (for example a `uvx` run) is refused.
 
 | Platform | Manager | Points to match |
 | --- | --- | --- |
 | Linux | `systemctl --user`, unit in `$XDG_CONFIG_HOME/systemd/user/` | start at login, restart on failure after 5 s, umask 0077, quote `"`, `\`, `%`, `$` |
-| macOS | launchd agent `one.swb.swb-companion` in `~/Library/LaunchAgents`, domain `gui/<uid>` | run at load, keep alive unless exit 0, throttle 10 s, Aqua session, log in `~/Library/Logs/swb/` |
+| macOS | launchd agent `io.github.sasuke40.crabwire-companion` in `~/Library/LaunchAgents`, domain `gui/<uid>` | run at load, keep alive unless exit 0, throttle 10 s, Aqua session, log in `~/Library/Logs/crabwire/` |
 | Windows | Task Scheduler, name + `-<user SID>` | logon trigger, least privilege, no time limit, restart each minute, one instance |
 
 - `install` is idempotent: an unchanged definition is not rewritten or restarted. Units with the older `switchboard-companion` name are stopped and removed.
@@ -873,8 +873,8 @@ argument; no secret is in the definition. The definition captures the current `P
 
 ### 13.2 macOS app
 
-If the release carries a pin (`{"sha256","team_id"}`), `service install` puts the signed **SwB Companion** app (`one.swb.companion`) in `~/Applications` and launchd starts the
-companion through it, so macOS permissions attach to a stable identity. The archive comes from this version's GitHub release (`swb-companion-macos.zip`), HTTPS on GitHub hosts only, 32 MiB
+If the release carries a pin (`{"sha256","team_id"}`), `service install` puts the signed **crabwire Companion** app (`io.github.sasuke40.companion`) in `~/Applications` and launchd starts the
+companion through it, so macOS permissions attach to a stable identity. The archive comes from this version's GitHub release (`crabwire-companion-macos.zip`), HTTPS on GitHub hosts only, 32 MiB
 (64 MiB unpacked, 128 entries, no links or `..`), matching the pinned hash, then `codesign` with the pinned team and `spctl`. A malformed pin is an error, not a fallback; no pin means
 no app. A lock in `~/Applications` serialises installs; replacement is an atomic swap.
 

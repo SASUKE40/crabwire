@@ -329,7 +329,7 @@ mod tests {
             redirect_uri: "https://a.example/cb".into(),
             state: Some(String::new()),
             challenge: "c".repeat(43),
-            resource: "https://swb.example.com/mcp".into(),
+            resource: "https://crabwire.example.com/mcp".into(),
         }
     }
 

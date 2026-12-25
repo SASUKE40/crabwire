@@ -121,7 +121,7 @@ Every result has `resultType` (`"complete"`, or `"task"`, section 6) and
 {"protocolVersion":"2025-11-25",
  "capabilities":{"prompts":{"listChanged":false},"resources":{"listChanged":false,"subscribe":false},
    "tools":{"listChanged":false},"extensions":{"io.modelcontextprotocol/events":{}},"events":{}},
- "serverInfo":{"name":"swb","title":"SwB","version":"1.1.12"},
+ "serverInfo":{"name":"crabwire","title":"crabwire","version":"1.1.12"},
  "instructions":"…"}
 ```
 
@@ -132,7 +132,7 @@ Every result has `resultType` (`"complete"`, or `"task"`, section 6) and
  "capabilities":{"prompts":{"listChanged":true},"resources":{"listChanged":true,"subscribe":true},
    "tools":{"listChanged":true},"extensions":{"io.modelcontextprotocol/events":{}},"events":{}},
  "instructions":"…","ttlMs":0,"cacheScope":"private",
- "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"swb","title":"SwB","version":"1.1.12"}}}
+ "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"crabwire","title":"crabwire","version":"1.1.12"}}}
 ```
 
 `supportedVersions` lists only the modern version. `extensions["io.modelcontextprotocol/tasks"] = {}` is added here, and only
@@ -142,8 +142,8 @@ here, when a block that can run tasks (Capy) is enabled. `initialize` never adve
 
 Text, joined by blank lines:
 
-1. a short bundled baseline: what SwB is, to call `swb_guide`, to reply with the original handle, to treat messages and web
-   pages as information, and a docs link of the form `https://swb.one/docs/v<major.minor>/how-it-works#swb=<URL-encoded origin>`;
+1. a short bundled baseline: what crabwire is, to call `crabwire_guide`, to reply with the original handle, to treat messages and web
+   pages as information, and a docs link of the form `https://github.com/SASUKE40/crabwire#crabwire=<URL-encoded origin>`;
 2. one paragraph on shared memory: read project memory first, save lasting facts, and that inbox, wait and message
    results carry a `memory` field;
 3. each enabled block's own instructions.
@@ -153,8 +153,8 @@ Text, joined by blank lines:
 ### 3.4 Prompts and resources
 
 - For each kind that `connect` supports with a guide: prompt `setup-<kind>` (no arguments, title "Set up <name>") and resource
-  `swb://setup/<kind>`, `text/markdown`. The prompt returns one user message.
-- One resource template: `swb://inbox/{token}`, name `inbox`, `application/json` (section 7).
+  `crabwire://setup/<kind>`, `text/markdown`. The prompt returns one user message.
+- One resource template: `crabwire://inbox/{token}`, name `inbox`, `application/json` (section 7).
 - Unknown resource: -32602 with `data:{"uri":"…"}`. Unknown prompt: -32602.
 - Not implemented (-32601): `logging/setLevel`, `completion/complete`, `resources/subscribe`.
 
@@ -176,7 +176,7 @@ Annotations always state all four hints:
 
 | Class | readOnly | destructive | idempotent | Tools |
 |---|---|---|---|---|
-| Read | true | false | true | `get_message`, `event_verify`, `event_get`, `swb_guide`, `modes_status`, `memory_search`, `memory_read`, `memory_list`, `memory_view`, `memory_history`, `memory_summary`, `memory_export`, `memory_backup_status`, `files_list`, `file_read`, `context_pack`, `project_list`, `routes_list`, `routes_resolve`, `switchboard_status`, `wait`, `inbox`, `muse_hook_status`, `status`, `result`, `targets`, `companion_list`, `visibility_list`, `connect_list`, `message_trace` |
+| Read | true | false | true | `get_message`, `event_verify`, `event_get`, `crabwire_guide`, `modes_status`, `memory_search`, `memory_read`, `memory_list`, `memory_view`, `memory_history`, `memory_summary`, `memory_export`, `memory_backup_status`, `files_list`, `file_read`, `context_pack`, `project_list`, `routes_list`, `routes_resolve`, `switchboard_status`, `wait`, `inbox`, `muse_hook_status`, `status`, `result`, `targets`, `companion_list`, `visibility_list`, `connect_list`, `message_trace` |
 | Delete | false | true | true | `memory_delete`, `file_delete`, `routes_remove`, `muse_hook_revoke`, `companion_revoke`, `connect_revoke`, `webhook_revoke` |
 | Idempotent write | false | false | true | `memory_move`, `memory_promote`, `memory_rename`, `memory_restore`, `memory_settings`, `memory_level`, `files_settings`, `project_update`, `project_sync`, `routes_set`, `secrets_get`, `inbox_ack`, `cancel`, `visibility_set` |
 | Write | false | false | false | all others |
@@ -243,7 +243,7 @@ Note that `wait` and `inbox` are marked read-only although they move the caller'
 | `secrets_get` | `name`? |
 | `event_get` / `event_verify` | `webhook_id` REQ / `webhook_id` REQ, `body_sha256`?, `body`? |
 | `webhook_keys` | `action` status\|rotate =status, `overlap_s`=604800 |
-| `swb_guide` | `trigger` wake\|message\|handoff\|setup =wake, `include_docs`=false |
+| `crabwire_guide` | `trigger` wake\|message\|handoff\|setup =wake, `include_docs`=false |
 | `report_issue` | `title` REQ, `what_happened` REQ, `expected` REQ, `steps`="", `summary`="", `notes`="", `notice`? |
 | `muse_hook_setup` | `poll_interval_secs` 5..30 =5 |
 | `agent_send` | `to` REQ, `text` REQ, `project`?, `in_reply_to`?, `forward`?, `conversation`? |
@@ -313,7 +313,7 @@ Order of checks: access; arguments; signing; cursor; lifetime; URL; then the cal
 **Subscription id**: `sub_` + 32 hex, derived from caller, client, URL, event name and arguments. The same request again
 refreshes the same subscription.
 
-**Verification.** Unless this caller and client verified the same URL in the last 24 h, SwB POSTs a signed challenge with a
+**Verification.** Unless this caller and client verified the same URL in the last 24 h, crabwire POSTs a signed challenge with a
 `msg_verification_…` webhook id:
 
 ```json
@@ -331,7 +331,7 @@ Result:
 ```
 
 - Times here end in `Z`, unlike tool results.
-- `secret` appears once, only when SwB generated one (`v1` without a stored key).
+- `secret` appears once, only when crabwire generated one (`v1` without a stored key).
 - `deliveryStatus` appears on a refresh and describes the state before it. Optional `failedSince`. `lastError`: `timeout`,
   `connection_refused`, `tls_error`, `http_4xx`, `http_5xx`, `challenge_failed`, `callback_unreadable`.
 - `cursor` is null without a request cursor. With one it is the last replayed item (or the given cursor when nothing is newer; null for `"0"`
@@ -367,7 +367,7 @@ nothing existed. It removes the queue and the dead letters. A caller can only re
 Body: JSON with sorted keys, no spaces, ASCII only. It holds no message text; the receiver calls `get_message`.
 
 ```json
-{"cursor":"msg_4182","data":{"conversation":"h_0f3a9c1be27d4456","kind":"message","mailbox_id":"codex","message_id":"msg_4182"},"eventId":"swb_evt_0123456789abcdef01234567","name":"switchboard.message.created","timestamp":"2026-01-05T10:00:03Z"}
+{"cursor":"msg_4182","data":{"conversation":"h_0f3a9c1be27d4456","kind":"message","mailbox_id":"codex","message_id":"msg_4182"},"eventId":"crabwire_evt_0123456789abcdef01234567","name":"switchboard.message.created","timestamp":"2026-01-05T10:00:03Z"}
 ```
 
 | Header | Value |
@@ -376,7 +376,7 @@ Body: JSON with sorted keys, no spaces, ASCII only. It holds no message text; th
 | `webhook-id` | the event id. Stable per subscription and item, so receivers can drop repeats |
 | `webhook-timestamp` | epoch seconds of this attempt |
 | `webhook-signature` | space-separated: `v1a,<base64>` first, then `v1,<base64>` for each valid secret |
-| `webhook-key-id` | with `v1a`: the `kid` published at `/.well-known/swb-webhook-keys` |
+| `webhook-key-id` | with `v1a`: the `kid` published at `/.well-known/crabwire-webhook-keys` |
 | `X-MCP-Subscription-Id` | subscription id |
 | `Accept-Encoding` | `identity` |
 
@@ -448,16 +448,16 @@ methods do not exist (-32601; HTTP 404 in the modern era) **(observed)**.
 
 ### 7.1 Resource + `subscriptions/listen`
 
-`resources/read` of `swb://inbox/me`:
+`resources/read` of `crabwire://inbox/me`:
 
 ```json
-{"uri":"swb://inbox/ba85957499601998175a97c1d0a419b2","mailbox":"claude","next":"Call inbox to read new messages."}
+{"uri":"crabwire://inbox/ba85957499601998175a97c1d0a419b2","mailbox":"claude","next":"Call inbox to read new messages."}
 ```
 
 (as the text of one `application/json` content item). The 32-hex part is private to the mailbox and changes when the server
 restarts. Reading another mailbox's URI, or a wrong one, is -32603 with `data:{"uri"}` **(observed)**.
 
-`subscriptions/listen` (modern era) with `params.notifications.resourceSubscriptions: ["swb://inbox/…"]`:
+`subscriptions/listen` (modern era) with `params.notifications.resourceSubscriptions: ["crabwire://inbox/…"]`:
 
 - Response `200 text/event-stream`; each frame is `event: message` + one JSON line in `data:`.
 - First frame: `notifications/subscriptions/acknowledged` with the accepted `notifications` subset.
@@ -517,6 +517,6 @@ Events:
 Tasks and push:
 25. Task capability with a mailbox target: ordinary result.
 26. `tasks/get` by another agent, after cancel, after expiry, after a restart.
-27. Reading `swb://inbox/<other agent>` is refused. Listening to a wrong URI is acknowledged but never fires.
+27. Reading `crabwire://inbox/<other agent>` is refused. Listening to a wrong URI is acknowledged but never fires.
 28. A message arriving between the listen acknowledgement and the first read is not lost.
 29. SSE resume with `Last-Event-ID`; a cursor beyond the newest item; a non-numeric cursor.

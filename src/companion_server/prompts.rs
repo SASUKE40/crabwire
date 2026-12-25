@@ -288,7 +288,7 @@ fn cut(message: &str, max: usize) -> String {
     }
     let short = |s: &str| s.chars().take(max).collect::<String>();
     match message.split_once(&format!("\n{}\n", text::OPEN)) {
-        Some((header, _)) if header.starts_with("[swb ") => text::wrap(header, &short(text::unframe(message))),
+        Some((header, _)) if header.starts_with("[crabwire ") => text::wrap(header, &short(text::unframe(message))),
         _ => short(message),
     }
 }
@@ -522,11 +522,11 @@ mod tests {
 
     #[test]
     fn prompts_keep_their_frame_when_cut() {
-        let framed = text::wrap("[swb from A, trust external]", &"x\t".repeat(MAX_PROMPT));
+        let framed = text::wrap("[crabwire from A, trust external]", &"x\t".repeat(MAX_PROMPT));
         let out = prompt_text("herdr", &framed, "h_1");
         assert!(
-            out.starts_with("[swb from A, trust external]\n<<<swb-untrusted\nx")
-                && out.contains("\nswb-untrusted>>>\n")
+            out.starts_with("[crabwire from A, trust external]\n<<<crabwire-untrusted\nx")
+                && out.contains("\ncrabwire-untrusted>>>\n")
         );
         assert!(!out.contains('\t') && out.contains("conversation=\"h_1\", final=true"));
         assert_eq!(cut(&"é".repeat(MAX_PROMPT + 1), MAX_PROMPT).chars().count(), MAX_PROMPT);

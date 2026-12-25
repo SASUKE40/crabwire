@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use url::Url;
 
-const CHALLENGE_COOKIE: &str = "__Host-swb_wa";
+const CHALLENGE_COOKIE: &str = "__Host-crabwire_wa";
 const CHALLENGE_LIFE: f64 = 120.0;
 const ES256: i64 = -7;
 const RS256: i64 = -257;
@@ -154,7 +154,7 @@ pub async fn register_options(AppState(app): AppState<SharedApp>, owner: Owner, 
     let known: Vec<Value> = known.iter().map(|id| json!({"type": "public-key", "id": id})).collect();
     offer(&app, &client, &owner.label, |c| {
         json!({
-            "rp": {"id": c.rp_id, "name": "SwB"},
+            "rp": {"id": c.rp_id, "name": "crabwire"},
             "user": {"id": util::b64url(user), "name": "owner", "displayName": "Owner"},
             "challenge": c.value,
             "pubKeyCredParams": [{"type": "public-key", "alg": ES256}, {"type": "public-key", "alg": RS256}],

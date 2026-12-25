@@ -64,7 +64,7 @@ impl Fixture {
 }
 
 fn local(url: &str) -> &str {
-    url.strip_prefix("https://swb.example.com").unwrap()
+    url.strip_prefix("https://crabwire.example.com").unwrap()
 }
 
 async fn bytes(response: Response) -> Vec<u8> {
@@ -248,7 +248,7 @@ fn files_travel_with_a_message() {
     assert_eq!(f.on_disk(), 1);
     let files = prepare(&f.app, &who, &given).unwrap();
     let note = attach(&f.app, "h_1", &files, &provenance(Trust::Agent)).unwrap().unwrap();
-    assert!(note.starts_with("[SwB files: 2 attached, 1 KB. Call files_list with conversation h_1 "), "{note}");
+    assert!(note.starts_with("[crabwire files: 2 attached, 1 KB. Call files_list with conversation h_1 "), "{note}");
     assert!(!note.contains('\n'));
     assert_eq!(prepare(&f.app, &who, &given[..1]).unwrap_err().code, "conflict");
 
@@ -470,7 +470,7 @@ async fn download_links_work_once() {
     let header = |name: &str| response.headers()[name].to_str().unwrap().to_string();
     assert_eq!(header("content-type"), "application/octet-stream");
     assert_eq!(header("content-length"), "11");
-    assert_eq!(header("x-swb-sha256"), util::sha256_hex("hello world"));
+    assert_eq!(header("x-crabwire-sha256"), util::sha256_hex("hello world"));
     assert_eq!(header("content-disposition"), "attachment; filename=\"weird .txt\"");
     assert_eq!(header("cache-control"), "no-store");
     assert_eq!(header("referrer-policy"), "no-referrer");
@@ -495,8 +495,8 @@ async fn download_links_work_once() {
     for bad in [
         format!("{start}{}", if end == "AAA" { "BBB" } else { "AAA" }),
         url.replace(&format!("/get/{id}"), &format!("/get/{other}")),
-        format!("https://swb.example.com/files/get/{id}"),
-        format!("https://swb.example.com/files/get/{id}?t=x.y"),
+        format!("https://crabwire.example.com/files/get/{id}"),
+        format!("https://crabwire.example.com/files/get/{id}?t=x.y"),
     ] {
         assert_eq!(f.get(&bad).await.status(), 404);
     }

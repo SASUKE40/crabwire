@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS login_passkeys (
 CREATE TABLE IF NOT EXISTS login_meta (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID;
 ";
 
-const SESSION_COOKIE: &str = "__Host-swb_session";
+const SESSION_COOKIE: &str = "__Host-crabwire_session";
 const DAY: f64 = 86_400.0;
 const SESSION_LIFE: f64 = 30.0 * DAY;
 const SESSION_IDLE: f64 = 7.0 * DAY;
@@ -563,7 +563,7 @@ async fn use_link(AppState(app): AppState<SharedApp>, client: Client, body: Byte
 
 /// Hash of the setup code while first setup is open.
 fn setup_code(app: &SharedApp) -> Result<Option<String>> {
-    let code = app.cfg.env("SWB_SETUP_CODE").and_then(|c| decode_setup_code(c.trim()));
+    let code = app.cfg.env("CRABWIRE_SETUP_CODE").and_then(|c| decode_setup_code(c.trim()));
     if code.is_none() || access_configured(app) || oidc::configured(app) || ever_signed_in(app)? {
         return Ok(None);
     }

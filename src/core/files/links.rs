@@ -152,7 +152,7 @@ async fn serve(app: &SharedApp, row: Row, headers: &HeaderMap) -> Result<Respons
         .header(header::CONTENT_TYPE, "application/octet-stream")
         .header(header::CONTENT_LENGTH, range.end - range.start)
         .header(header::ACCEPT_RANGES, "bytes")
-        .header("x-swb-sha256", &row.sha256)
+        .header("x-crabwire-sha256", &row.sha256)
         .header(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\""))
         .header(header::CACHE_CONTROL, "no-store")
         .header(header::REFERRER_POLICY, "no-referrer")

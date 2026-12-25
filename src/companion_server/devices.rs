@@ -120,7 +120,7 @@ pub fn all(app: &SharedApp) -> Result<Vec<Row>> {
 
 /// The device a key belongs to. Only the hash of the key is looked up.
 pub fn by_key(app: &SharedApp, key: &str) -> Result<Option<Row>> {
-    let secret = key.strip_prefix("swbd_").unwrap_or_default();
+    let secret = key.strip_prefix("cwd_").unwrap_or_default();
     if secret.len() != 43 || !secret.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
         return Ok(None);
     }

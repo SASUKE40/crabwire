@@ -3,7 +3,7 @@ name = "crabwire"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.90"
-description = "Self-hosted switchboard connecting AI agents and apps over MCP, webhooks and chat (clean-room Rust implementation of the SwB protocol)"
+description = "Self-hosted switchboard connecting AI agents and apps over MCP, webhooks and chat"
 license = "Apache-2.0"
 repository = "https://github.com/SASUKE40/crabwire"
 

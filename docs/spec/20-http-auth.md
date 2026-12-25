@@ -1,6 +1,6 @@
 # 20 HTTP surface, authentication and inbox endpoints
 
-Behavioural specification for a single-owner agent hub ("SwB"). It describes what a client can observe.
+Behavioural specification for a single-owner agent hub ("crabwire"). It describes what a client can observe.
 The storage layout and code structure are free unless a section says otherwise.
 
 Conventions
@@ -110,7 +110,7 @@ The server is both the authorization server and the protected resource. The MCP 
 
 ```json
 {"resource":"<base>/mcp","authorization_servers":["<base>"],"scopes_supported":["switchboard"],
- "bearer_methods_supported":["header"],"resource_name":"SwB"}
+ "bearer_methods_supported":["header"],"resource_name":"crabwire"}
 ```
 
 `GET /.well-known/oauth-authorization-server` and `GET /.well-known/openid-configuration` return the same document:
@@ -265,7 +265,7 @@ Blocks can add agents: the `capy` block adds `capy` (host capy.ai). Exact docume
 Protected paths: `/mcp` and below, `/inbox/poll`, `/inbox/events`, and `/companion/*` except `/companion/pair`.
 
 - Read `Authorization`. Accept `Bearer <token>` (scheme case-insensitive) or a bare value with no spaces.
-- Lookup order is free, but each credential type has its own prefix or store: static keys, paired keys (`swb_…`), OAuth access tokens, companion keys (`swbd_…`).
+- Lookup order is free, but each credential type has its own prefix or store: static keys, paired keys (`crabwire_…`), OAuth access tokens, companion keys (`cwd_…`).
 - A companion key outside `/companion/*` → 401 `invalid_token`, `WWW-Authenticate: Bearer error="invalid_token"`, no-store, audit `companion_refused`.
 - MCP and inbox failures return 401 with one of:
   - no credential: `{"error":"unauthorized","error_description":"…"}`
@@ -279,7 +279,7 @@ Protected paths: `/mcp` and below, `/inbox/poll`, `/inbox/events`, and `/compani
 
 | Kind | Source | Agent name | Notes |
 | --- | --- | --- | --- |
-| static key | env `SWB_KEY_<NAME>` | name | client id `key:<name>` |
+| static key | env `CRABWIRE_KEY_<NAME>` | name | client id `key:<name>` |
 | inbox-only key | static key listed in `auth.inbox_keys` | mapped agent | inbox endpoints only |
 | paired key | pairing (section 7) | code's agent | client id `connect:<key id>`; never gains owner access |
 | OAuth | access token | section 5.9 | |
@@ -292,7 +292,7 @@ Protected paths: `/mcp` and below, `/inbox/poll`, `/inbox/events`, and `/compani
 
 ### 6.2 Static keys
 
-- Every `SWB_KEY_<NAME>` variable is a key. Name: lowercase, `_` → `-`. Minimum length 24 characters, else a config error.
+- Every `CRABWIRE_KEY_<NAME>` variable is a key. Name: lowercase, `_` → `-`. Minimum length 24 characters, else a config error.
 - Default inbox-only mapping: `channel` → agent `claude-code`.
 
 ### 6.3 Owner access for agents
@@ -323,7 +323,7 @@ Unauthenticated. Body `{"code":"…"}`.
 | --- | --- |
 | `agent`, `project`, `client` | as set when the code was made; the last two can be null |
 | `key_id` | `ak_` + 12 hex |
-| `key` | `swb_` + b64url(32); shown once, stored hashed |
+| `key` | `crabwire_` + b64url(32); shown once, stored hashed |
 | `mcp_url`, `inbox_events_url` | `<base>/mcp`, `<base>/inbox/events` |
 | `header` | the literal template `Authorization: Bearer <key>`, with the placeholder, not the key |
 | `note` | short usage hint |
@@ -355,7 +355,7 @@ The owner approves on the claim page (section 8). Audit `connect_register`.
 
 ### 7.3 `POST /pairing/code`
 
-Owner HTML form (`agent`, `project`, optional `deliver=1`, `csrf`). Shows a page with the code once. With `deliver=1`, and when that agent already has one working sign-in that can collect secrets, SwB issues the key at once and stores it for the agent to collect as a named secret; the page then confirms this and shows no code. Otherwise a code is shown as usual.
+Owner HTML form (`agent`, `project`, optional `deliver=1`, `csrf`). Shows a page with the code once. With `deliver=1`, and when that agent already has one working sign-in that can collect secrets, crabwire issues the key at once and stores it for the agent to collect as a named secret; the page then confirms this and shows no code. Otherwise a code is shown as usual.
 
 ### 7.4 Revocation
 
@@ -392,7 +392,7 @@ Field kinds and validation:
 | approval | no input; the form submits the value `approve` |
 | reveal | no input; the page shows a stored value once |
 
-- Names match `[A-Za-z_][A-Za-z0-9_]{0,127}`. The prefix `SWB_INTERNAL_` is reserved and never readable through normal lookup.
+- Names match `[A-Za-z_][A-Za-z0-9_]{0,127}`. The prefix `CRABWIRE_INTERNAL_` is reserved and never readable through normal lookup.
 - A grouped link validates every field first, then saves all of them in one transaction.
 - Several links for one name can be open. Saving one resolves the older ones.
 - A link that replaces a rejected credential is tied to that credential's version, so it cannot overwrite a newer value.
@@ -407,7 +407,7 @@ Field kinds and validation:
 
 ### 9.1 Sessions
 
-- Cookie `__Host-swb_session`: b64url(32), `HttpOnly; Secure; SameSite=Lax; Path=/`. Stored hashed.
+- Cookie `__Host-crabwire_session`: b64url(32), `HttpOnly; Secure; SameSite=Lax; Path=/`. Stored hashed.
 - Life 30 days from sign-in, idle limit 7 days. The last-seen time is updated at most every 60 s.
 - A new sign-in deletes the session the browser had before.
 - Each session records how it began: `link`, `passkey`, `oidc`, `setup`. An Access assertion counts as `access` with no stored session.
@@ -433,7 +433,7 @@ Signed out: `via` and `csrf` are null. `methods.oidc` is null when not configure
 
 ### 9.4 One-time login link
 
-- Minted by an unrestricted owner credential (the `login_link` tool, `swb login-link`, or first `swb up`). URL `<base>/login#t=<b64url(32)>`. The fragment never reaches the server logs.
+- Minted by an unrestricted owner credential (the `login_link` tool, `crabwire login-link`, or first `crabwire up`). URL `<base>/login#t=<b64url(32)>`. The fragment never reaches the server logs.
 - TTL 300 s, single use. Exactly one of several concurrent attempts wins.
 - `POST /auth/link` with `{"token":"…"}` → 204 and a session cookie. Origin rule applies; CSRF does not.
 - Errors: 401 `link_invalid`, `link_used` or `link_expired`. A used link reports `link_used` until its original expiry and `link_expired` after. After 10 failures per IP → 429.
@@ -442,14 +442,14 @@ Signed out: `via` and `csrf` are null. `methods.oidc` is null when not configure
 
 ### 9.5 First setup code
 
-- Env `SWB_SETUP_CODE`: 64 lowercase hex, or 44-character standard Base64 of 32 bytes. Only its hash stays in memory.
+- Env `CRABWIRE_SETUP_CODE`: 64 lowercase hex, or 44-character standard Base64 of 32 bytes. Only its hash stays in memory.
 - `POST /auth/setup` with `{"code":"…"}` → 204 and a session. `Origin` is required and must match.
 - Open only while no owner has ever signed in and neither OIDC nor Access is configured. After the first sign-in of any kind it is closed for good.
 - Errors: 404 `setup_closed`, 401 `setup_failed`, 409 `setup_closed` (lost a race), 429. The rate limits apply only to wrong codes, so a correct code always works. Audit `owner_setup`.
 
 ### 9.6 Passkeys (WebAuthn)
 
-RP ID: `auth.passkey_rp_id`, else the host of the matched public URL. RP name `SwB`. User verification and a resident key are required.
+RP ID: `auth.passkey_rp_id`, else the host of the matched public URL. RP name `crabwire`. User verification and a resident key are required.
 
 | Request | Result |
 | --- | --- |
@@ -460,7 +460,7 @@ RP ID: `auth.passkey_rp_id`, else the host of the matched public URL. RP name `S
 | `GET /auth/passkeys` (owner) | JSON array of `{id,name,created_at,last_used_at}` |
 | `DELETE /auth/passkeys/{id}` (owner + CSRF) | 204; 404 `not_found`; 409 `last_method` when it is the only passkey and neither OIDC nor Access is configured |
 
-- Challenge cookie `__Host-swb_wa`, 120 s, consumed by any verify attempt, and bound to the session for registration.
+- Challenge cookie `__Host-crabwire_wa`, 120 s, consumed by any verify attempt, and bound to the session for registration.
 - The signature counter must increase, except when stored and new counters are both 0.
 - Failure → 401 `passkey_failed`. Deleting a passkey ends the sessions it started.
 - A passkey saved before RP IDs were recorded counts only for the primary host.
@@ -469,7 +469,7 @@ RP ID: `auth.passkey_rp_id`, else the host of the matched public URL. RP name `S
 
 Configured with `auth.oidc` (doc 22).
 
-- `GET /auth/oidc/start?next=` → 303 to the provider with PKCE S256, `state` and `nonce`. Flow state is in the signed cookie `__Host-swb_oidc` (300 s).
+- `GET /auth/oidc/start?next=` → 303 to the provider with PKCE S256, `state` and `nonce`. Flow state is in the signed cookie `__Host-crabwire_oidc` (300 s).
 - Discovery: the document's issuer must match exactly and its endpoints must be HTTPS.
 - `GET /auth/oidc/callback`: check state, `iss` when present, then exchange the code (Basic client auth preferred, else post).
 - ID token: RS256 or ES256, issuer, audience, expiry, nonce, and `azp` when there are several audiences.
@@ -554,12 +554,12 @@ Items outside the caller's scopes are left out. An inbox-only key sees all scope
 Device pairing and transport for a helper on the owner's computer.
 
 - `POST /pairing/companion`: owner session started with a passkey, else 403. Returns a one-time code.
-- `POST /companion/pair`: code → `{companion_id, device_key}`; the key begins with `swbd_`, the id is `cmp_` + 24 hex. Companion errors carry a sentence in `error`, not a code.
+- `POST /companion/pair`: code → `{companion_id, device_key}`; the key begins with `cwd_`, the id is `cmp_` + 24 hex. Companion errors carry a sentence in `error`, not a code.
 - `GET /companion/events` (SSE), `POST /companion/hello|results|claims|emit|revoke|update-status|health`: bearer device key.
 - Protocol mismatch → 426 with `protocol` and `min_protocol`.
-- `GET /hooks/muse/<swbh_ + 43 characters>/state` → `{"pending":N,"cursor":N}` with `ETag: "<cursor>.<pending>"`; 304 on match, 404 `not_found`, 429.
+- `GET /hooks/muse/<cwh_ + 43 characters>/state` → `{"pending":N,"cursor":N}` with `ETag: "<cursor>.<pending>"`; 304 on match, 404 `not_found`, 429.
 - `POST /hooks/cursor/{block}/{lane}` and the routes of each inbound block (`/hooks/<id>` …) are specified with their blocks.
-- `GET /.well-known/swb-webhook-keys` → `{"keys":[…]}`, `Cache-Control: public, max-age=300`. Entry: `kty:"OKP"`, `crv:"Ed25519"`, `alg:"EdDSA"`, `use:"sig"`, `kid` (first 16 characters of base64url SHA-256 of the public key), `x`, `whpk` (`whpk_` + standard base64), `status` (`current`|`previous`), `not_after` (epoch or null). Current key first. Rotation keeps the old key for 7 days by default (0 to 30 days).
+- `GET /.well-known/crabwire-webhook-keys` → `{"keys":[…]}`, `Cache-Control: public, max-age=300`. Entry: `kty:"OKP"`, `crv:"Ed25519"`, `alg:"EdDSA"`, `use:"sig"`, `kid` (first 16 characters of base64url SHA-256 of the public key), `x`, `whpk` (`whpk_` + standard base64), `status` (`current`|`previous`), `not_after` (epoch or null). Current key first. Rotation keeps the old key for 7 days by default (0 to 30 days).
 
 ## 13. File links
 
@@ -573,7 +573,7 @@ Files are stored encrypted, each with its own AES-256-GCM key sealed by the inst
 | `GET /files/get/{id}?t=` | bytes, `application/octet-stream` | 404 `link_closed`; 409 `integrity_failed` |
 | `PUT /files/put/{id}?t=` | 200 `{"file":{…}}` | 404 `link_closed`; 413 or 422 `{"error":"upload_refused","detail":"…"}` (413 for size) |
 
-Download headers: `Content-Length`, `X-SwB-SHA256`, `Content-Disposition: attachment; filename="…"` (ASCII, quotes and backslashes removed), `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.
+Download headers: `Content-Length`, `X-crabwire-SHA256`, `Content-Disposition: attachment; filename="…"` (ASCII, quotes and backslashes removed), `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.
 Verify the whole file before the first byte leaves.
 Stored paths are relative POSIX paths: ≤ 1024 characters, ≤ 32 segments, ≤ 255 bytes per segment, no `..`, no drive letter, no control characters; backslashes become `/`.
 
@@ -601,7 +601,7 @@ Shell headers:
 
 ## 15. Setup instructions from `connect`
 
-The `connect` tool (and `swb connect`) returns steps, not side effects. Input: `what`, optional `project`, optional `choose` object. Names are trimmed and lowercased.
+The `connect` tool (and `crabwire connect`) returns steps, not side effects. Input: `what`, optional `project`, optional `choose` object. Names are trimmed and lowercased.
 
 Result:
 
@@ -610,7 +610,7 @@ Result:
 | `what` | the kind, or `unknown` with `kinds` and `guides` lists |
 | `complete` | true when every step in `next` is optional |
 | `state` | `connected` when complete |
-| `guide` | `{prompt, resource}` for the matching guide, e.g. `setup-slack`, `swb://setup/slack` |
+| `guide` | `{prompt, resource}` for the matching guide, e.g. `setup-slack`, `crabwire://setup/slack` |
 | `done` | list of sentences |
 | `next` | list of steps |
 | `modes` | channel-mode summary for chat and GitHub kinds |
@@ -631,7 +631,7 @@ Outcomes by kind:
 | anything else | `what: "unknown"` |
 
 - Coding clients covered: claude-code, codex, antigravity-cli (alias gemini-cli), goose, opencode, cline, kiro, qwen-code, amp, droid, other.
-- Example, Claude Code with OAuth: `claude mcp add --transport http --scope user swb <base>/mcp`. Codex: a `[mcp_servers.swb]` table with `url` in `~/.codex/config.toml`.
+- Example, Claude Code with OAuth: `claude mcp add --transport http --scope user crabwire <base>/mcp`. Codex: a `[mcp_servers.crabwire]` table with `url` in `~/.codex/config.toml`.
 - Snippets use the placeholder `<key>`; a real key never appears in a tool result.
 - Callers who are not an unrestricted owner only get read-only results: "signed in" for themselves, else a `person` step to ask the owner.
 - Bad `choose` values are tool errors. Each owner call writes audit `connect_<what>`.
@@ -680,7 +680,7 @@ OAuth
 Keys and pairing
 - `Authorization: <key>` without a scheme works; `Bearer Bearer <key>` fails and the audit detail says so without the key.
 - Missing token never locks out; 21 wrong tokens do.
-- `swbd_` key on `/mcp`; inbox-only key on `/mcp`.
+- `cwd_` key on `/mcp`; inbox-only key on `/mcp`.
 - Pairing code entered in lowercase, with spaces, without the dash; second use; concurrent use.
 - Poll: approved code is returned once, then `used`; wrong poll token is 404, not 401.
 

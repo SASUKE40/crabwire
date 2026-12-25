@@ -51,7 +51,7 @@ pub fn request(app: &SharedApp, who: &Caller, tool: &str) -> Result<String> {
         )?;
         Ok(())
     })?;
-    audit::record(app, audit::Entry::by(who, "swb", "owner_grant_requested").target(tool).outcome("pending", ""));
+    audit::record(app, audit::Entry::by(who, "crabwire", "owner_grant_requested").target(tool).outcome("pending", ""));
     Ok(format!("{base}/grant/{token}"))
 }
 
@@ -125,7 +125,7 @@ fn decide(app: &SharedApp, token: &str, decision: Decision, by: &str) -> Result<
         Decision::Deny => ("owner_grant_denied", "refused"),
         _ => ("owner_grant_approved", "ok"),
     };
-    let entry = audit::Entry::by(&super::owner_session(by), "swb", action);
+    let entry = audit::Entry::by(&super::owner_session(by), "crabwire", action);
     audit::record(app, entry.target(format!("{}:{}", request.agent, request.tool)).outcome(outcome, decision.as_str()));
     Ok(Some(request))
 }
@@ -217,7 +217,7 @@ mod tests {
     }
 
     fn token(link: &str) -> &str {
-        link.strip_prefix("https://swb.example.com/grant/").unwrap()
+        link.strip_prefix("https://crabwire.example.com/grant/").unwrap()
     }
 
     #[test]

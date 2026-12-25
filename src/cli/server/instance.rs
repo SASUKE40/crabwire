@@ -1,4 +1,4 @@
-//! Files of an instance: `config/swb.yaml`, `.env`, `data/` and the owner key of hosted deployments.
+//! Files of an instance: `config/crabwire.yaml`, `.env`, `data/` and the owner key of hosted deployments.
 
 use super::DEFAULT_PORT;
 use crate::{
@@ -20,7 +20,7 @@ pub struct Files {
 
 impl Files {
     pub fn new(root: &Path) -> Self {
-        Self { config: root.join("config/swb.yaml"), env: root.join(".env"), data: root.join("data") }
+        Self { config: root.join("config/crabwire.yaml"), env: root.join(".env"), data: root.join("data") }
     }
 
     /// The first file that `init` would replace. A dangling link counts.
@@ -71,12 +71,12 @@ fn new_lines(text: &str, port: u16, key: Option<&str>) -> Result<String> {
     let present = env::parse(text)?;
     let missing = |name: &str| env::get(&present, name).is_none();
     let mut out = String::new();
-    if missing("SWB_KEY_OWNER") && missing("SWITCHBOARD_KEY_OWNER") {
+    if missing("CRABWIRE_KEY_OWNER") && missing("SWITCHBOARD_KEY_OWNER") {
         let key = key.map_or_else(new_key, str::to_string);
-        out += &env::line("SWB_KEY_OWNER", key.trim())?;
+        out += &env::line("CRABWIRE_KEY_OWNER", key.trim())?;
     }
-    if port != DEFAULT_PORT && ["PORT", "SWB_PORT", "SWITCHBOARD_PORT"].into_iter().all(missing) {
-        out += &env::line("SWB_PORT", &port.to_string())?;
+    if port != DEFAULT_PORT && ["PORT", "CRABWIRE_PORT", "SWITCHBOARD_PORT"].into_iter().all(missing) {
+        out += &env::line("CRABWIRE_PORT", &port.to_string())?;
     }
     Ok(out)
 }
@@ -148,15 +148,15 @@ mod tests {
         files.create(Some("https://hub.example.com"), 9000).unwrap();
         assert_eq!((mode(&files.config), mode(&files.env), mode(&files.data)), (0o644, 0o600, 0o700));
         let first = read(&files.env);
-        assert_eq!((first["SWB_KEY_OWNER"].len(), first["SWB_PORT"].as_str()), (64, "9000"));
+        assert_eq!((first["CRABWIRE_KEY_OWNER"].len(), first["CRABWIRE_PORT"].as_str()), (64, "9000"));
         assert!(
             fs::read_to_string(&files.config).unwrap().contains("version: 2\npublic_url: \"https://hub.example.com\"")
         );
         assert_eq!(files.existing(), Some(files.config.as_path()));
         files.create(None, DEFAULT_PORT).unwrap();
         let second = read(&files.env);
-        assert_ne!(first["SWB_KEY_OWNER"], second["SWB_KEY_OWNER"]);
-        assert!(!second.contains_key("SWB_PORT"));
+        assert_ne!(first["CRABWIRE_KEY_OWNER"], second["CRABWIRE_KEY_OWNER"]);
+        assert!(!second.contains_key("CRABWIRE_PORT"));
     }
 
     #[test]
@@ -180,7 +180,7 @@ mod tests {
         let key = "from-the-environment-0123456789";
         files.complete(None, DEFAULT_PORT, Some(key)).unwrap();
         let text = fs::read_to_string(&files.env).unwrap();
-        assert_eq!(text, format!("# mine\nDISCORD_BOT_TOKEN='x y'\nSWB_KEY_OWNER={key}\n"));
+        assert_eq!(text, format!("# mine\nDISCORD_BOT_TOKEN='x y'\nCRABWIRE_KEY_OWNER={key}\n"));
         files.complete(None, DEFAULT_PORT, None).unwrap();
         assert_eq!(fs::read_to_string(&files.env).unwrap(), text, "nothing to add");
         assert!(!files.data.exists(), "the server makes the data directory itself");

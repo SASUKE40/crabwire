@@ -3,7 +3,7 @@
 use axum::http::{HeaderMap, header};
 use url::form_urlencoded;
 
-pub const COOKIE: &str = "swb-locale";
+pub const COOKIE: &str = "crabwire-locale";
 
 /// Negotiated language tag, inserted by the middleware.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -68,7 +68,7 @@ mod tests {
     #[test]
     fn priorities_and_tags() {
         let h = HeaderMap::from_iter([
-            (header::COOKIE, "a=b; swb-locale=fr".parse().unwrap()),
+            (header::COOKIE, "a=b; crabwire-locale=fr".parse().unwrap()),
             (header::ACCEPT_LANGUAGE, "xx, es;q=0.4, zh-TW;q=0.8, de;q=0.8, ja;q=7".parse().unwrap()),
         ]);
         assert_eq!(negotiate(&h, Some("x=1&lang=ko-KR"), None).0, "ko");

@@ -71,7 +71,7 @@ fn setup(app: &SharedApp, who: &Caller, args: Value) -> Result<Value> {
     }
     let base =
         app.cfg.public_url().ok_or_else(|| Error::invalid("Set public_url first; the hook needs an address."))?;
-    let token = format!("swbh_{}", util::token(32));
+    let token = format!("cwh_{}", util::token(32));
     app.store.with(|c| {
         c.execute(
             "INSERT OR REPLACE INTO muse_hooks (agent, token_hash, interval, created_at) VALUES (?1,?2,?3,?4)",
@@ -82,9 +82,9 @@ fn setup(app: &SharedApp, who: &Caller, args: Value) -> Result<Value> {
     audit::record(app, audit::Entry::by(who, "mailbox", "muse_hook_setup").target(&who.agent));
     Ok(json!({
         "hook": {
-            "id": "swb-wake", "script_path": SCRIPT_PATH, "poll_interval_secs": interval, "script_timeout_secs": 15,
+            "id": "crabwire-wake", "script_path": SCRIPT_PATH, "poll_interval_secs": interval, "script_timeout_secs": 15,
             "delivery": "main",
-            "prompt": "New SwB mail is waiting. Call the SwB inbox tool, handle each message and answer with reply.",
+            "prompt": "New crabwire mail is waiting. Call the crabwire inbox tool, handle each message and answer with reply.",
         },
         "script": SCRIPT.replace("{url}", &format!("{base}/hooks/muse/{token}/state")),
         "next": [
@@ -98,11 +98,11 @@ fn setup(app: &SharedApp, who: &Caller, args: Value) -> Result<Value> {
     }))
 }
 
-const SCRIPT_PATH: &str = "~/.config/swb/swb-wake.sh";
+const SCRIPT_PATH: &str = "~/.config/crabwire/crabwire-wake.sh";
 const SCRIPT: &str = r#"#!/bin/sh
-# Prints one line when SwB has mail that was not announced before.
+# Prints one line when crabwire has mail that was not announced before.
 umask 077
-seen="${XDG_STATE_HOME:-$HOME/.local/state}/swb-wake"
+seen="${XDG_STATE_HOME:-$HOME/.local/state}/crabwire-wake"
 mkdir -p "$(dirname "$seen")" || exit 1
 answer=$(curl -fsS --max-time 10 '{url}') || exit 1
 pending=$(printf '%s' "$answer" | sed -n 's/.*"pending": *\([0-9]*\).*/\1/p')
@@ -110,7 +110,7 @@ cursor=$(printf '%s' "$answer" | sed -n 's/.*"cursor": *\([0-9]*\).*/\1/p')
 [ "${pending:-0}" -gt 0 ] || exit 0
 [ "$cursor" = "$(cat "$seen" 2>/dev/null)" ] && exit 0
 printf '%s' "$cursor" > "$seen"
-echo "SwB: $pending unread"
+echo "crabwire: $pending unread"
 "#;
 
 fn test(app: &SharedApp, who: &Caller) -> Result<Value> {
@@ -121,9 +121,9 @@ fn test(app: &SharedApp, who: &Caller) -> Result<Value> {
         app,
         messaging::Mail {
             to: who.agent.clone(),
-            subject: Some("SwB hook test".into()),
-            title: Some("SwB hook test".into()),
-            text: "This is a test of your SwB hook. If it woke you, the hook works; no answer is needed.".into(),
+            subject: Some("crabwire hook test".into()),
+            title: Some("crabwire hook test".into()),
+            text: "This is a test of your crabwire hook. If it woke you, the hook works; no answer is needed.".into(),
             project: None,
             kind: "message".into(),
             provenance: Provenance::of(who),
@@ -178,7 +178,7 @@ fn answer(app: &SharedApp, token: &str, ip: &str, known: Option<&HeaderValue>) -
         return Ok(slow(wait));
     }
     let well_formed = token
-        .strip_prefix("swbh_")
+        .strip_prefix("cwh_")
         .is_some_and(|t| t.len() == 43 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
     let hook = if well_formed { find(app, "token_hash", &util::sha256_hex(token))? } else { None };
     let Some(hook) = hook else {
