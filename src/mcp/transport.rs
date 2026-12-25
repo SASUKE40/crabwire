@@ -8,6 +8,7 @@ use crate::{
     app::SharedApp,
     core::access,
     http::guard::{Bearer, Origin},
+    mcp::events,
     types::{AuthKind, Caller},
 };
 use axum::{
@@ -46,10 +47,6 @@ const INTERNAL: i64 = -32603;
 const HEADER_MISMATCH: i64 = -32020;
 const MISSING_CAPABILITY: i64 = -32021;
 const UNSUPPORTED_VERSION: i64 = -32022;
-const CALLBACK: i64 = -32015;
-const UNKNOWN_EVENT: i64 = -32023;
-const FORBIDDEN: i64 = -32024;
-const UNSUPPORTED: i64 = -32026;
 
 pub struct State {
     /// Keys the private part of inbox URIs, so they change with every start.
@@ -118,26 +115,14 @@ impl RpcError {
     }
 }
 
-/// Errors of the extensions. `event_*` and `callback:<reason>` codes have JSON-RPC codes of their own; for
-/// `callback:http_error` the status is the one the callback answered with.
+/// Errors of the extensions.
 impl From<crate::Error> for RpcError {
     fn from(e: crate::Error) -> Self {
-        if let Some(reason) = e.code.strip_prefix("callback:") {
-            let mut data = json!({"reason": reason});
-            if reason == "http_error" {
-                data["status"] = json!(e.status);
-            }
-            return Self::new(CALLBACK, e.message).data(data);
-        }
-        match (e.code, e.status) {
-            ("event_unknown", _) => Self::new(UNKNOWN_EVENT, e.message).data(json!({"kind": "event"})),
-            ("event_unsupported", _) => Self::new(UNSUPPORTED, e.message).data(json!({"feature": "deliveryMode"})),
-            (_, 403) => Self::new(FORBIDDEN, e.message),
-            (_, 400..=499) => Self::new(INVALID_PARAMS, e.message),
-            _ => {
-                tracing::error!(code = e.code, "mcp method failed: {}", e.message);
-                Self::new(INTERNAL, "Internal error")
-            }
+        let e = events::rpc_error(&e);
+        Self {
+            code: e["code"].as_i64().unwrap_or(INTERNAL),
+            message: e["message"].as_str().unwrap_or_default().into(),
+            data: e.get("data").cloned(),
         }
     }
 }

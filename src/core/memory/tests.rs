@@ -916,6 +916,13 @@ async fn backup_settings() {
 }
 
 #[tokio::test]
+async fn only_the_claim_page_notes_a_credential() {
+    let app = app();
+    assert_eq!(err(&app, &agent("claude"), "__claimed", json!({})).await, "Unknown tool: __claimed");
+    ok(&app, &Caller::system("console"), "__claimed", json!({})).await;
+}
+
+#[tokio::test]
 async fn the_mirror_follows_changes() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().join("mirror");

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    core::{guide, inbox},
+    core::guide,
     mcp::{call_result, events, tasks},
 };
 use serde_json::Map;
@@ -37,10 +37,10 @@ impl Call {
         let empty = json!({});
         let params = if params.is_null() { &empty } else { params };
         if method.starts_with("tasks/") {
-            if self.era != Era::Modern || !tasks_enabled(&self.app) {
+            if self.era != Era::Modern || tasks::capabilities(&self.app).is_null() {
                 return Err(RpcError::unknown_method(method));
             }
-            if !client_has_tasks(params) {
+            if !tasks::declared(&params["_meta"][META_CAPABILITIES]) {
                 return Err(RpcError::new(MISSING_CAPABILITY, "This method needs the tasks capability")
                     .data(json!({"requiredCapabilities": {"extensions": {TASKS: {}}}})));
             }
@@ -88,8 +88,7 @@ impl Call {
             "events": {},
         });
         merge(&mut out, events::capabilities(&self.app));
-        if live && tasks_enabled(&self.app) {
-            merge(&mut out, json!({"extensions": {TASKS: {}}}));
+        if live {
             merge(&mut out, tasks::capabilities(&self.app));
         }
         out
@@ -110,10 +109,10 @@ impl Call {
                 }
             });
         }
-        // With tasks the client follows the work itself, so `wait_s` must not hold the answer back.
-        let as_task = name == "send" && self.era == Era::Modern && tasks_enabled(&self.app) && client_has_tasks(params);
-        let wait_s = if as_task { args.as_object_mut().and_then(|a| a.remove("wait_s")) } else { None };
-
+        let as_task = name == "send" && self.era == Era::Modern && tasks::declared(&params["_meta"][META_CAPABILITIES]);
+        if as_task {
+            tasks::before_send(&self.app, &self.who, &mut args).await;
+        }
         // On its own task: work that has begun finishes even when the client hangs up.
         let (app, who) = (self.app.clone(), self.who.clone());
         let running = tokio::spawn(async move { call_result(&app, &who, &name, args).await });
@@ -121,40 +120,8 @@ impl Call {
             tracing::error!("tool call ended early: {e}");
             RpcError::new(INTERNAL, "Internal error")
         })?;
-        Ok(Reply::Result(if as_task { self.sent_as_task(result, params, wait_s).await } else { result }))
-    }
-
-    /// Turns a successful send to a Capy block into a task; any other send keeps its ordinary result.
-    async fn sent_as_task(&self, mut result: Value, params: &Value, wait_s: Option<Value>) -> Value {
-        let sent = &result["structuredContent"];
-        let (Some(block), Some(handle)) =
-            (sent["block"].as_str(), sent["conversation"].as_str().or(sent["handle"].as_str()))
-        else {
-            return result;
-        };
-        if self.app.blocks().get(block).is_some_and(|b| b.cfg().kind == "capy") {
-            let get = json!({"taskId": handle, "_meta": params["_meta"]});
-            return match tasks::method(&self.app, &self.who, None, "tasks/get", &get).await {
-                Some(Ok(mut task)) if task["taskId"].is_string() => {
-                    task["resultType"] = json!("task");
-                    task
-                }
-                _ => result,
-            };
-        }
-        let wait = wait_s.and_then(|w| w.as_f64()).unwrap_or(0.0);
-        if wait > 0.0 {
-            let (_, max) = inbox::wait_limits(&self.app, &self.who.agent);
-            let handle = handle.to_string();
-            if let Ok(got) = inbox::wait_for(&self.app, &self.who, Some(&handle), wait.min(max)).await {
-                let sent = &mut result["structuredContent"];
-                sent["replies"] = got["items"].clone();
-                sent["cursor"] = got["cursor"].clone();
-                sent["timed_out"] = got["timed_out"].clone();
-                result["content"][0]["text"] = json!(result["structuredContent"].to_string());
-            }
-        }
-        result
+        let task = as_task.then(|| tasks::from_send(&self.app, &result["structuredContent"])).flatten();
+        Ok(Reply::Result(task.unwrap_or(result)))
     }
 
     fn prompts_list(&self) -> Value {
@@ -223,14 +190,6 @@ impl Call {
 /// `setup-slack` is `crabwire://setup/slack`.
 fn resource_uri(name: &str) -> String {
     format!("crabwire://setup/{}", name.strip_prefix("setup-").unwrap_or(name))
-}
-
-fn tasks_enabled(app: &SharedApp) -> bool {
-    app.blocks().values().any(|b| b.cfg().kind == "capy")
-}
-
-fn client_has_tasks(params: &Value) -> bool {
-    params["_meta"][META_CAPABILITIES]["extensions"][TASKS].is_object()
 }
 
 /// Adds the members of `more` to `base`, object by object.

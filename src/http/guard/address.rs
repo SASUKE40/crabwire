@@ -16,32 +16,6 @@ const fn marker(n: u16) -> IpAddr {
     IpAddr::V6(Ipv6Addr::new(0x100, 0, 0, 0, 0, 0, 0, n))
 }
 
-/// Published at https://www.cloudflare.com/ips/.
-const CLOUDFLARE: &[&str] = &[
-    "173.245.48.0/20",
-    "103.21.244.0/22",
-    "103.22.200.0/22",
-    "103.31.4.0/22",
-    "141.101.64.0/18",
-    "108.162.192.0/18",
-    "190.93.240.0/20",
-    "188.114.96.0/20",
-    "197.234.240.0/22",
-    "198.41.128.0/17",
-    "162.158.0.0/15",
-    "104.16.0.0/13",
-    "104.24.0.0/14",
-    "172.64.0.0/13",
-    "131.0.72.0/22",
-    "2400:cb00::/32",
-    "2606:4700::/32",
-    "2803:f800::/32",
-    "2405:b500::/32",
-    "2405:8100::/32",
-    "2a06:98c0::/29",
-    "2c0f:f248::/32",
-];
-
 /// The address, or the name of the shared bucket it stands for.
 pub fn label(ip: IpAddr) -> String {
     match ip {
@@ -52,22 +26,9 @@ pub fn label(ip: IpAddr) -> String {
     }
 }
 
+/// The configuration holds plain networks: names such as `cloudflare` are resolved when it is read.
 pub fn trusted_networks(cfg: &Config) -> Vec<IpNet> {
-    let from_env = || cfg.env("CRABWIRE_TRUSTED_PROXIES").map(|s| s.split(',').map(str::to_string).collect());
-    let one = || cfg.str("trusted_proxies").map(|s| vec![s.to_string()]);
-    let entries: Vec<String> = cfg.strings("trusted_proxies").or_else(one).or_else(from_env).unwrap_or_default();
-    let network = |s: &str| s.parse().ok().or_else(|| s.parse::<IpAddr>().ok().map(IpNet::from));
-    let mut out = vec![];
-    for entry in entries.iter().map(|e| e.trim()).filter(|e| !e.is_empty()) {
-        if entry.eq_ignore_ascii_case("cloudflare") {
-            out.extend(CLOUDFLARE.iter().filter_map(|s| network(s)));
-        } else if let Some(net) = network(entry) {
-            out.push(net);
-        } else {
-            tracing::warn!("trusted_proxies: '{entry}' is not a network and is ignored");
-        }
-    }
-    out
+    cfg.strings("trusted_proxies").unwrap_or_default().iter().filter_map(|net| net.parse().ok()).collect()
 }
 
 pub fn client_ip(peer: Option<IpAddr>, headers: &HeaderMap, trusted: &[IpNet]) -> IpAddr {
@@ -132,7 +93,7 @@ mod tests {
     use serde_json::json;
 
     fn ip(peer: &str, headers: &[(&'static str, &str)]) -> String {
-        let trusted = trusted_networks(&test_config(json!({"trusted_proxies": ["10.0.0.0/8", "::1"]})));
+        let trusted = trusted_networks(&test_config(json!({"trusted_proxies": ["10.0.0.0/8", "::1/128"]})));
         let mut map = HeaderMap::new();
         for (k, v) in headers {
             map.append(*k, v.parse().unwrap());
@@ -161,13 +122,6 @@ mod tests {
         assert_eq!(ip("10.0.0.1", &[(cf, "1.1.1.1"), (cf, "1.1.1.2")]), "invalid-forwarded");
         assert_eq!(ip("10.0.0.1", &[(cf, "x")]), "invalid-forwarded");
         assert_eq!(ip("10.0.0.1", &[(cf, "1.1.1.1"), (xff, "2.2.2.2")]), "2.2.2.2");
-    }
-
-    #[test]
-    fn cloudflare_expands() {
-        let nets = trusted_networks(&test_config(json!({"trusted_proxies": "cloudflare"})));
-        assert_eq!(nets.len(), CLOUDFLARE.len());
-        assert!(nets.iter().any(|n| n.contains(&"104.16.0.1".parse::<IpAddr>().unwrap())));
     }
 
     #[test]

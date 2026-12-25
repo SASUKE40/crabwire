@@ -39,6 +39,10 @@ impl Setup<'_> {
         };
         let saved = self.block("local").and_then(|b| b.cfg().get(&format!("apps.{app}")).cloned()).unwrap_or_default();
 
+        // Coding agents work without a companion, so it is not brought up before the owner has one.
+        if self.what == "coding-agent" && devices.is_empty() {
+            return Ok(());
+        }
         let Some(device) = device else {
             plan.next(if able.is_empty() {
                 Step::person(format!(

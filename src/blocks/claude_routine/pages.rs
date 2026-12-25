@@ -11,11 +11,8 @@ use crate::{
     app::SharedApp,
     core::{access, audit, claims},
     http::{
-        guard,
-        login::{
-            self, Client,
-            page::{esc, page},
-        },
+        guard::{self, escape as esc, message, page},
+        login::{self, Client},
     },
     types::Caller,
 };
@@ -81,7 +78,7 @@ async fn show(app: &SharedApp, client: &Client, key: Key) -> Result<Response> {
     check_id(&key)?;
     let Some(who) = login::signed_in(app, client).await? else { return Ok(login::login_redirect(&path(&key))) };
     let reg = load(app, &key)?;
-    Ok(page(app, StatusCode::OK, TITLE, &form(&reg, &login::csrf_token(app, &who.owner)?, None)))
+    Ok(page(app, StatusCode::OK, TITLE, &form(&reg, &login::csrf_token(app, &who.owner)?, None), "'self'"))
 }
 
 const TITLE: &str = "Connect a Claude routine";
@@ -156,7 +153,7 @@ async fn submit(app: &SharedApp, client: &Client, key: Key, body: &[u8]) -> Resu
         let e = Error::new(400, "claim_input", TOKEN_HINT);
         refused(&e);
         return match csrf.filter(|_| !json) {
-            Some(csrf) => Ok(page(app, StatusCode::BAD_REQUEST, TITLE, &form(&reg, &csrf, Some(&e.message)))),
+            Some(csrf) => Ok(page(app, StatusCode::BAD_REQUEST, TITLE, &form(&reg, &csrf, Some(&e.message)), "'self'")),
             None => Err(e),
         };
     }
@@ -170,7 +167,7 @@ async fn submit(app: &SharedApp, client: &Client, key: Key, body: &[u8]) -> Resu
          <p class=\"note\">You can close this page.</p>",
         esc(&reg.name)
     );
-    Ok(page(app, StatusCode::OK, "Done", &text))
+    Ok(page(app, StatusCode::OK, "Done", &text, "'none'"))
 }
 
 fn no_store(status: StatusCode, body: serde_json::Value) -> Response {
@@ -192,5 +189,5 @@ fn finish(app: &SharedApp, json: bool, done: Result<Response>) -> Response {
         return no_store(status, body);
     }
     let title = if status == StatusCode::GONE { "This link cannot be used" } else { "Not saved" };
-    page(app, status, title, &format!("<p>{}</p>", esc(&e.message)))
+    message(app, status, title, &e.message)
 }

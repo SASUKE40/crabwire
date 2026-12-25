@@ -400,3 +400,59 @@ fn background_and_own_items_raise_no_event() {
     assert!(!notifies(&sub, &item("context", "claude")));
     assert!(!notifies(&sub, &item("watch_digest", "claude")));
 }
+
+#[tokio::test]
+async fn a_message_reaches_the_callback_also_after_a_rename() {
+    use tower::ServiceExt;
+    let f = fixture().await;
+    let router = crate::http::router(f.app.clone());
+    let post = async |path: &str, key: &str, body: Value| -> Value {
+        let req = axum::http::Request::post(path)
+            .header("authorization", format!("Bearer {key}"))
+            .header("content-type", "application/json")
+            .body(axum::body::Body::from(body.to_string()))
+            .unwrap();
+        let res = router.clone().oneshot(req).await.unwrap();
+        serde_json::from_slice(&axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap()).unwrap()
+    };
+    let rpc = async |key: &str, method: &str, params: Value| {
+        let answer = post("/mcp", key, json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})).await;
+        assert!(answer["error"].is_null() && answer["result"]["isError"] != true, "{answer}");
+        answer["result"].clone()
+    };
+    let (owner, claude) = ("owner-key-0123456789-0123456789", "claude-key-0123456789-0123456789");
+    let tool = async |key: &str, name: &str, args: Value| {
+        rpc(key, "tools/call", json!({"name": name, "arguments": args})).await["structuredContent"].clone()
+    };
+    let next = async || {
+        for _ in 0..200 {
+            let got = f.got();
+            if let [(_, body)] = &got[..] {
+                return serde_json::from_slice::<Value>(body).unwrap()["data"].clone();
+            }
+            assert!(got.is_empty());
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("no event");
+    };
+    start(&f.app);
+    let code = tool(owner, "connect_code", json!({"agent": "helper"})).await["code"].clone();
+    let key = post("/connect", "", json!({"code": code})).await["key"].as_str().unwrap().to_string();
+    let mut request = f.request(json!({}));
+    request["arguments"]["mailbox_id"] = json!("helper");
+    let id = rpc(&key, "events/subscribe", request).await["id"].clone();
+
+    let sent = tool(claude, "send", json!({"to": "helper", "task": "one"})).await;
+    let data = next().await;
+    assert_eq!((&data["conversation"], &data["mailbox_id"]), (&sent["handle"], &json!("helper")));
+
+    tool(owner, "agent_rename", json!({"old": "helper", "new": "aide"})).await;
+    let sent = tool(claude, "send", json!({"to": "aide", "task": "two"})).await;
+    let data = next().await;
+    assert_eq!((&data["conversation"], &data["mailbox_id"]), (&sent["handle"], &json!("aide")));
+    let mut request = f.request(json!({}));
+    request["arguments"]["mailbox_id"] = json!("aide");
+    assert_eq!(rpc(&key, "events/subscribe", request).await["id"], id, "the same subscription");
+    rpc(&key, "events/unsubscribe", json!({"id": id})).await;
+    assert!(Subscription::all_active(&f.app).unwrap().is_empty());
+}

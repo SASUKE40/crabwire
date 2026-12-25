@@ -160,8 +160,12 @@ impl Stream {
         }
     }
 
+    /// The credential was revoked, or its agent now has another name.
     fn signed_out(&self) -> bool {
-        self.token.as_deref().is_some_and(|t| matches!(access::authenticate(&self.app, t), Ok(None)))
+        self.token.as_deref().is_some_and(|t| match access::authenticate(&self.app, t) {
+            Ok(who) => who.is_none_or(|w| w.agent != self.who.agent),
+            Err(_) => false,
+        })
     }
 
     /// Background notes, the caller's own words and other projects do not wake anybody.

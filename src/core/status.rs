@@ -76,7 +76,6 @@ struct AddressChange {
     previous_url: String,
     current_url: String,
     at: f64,
-    oauth_clients: Vec<String>,
     webhooks: Vec<String>,
     routines: Vec<String>,
     companions: Vec<String>,
@@ -127,7 +126,6 @@ pub async fn note_affected(app: &SharedApp) -> Result<()> {
     let webhooks = inbound_webhooks(app).await;
     let routines = targets::all(app, false).await.map(|(rows, _)| rows).unwrap_or_default();
     let Some(mut change) = read::<AddressChange>(app, "address-change")? else { return Ok(()) };
-    change.oauth_clients = client_agents(app)?.into_iter().collect();
     change.webhooks = webhooks;
     change.routines = routines.into_iter().filter(|t| t.kind == "routine").map(|t| t.name).collect();
     change.companions = companion_server::devices(app)?.into_iter().map(|d| d.name).collect();
@@ -155,11 +153,10 @@ fn address_change(app: &SharedApp) -> Result<Option<Value>> {
     let change = read::<AddressChange>(app, "address-change")?
         .filter(|c| c.at > oldest_address(app) && Some(&c.current_url) == current.as_ref());
     let Some(change) = change else { return Ok(None) };
-    let live = client_agents(app)?;
-    let clients: Vec<_> = change.oauth_clients.into_iter().filter(|c| live.contains(c)).collect();
     Ok(Some(json!({
-        "previous_url": change.previous_url, "current_url": change.current_url, "oauth_clients": clients,
-        "webhooks": change.webhooks, "routines": change.routines, "companions": change.companions,
+        "previous_url": change.previous_url, "current_url": change.current_url,
+        "oauth_clients": oauth::agents_at_earlier_addresses(app)?, "webhooks": change.webhooks,
+        "routines": change.routines, "companions": change.companions,
     })))
 }
 

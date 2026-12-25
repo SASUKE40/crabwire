@@ -11,7 +11,7 @@ use axum::{
 };
 use chrono::{DateTime, NaiveDateTime};
 use ed25519_dalek::{Signer, SigningKey};
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -368,12 +368,6 @@ fn count_verify(app: &SharedApp, agent: &str) -> Result<()> {
         return Err(Error::rate_limited("event_verify takes 120 calls a minute. Wait a moment and try again."));
     }
     recent.push_back(now);
-    Ok(())
-}
-
-/// Moves logged deliveries when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
-    tx.execute("UPDATE delivery_log SET agent=?2 WHERE agent=?1", [from, to])?;
     Ok(())
 }
 

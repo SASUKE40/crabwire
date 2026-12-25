@@ -5,7 +5,7 @@ use super::{
 use crate::{
     app::App,
     config::test_config,
-    core::{inbox, targets::Address},
+    core::{audit, inbox, targets::Address},
 };
 use serde_json::json;
 
@@ -251,6 +251,7 @@ async fn the_turn_cap_pauses_until_resumed() {
     }
     let paused = pauses(&app).unwrap();
     assert_eq!((paused.len(), &paused[0]["root"], &paused[0]["conversation"]), (1, &json!(h), &json!(h)));
+    assert_eq!(totals(&app).unwrap().paused, 1);
     assert!(resume(&app, &Caller::system("console"), &h).unwrap());
     assert!(!resume(&app, &Caller::system("console"), &h).unwrap());
     answer(&app, "codex", &h, "3", true).await;
@@ -270,6 +271,7 @@ async fn owner_messages_wait_for_a_reader() {
         handles.push(sent.handle);
     }
     assert_eq!(owner_pending(&app).unwrap(), 2);
+    assert_eq!(totals(&app).unwrap().owner_pending, 2);
     assert!(texts(&app, "owner").is_empty());
     run(&app, "claude", "cancel", json!({"conversation": handles[0]})).await.unwrap();
     assert_eq!(owner_pending(&app).unwrap(), 1);
@@ -424,6 +426,7 @@ async fn unread_messages_are_reported_twice() {
     let notes: Vec<_> = texts(&app, "codex").into_iter().filter(|t| t.contains(&h)).collect();
     assert_eq!(notes.len(), 1);
     assert_eq!(stuck_handles(&app).unwrap()[0]["reason"], "no_pickup");
+    assert_eq!(totals(&app).unwrap().stuck, 1);
     let trace = trace(&app, &h).await;
     assert_eq!(trace["stuck"]["agent"], "codex");
     let cursor = inbox::after(&app, &agent("codex"), 0, 1).unwrap()[0]["cursor"].as_i64().unwrap();
@@ -444,6 +447,8 @@ async fn traces_hold_no_content() {
     assert_eq!(keys(&out), "conversation route delivery refusals events more_events");
     assert_eq!(out["route"], json!({"block": "agent", "to": "agent:codex", "level": "explicit"}));
     assert!(!out.to_string().contains("secret"));
+    audit::record(&app, audit::Entry::by(&agent("codex"), "memory", "write").conversation(h.as_str()));
+    assert_eq!(trace(&app, &h).await["events"], out["events"], "memory is no part of the delivery");
     let owner = Caller::system("console");
     let fail =
         async |h: &str| call(&app, &owner, "message_trace", json!({"conversation": h})).await.unwrap_err().message;

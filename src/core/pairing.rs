@@ -5,18 +5,17 @@ use crate::{
     app::SharedApp,
     bus::Event,
     core::{
-        agents, audit,
+        access, agents, audit,
         claims::{self, Field, Kind, Then},
-        memory, messaging, projects,
+        conversations, files, inbox, memory, messaging, projects, routes, targets, visibility, wakes,
     },
     http::{
-        guard,
-        login::{
-            Client, OwnerForm,
-            page::{esc, page},
-        },
+        guard::{self, escape},
+        login::{Client, OwnerForm},
         oauth,
     },
+    mcp::events,
+    store::Store,
     types::*,
     util,
 };
@@ -141,6 +140,12 @@ pub fn lookup(app: &SharedApp, token: &str) -> Result<Option<PairedKey>> {
         }
         Ok(Some(row.key))
     })
+}
+
+/// The active key with this id.
+pub(super) fn by_id(app: &SharedApp, id: &str) -> Result<Option<PairedKey>> {
+    let sql = format!("SELECT {KEY_COLUMNS} FROM pair_keys WHERE id=?1 AND revoked_at IS NULL");
+    app.store.with(|c| Ok(c.query_row(&sql, [id], key_record).optional()?.map(|row| row.key)))
 }
 
 /// Agents with at least one active key.
@@ -513,7 +518,7 @@ async fn code_form(State(app): State<SharedApp>, form: OwnerForm) -> Response {
     .await;
     match made {
         Ok(made) => {
-            let agent = esc(made["agent"].as_str().unwrap_or_default());
+            let agent = escape(made["agent"].as_str().unwrap_or_default());
             let body = match made["code"].as_str() {
                 Some(code) => format!(
                     "<p>Give this code to {agent}. It works once, within 10 minutes.</p>\
@@ -521,13 +526,16 @@ async fn code_form(State(app): State<SharedApp>, form: OwnerForm) -> Response {
                 ),
                 None => format!(
                     "<p>{agent} has a new key. Ask it to call secrets_get(name=\"{}\") to collect it.</p>",
-                    esc(made["secret"].as_str().unwrap_or_default())
+                    escape(made["secret"].as_str().unwrap_or_default())
                 ),
             };
-            page(&app, StatusCode::OK, "Pairing", &format!("{body}<p><a href=\"/tokens\">Back to tokens</a></p>"))
+            {
+                let body = format!("{body}<p><a href=\"/tokens\">Back to tokens</a></p>");
+                guard::page(&app, StatusCode::OK, "Pairing", &body, "'none'")
+            }
         }
         Err(e) if e.status == 500 => e.into_response(),
-        Err(e) => page(&app, StatusCode::BAD_REQUEST, "No code was made", &format!("<p>{}</p>", esc(&e.message))),
+        Err(e) => guard::message(&app, StatusCode::BAD_REQUEST, "No code was made", &e.message),
     }
 }
 
@@ -541,7 +549,7 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
         "agent_rename" => {
             rename(app, who, args["old"].as_str().unwrap_or_default(), args["new"].as_str().unwrap_or_default())?
         }
-        "__claimed" => {
+        "__claimed" if who.auth == AuthKind::Internal => {
             approve_request(app, &args["data"])?;
             Value::Null
         }
@@ -674,36 +682,35 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
     let keys = app.store.tx(|tx| {
         let keys: u64 =
             tx.query_row("SELECT count(*) FROM pair_keys WHERE agent=?1 AND revoked_at IS NULL", [&old], |r| r.get(0))?;
-        for table in ["pair_keys", "pair_codes", "pair_requests"] {
-            tx.execute(&format!("UPDATE {table} SET agent=?2 WHERE agent=?1"), [&old, &new])?;
-        }
         let (from, to) = (format!("agent:{old}"), format!("agent:{new}"));
         rename_grant(tx, &from, &to)?;
         memory::rename_scope(tx, &from, &to)?;
-        claims::rename_agent(tx, &old, &new)?;
-        super::conversations::rename_agent(tx, &old, &new)?;
-        super::inbox::rename_agent(tx, &old, &new)?;
-        super::routes::rename_agent(tx, &old, &new)?;
-        projects::rename_agent(tx, &old, &new)?;
-        super::access::rename_agent(tx, &old, &new)?;
-        super::wakes::rename_agent(tx, &old, &new)?;
-        super::files::rename_agent(tx, &old, &new)?;
-        super::targets::rename_agent(tx, &old, &new)?;
-        super::visibility::rename_agent(tx, &old, &new)?;
+        conversations::rename_agent(tx, &old, &new)?;
+        inbox::rename_agent(tx, &old, &new)?;
+        routes::rename_agent(tx, &old, &new)?;
+        access::rename_agent(tx, &old, &new)?;
+        wakes::rename_agent(tx, &old, &new)?;
+        files::rename_agent(tx, &old, &new)?;
+        targets::rename_agent(tx, &old, &new)?;
+        visibility::rename_agent(tx, &old, &new)?;
         super::modes::rename_agent(tx, &old, &new)?;
-        super::delivery::rename_agent(tx, &old, &new)?;
-        oauth::rename_agent(tx, &old, &new)?;
-        crate::mcp::events::rename_agent(tx, &old, &new)?;
+        events::rename_agent(tx, &old, &new)?;
+        for table in Store::tables_with(tx, "agent")? {
+            tx.execute(&format!("UPDATE OR REPLACE \"{table}\" SET agent=?2 WHERE agent=?1"), [&old, &new])?;
+        }
         Ok(keys)
     })?;
     audit::record(app, audit::Entry::by(who, "core", "agent_rename").target(&old).outcome("ok", &new));
+    targets::invalidate(app);
     app.bus.emit(Event::Access { agent: old.clone() });
-    app.bus.emit(Event::Changed { topic: "agents" });
+    for topic in ["agents", "connections", "routes", "memory", "visibility", "tokens"] {
+        app.bus.emit(Event::Changed { topic });
+    }
     Ok(json!({"old": old, "new": new, "keys": keys}))
 }
 
 /// Moves a memory grant in every key.
-fn rename_grant(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+pub(super) fn rename_grant(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     let mut q = tx.prepare("SELECT id, grants FROM pair_keys")?;
     let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<Vec<(String, String)>>>()?;
     for (id, grants) in rows {
@@ -714,14 +721,6 @@ fn rename_grant(tx: &Transaction, from: &str, to: &str) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Moves keys, codes, requests and grants when a project gets another slug.
-pub fn rename_project(tx: &Transaction, from: &str, to: &str) -> Result<()> {
-    for table in ["pair_keys", "pair_codes", "pair_requests"] {
-        tx.execute(&format!("UPDATE {table} SET project=?2 WHERE project=?1"), [from, to])?;
-    }
-    rename_grant(tx, &format!("project:{from}"), &format!("project:{to}"))
 }
 
 /// True when anything knows an agent of this name: a credential, a code, the registry or the configuration.

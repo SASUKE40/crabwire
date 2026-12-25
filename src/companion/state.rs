@@ -235,7 +235,7 @@ pub fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
 pub struct Running {
     dir: PathBuf,
     id: String,
-    _lock: File,
+    lock: File,
 }
 
 impl Running {
@@ -249,7 +249,7 @@ impl Running {
             .open(dir.join(LOCK))
             .map_err(|_| Error::forbidden("cannot open the companion lock file"))?;
         match lock.try_lock() {
-            Ok(()) => Ok(Self { dir: dir.into(), id: companion_id.into(), _lock: lock }),
+            Ok(()) => Ok(Self { dir: dir.into(), id: companion_id.into(), lock }),
             Err(TryLockError::WouldBlock) => Err(already_running()),
             Err(TryLockError::Error(e)) => Err(e.into()),
         }
@@ -265,6 +265,8 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         let _ = fs::remove_file(self.dir.join(RUNTIME));
+        // A child process that is just starting still shares the open file, so closing it is not enough.
+        let _ = self.lock.unlock();
     }
 }
 

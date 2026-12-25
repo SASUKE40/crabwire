@@ -299,12 +299,6 @@ pub(super) fn rename_target(tx: &Transaction, from: &str, to: &str) -> Result<()
     tx.execute(sql, [from, to])?;
     Ok(())
 }
-/// Moves conversations when a project gets a new slug. Runs inside the caller's transaction.
-pub fn rename_project(tx: &Transaction, old: &str, new: &str) -> Result<()> {
-    tx.execute("UPDATE conversations SET project=?2 WHERE project=?1", [old, new])?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

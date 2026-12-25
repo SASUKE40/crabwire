@@ -234,13 +234,47 @@ async fn renames_move_keys_codes_grants_and_secrets() {
     }
 }
 
-#[test]
-fn project_renames_and_grant_removal() {
+#[tokio::test]
+async fn renames_move_rights_and_what_the_agent_left() {
     let app = app(json!({}));
+    let (id, token) = issue(&app, "helper", None, None, "owner").unwrap();
+    issue(&app, "other", None, None, "owner").unwrap();
+    let limit = |agent: &str, patch: Value| access::change(&app, &owner(), agent, patch.as_object().unwrap()).unwrap();
+    limit("helper", json!({"tools": ["send", "inbox"]}));
+    limit("other", json!({"targets": ["agent:helper", "helper", "slack:C1"], "scopes": ["agent:helper", "general"]}));
+    access::saw_third_party(&app, "helper");
+    let before = access::authenticate(&app, &token).unwrap().unwrap();
+    let file = files::store(&app, "helper", "a.txt", None, b"a").unwrap();
+
+    tool(&app, "agent_rename", json!({"old": "helper", "new": "aide"})).await.unwrap();
+    let other = access::describe(&app, "other").unwrap();
+    assert_eq!(other["targets"], json!(["agent:aide", "aide", "slack:C1"]));
+    assert_eq!(other["scopes"], json!(["agent:aide", "general"]));
+    let now = access::current(&app, &before).unwrap().unwrap();
+    assert_eq!((now.agent.as_str(), now.trust), ("aide", Trust::Agent));
+    assert_eq!(now.limits.tools, Some(vec!["send".to_string(), "inbox".into()]));
+    assert_eq!(files::prepare(&app, &now, &[json!({"id": file.id})]).unwrap()[0].id, file.id);
+    assert!(access::describe(&app, "helper").unwrap()["tools"].is_null());
+
+    limit("aide", json!({"tools": null}));
+    assert!(access::current(&app, &before).unwrap().unwrap().limits.tools.is_none(), "rights as they are now");
+    tool(&app, "connect_revoke", json!({"key_id": id})).await.unwrap();
+    issue(&app, "aide", None, None, "owner").unwrap();
+    assert!(access::current(&app, &before).unwrap().is_none(), "another key of the same agent does not count");
+}
+
+#[tokio::test]
+async fn project_renames_and_grant_removal() {
+    let app = app(json!({}));
+    let project = async |tool: &str, args: Value| projects::call(&app, &owner(), tool, args).await.unwrap();
+    project("project_create", json!({"slug": "old", "name": "Old"})).await;
+    let scopes = json!({"scopes": ["project:old", "general"]});
+    access::change(&app, &owner(), "helper", scopes.as_object().unwrap()).unwrap();
     let to = Grantee { agent: "helper".into(), project: Some("old".into()), client: None };
     let grants = grants(&app, &to).unwrap();
     let (id, token) = app.store.tx(|tx| insert_key(tx, &to, &grants, "owner")).unwrap();
-    app.store.tx(|tx| rename_project(tx, "old", "new")).unwrap();
+    project("project_update", json!({"slug": "old", "new_slug": "new"})).await;
+    assert_eq!(access::describe(&app, "helper").unwrap()["scopes"], json!(["project:new", "general"]));
     let key = lookup(&app, &token).unwrap().unwrap();
     assert_eq!((key.project.as_deref(), &key.grants[1]), (Some("new"), &"project:new".to_string()));
     let left = vec!["agent:helper".to_string()];

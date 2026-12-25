@@ -1,75 +1,14 @@
-//! Small HTML pages for the owner: sign-in, claims, approvals. Styles and scripts are files, so the CSP stays strict.
+//! The sign-in page.
 
 use super::Client;
-use crate::app::SharedApp;
-use axum::{
-    extract::Path,
-    http::{HeaderValue, StatusCode, header},
-    response::{IntoResponse, Response},
+use crate::{
+    app::SharedApp,
+    http::guard::{escape, render},
 };
+use axum::{http::StatusCode, response::Response};
 use serde_json::Value;
 
-const CSP: &str = "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-const LOGIN_CSP: &str = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; \
-                         form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-
-pub async fn asset(Path(name): Path<String>) -> Response {
-    let (kind, text) = match name.as_str() {
-        "page.css" => ("text/css; charset=utf-8", include_str!("page.css")),
-        "login.js" => ("text/javascript; charset=utf-8", include_str!("login.js")),
-        _ => return (StatusCode::NOT_FOUND, "Not Found").into_response(),
-    };
-    let headers = [
-        (header::CONTENT_TYPE, kind),
-        (header::CACHE_CONTROL, "public, max-age=3600"),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-    ];
-    (headers, text).into_response()
-}
-
-/// Escapes text for element content and quoted attributes.
-pub fn esc(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c => out.push(c),
-        }
-    }
-    out
-}
-
-/// A complete page. `title` is text; `body` is HTML whose variable parts went through [`esc`].
-pub fn page(app: &SharedApp, status: StatusCode, title: &str, body: &str) -> Response {
-    render(app, status, title, body, "", CSP)
-}
-
-fn render(app: &SharedApp, status: StatusCode, title: &str, body: &str, head: &str, csp: &'static str) -> Response {
-    let (title, brand) = (esc(title), esc(app.cfg.str("branding.display_name").unwrap_or("crabwire")));
-    let html = format!(
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>{title} · {brand}</title><link rel=\"stylesheet\" href=\"/claim-assets/page.css\">{head}</head>\
-         <body><main><p class=\"brand\">{brand}</p><h1>{title}</h1>\n{body}\n</main></body></html>\n"
-    );
-    let headers = [
-        (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-        (header::CACHE_CONTROL, "no-store"),
-        (header::CONTENT_SECURITY_POLICY, csp),
-        (header::REFERRER_POLICY, "same-origin"),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        (header::X_FRAME_OPTIONS, "DENY"),
-    ];
-    let mut res = (status, headers, html).into_response();
-    res.headers_mut().insert("x-robots-tag", HeaderValue::from_static("noindex, nofollow"));
-    res
-}
-
-/// The sign-in page. It works without the console bundle; `login.js` runs the passkey and link steps.
+/// It works without the console bundle; `login.js` runs the passkey and link steps.
 pub fn login(app: &SharedApp, client: &Client, methods: &Value, next: &str, oidc_failed: bool) -> Response {
     let mut body = String::from("<p id=\"status\" role=\"status\">");
     if oidc_failed {
@@ -84,8 +23,8 @@ pub fn login(app: &SharedApp, client: &Client, methods: &Value, next: &str, oidc
     }
     if let Some(name) = oidc {
         let query = url::form_urlencoded::Serializer::new(String::new()).append_pair("next", next).finish();
-        let href = esc(&format!("/auth/oidc/start?{query}"));
-        body.push_str(&format!("<a class=\"button\" href=\"{href}\">Continue with {}</a>", esc(name)));
+        let href = escape(&format!("/auth/oidc/start?{query}"));
+        body.push_str(&format!("<a class=\"button\" href=\"{href}\">Continue with {}</a>", escape(name)));
     }
     if setup {
         body.push_str(
@@ -107,6 +46,5 @@ pub fn login(app: &SharedApp, client: &Client, methods: &Value, next: &str, oidc
          <button id=\"skip\" type=\"button\" class=\"quiet\">Not now</button></div>",
     );
     let host = client.base.as_deref().and_then(|b| b.split("://").nth(1)).unwrap_or("this server");
-    let head = "<script src=\"/claim-assets/login.js\" defer></script>";
-    render(app, StatusCode::OK, &format!("Sign in to {host}"), &body, head, LOGIN_CSP)
+    render(app, StatusCode::OK, &format!("Sign in to {host}"), &body, "'self'", Some("login.js"))
 }

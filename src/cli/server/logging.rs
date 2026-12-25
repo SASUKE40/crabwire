@@ -1,10 +1,11 @@
 //! Logs go to stderr. They can be held back for a moment and shown later.
 
+use crate::core::connect::issue::LogTail;
 use std::{
     io::{IsTerminal, Write},
     sync::Mutex,
 };
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 static HELD: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
@@ -42,12 +43,11 @@ pub fn hold() -> Hold {
 /// Sets up logging at a `LOG_LEVEL` name; `INFO` when absent or unknown. Other crates log warnings only.
 pub fn init(level: Option<&str>) {
     let filter = EnvFilter::new(format!("warn,crabwire={}", directive(level)));
-    let set = tracing_subscriber::fmt()
-        .with_env_filter(filter)
+    let lines = tracing_subscriber::fmt::layer()
         .with_writer(|| Stderr)
         .with_ansi(std::io::stderr().is_terminal())
-        .with_target(false)
-        .try_init();
+        .with_target(false);
+    let set = tracing_subscriber::registry().with(filter).with(lines).with(LogTail).try_init();
     if set.is_err() {
         tracing::debug!("logging is set up already");
     }

@@ -255,14 +255,6 @@ pub fn name_for_client(
     })
 }
 
-/// Moves the names given to OAuth clients along when an agent is renamed.
-pub fn renamed(app: &SharedApp, old: &str, new: &str) -> Result<()> {
-    app.store.with(|c| {
-        c.execute("UPDATE OR IGNORE client_agents SET agent=?2 WHERE agent=?1", [old, new])?;
-        Ok(())
-    })
-}
-
 /// The slug, then `<slug>-<hash>`, `<slug>-<hash>-2`, ... each cut to the 40 characters of an agent name.
 fn candidates(slug: &str, client_id: &str) -> impl Iterator<Item = String> {
     let cut = |text: &str, len: usize| text.chars().take(len).collect::<String>().trim_end_matches('-').to_string();
@@ -472,8 +464,6 @@ mod tests {
         let long = "x".repeat(60);
         assert_eq!(name(&app, "l1", &long, cb).len(), 40);
         assert!(valid_name(&name(&app, "l2", &long, cb)));
-        renamed(&app, "my-tool", "tool-two").unwrap();
-        assert_eq!(name(&app, "one", "My Tool!", cb), "tool-two");
     }
 
     #[test]

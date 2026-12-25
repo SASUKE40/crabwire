@@ -1,7 +1,7 @@
 //! Projects and their links to counterparts in other systems.
 
-use super::{agents, audit, memory, routes, targets, visibility};
-use crate::{Error, Result, app::SharedApp, blocks::Block, bus::Event, types::*, util};
+use super::{access, agents, audit, memory, pairing, routes, targets, visibility};
+use crate::{Error, Result, app::SharedApp, blocks::Block, bus::Event, store::Store, types::*, util};
 use regex::Regex;
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde::Deserialize;
@@ -311,8 +311,9 @@ fn update(app: &SharedApp, who: &Caller, a: &UpdateArgs) -> Result<Value> {
         None => changed.join(", "),
     };
     announce(app, who, "project_update", new.as_ref().unwrap_or(&old), detail);
-    if new.is_some() {
+    if let Some(new) = &new {
         targets::invalidate(app);
+        access::project_renamed(app, new)?;
         for topic in ["routes", "memory", "connections", "visibility"] {
             app.bus.emit(Event::Changed { topic });
         }
@@ -330,19 +331,12 @@ fn rename(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     visibility::rename_project(tx, from, to)?;
     targets::rename_project(tx, from, to)?;
     super::modes::rename_project(tx, from, to)?;
-    for table in project_tables(tx)? {
+    pairing::rename_grant(tx, &format!("project:{from}"), &format!("project:{to}"))?;
+    access::rename_project(tx, from, to)?;
+    for table in Store::tables_with(tx, "project")? {
         tx.execute(&format!("UPDATE \"{table}\" SET project=?2 WHERE project=?1"), [from, to])?;
     }
     Ok(())
-}
-
-/// Tables with a `project` column: by convention it holds a slug, whichever module owns the table.
-fn project_tables(tx: &Transaction) -> Result<Vec<String>> {
-    let mut q = tx.prepare(
-        "SELECT t.name FROM sqlite_schema t JOIN pragma_table_info(t.name) c ON c.name = 'project'
-         WHERE t.type = 'table' AND t.sql NOT LIKE 'CREATE VIRTUAL%'",
-    )?;
-    Ok(q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
 /// True when some block still has to find its counterpart of this project.
@@ -579,11 +573,6 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
         _ => return Err(Error::not_found(format!("Unknown tool: {tool}"))),
     }
     .into())
-}
-
-/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

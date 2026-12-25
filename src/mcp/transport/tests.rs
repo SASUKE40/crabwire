@@ -285,9 +285,9 @@ async fn bad_tool_calls() {
 fn extension_errors_keep_their_codes() {
     let convert = |status, code, text: &str| RpcError::from(crate::Error::new(status, code, text));
     let e = convert(503, "callback:http_error", "CallbackEndpointError");
-    assert_eq!((e.code, e.data), (CALLBACK, Some(json!({"reason": "http_error", "status": 503}))));
-    assert_eq!(convert(404, "event_unknown", "NotFound").code, UNKNOWN_EVENT);
-    assert_eq!(convert(403, "event_forbidden", "Forbidden").code, FORBIDDEN);
+    assert_eq!((e.code, e.data), (-32015, Some(json!({"reason": "http_error", "status": 503}))));
+    assert_eq!(convert(404, "event_unknown", "NotFound").code, -32023);
+    assert_eq!(convert(403, "event_forbidden", "Forbidden").code, -32024);
     assert_eq!(convert(400, "invalid_request", "x").code, INVALID_PARAMS);
     let e = convert(500, "internal", "path /secret");
     assert_eq!((e.code, e.message.as_str()), (INTERNAL, "Internal error"));

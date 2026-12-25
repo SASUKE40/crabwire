@@ -104,9 +104,7 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
         true => subject::display(mail.title.as_deref(), "", &subject),
         false => subject::display(mail.title.as_deref(), &mail.text, &subject),
     };
-    if let Some(note) = files::attach(app, &handle, &mail.files, prov)? {
-        mail.text = format!("{}\n\n{note}", mail.text);
-    }
+    let note = files::attach(app, &handle, &mail.files, prov)?;
 
     let mut body = Map::new();
     body.insert("subject".into(), subject.clone().into());
@@ -121,6 +119,9 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
         body.insert("files".into(), files::summary(&mail.files));
     }
     body.extend(mail.extra.clone());
+    if let Some(note) = &note {
+        body.insert(inbox::NOTE.into(), note.clone().into());
+    }
 
     let in_reply_to = body.get("in_reply_to").and_then(Value::as_str).map(str::to_string);
 
@@ -172,9 +173,13 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
     if !mail.files.is_empty() {
         result.insert("files".into(), files::summary(&mail.files));
     }
+    let mut text = if framed { mail.text } else { inbox::frame_from(&prov.from, trust, &mail.text) };
+    if let Some(note) = note {
+        text = format!("{text}\n\n{note}");
+    }
     let placed = Placed {
         result,
-        text: if framed { mail.text } else { inbox::frame_from(&prov.from, trust, &mail.text) },
+        text,
         audited: in_reply_to.unwrap_or_else(|| handle.clone()),
         handle,
         agent,

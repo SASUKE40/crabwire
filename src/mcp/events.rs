@@ -195,9 +195,25 @@ fn callback_url(url: &str) -> Result<Url> {
     Ok(parsed)
 }
 
-fn subscription_id(who: &Caller, s: &Selector) -> String {
+/// Id of a new subscription.
+fn new_id(who: &Caller, s: &Selector) -> String {
     let parts = json!([who.agent, who.client_id, s.url.as_str(), EVENT, {"mailbox_id": s.mailbox}]);
     format!("sub_{}", &util::sha256_hex(parts.to_string())[..32])
+}
+
+/// Id of the subscription that `s` names. One made before the agent was renamed keeps its id.
+fn subscription_id(app: &SharedApp, who: &Caller, s: &Selector) -> Result<String> {
+    let sql = "SELECT id FROM event_subscriptions WHERE agent=?1 AND client_id=?2 AND mailbox=?3 AND url=?4";
+    let by = [&who.agent, &who.client_id, &s.mailbox, s.url.as_str()];
+    let stored = app.store.with(|c| Ok(c.query_row(sql, by, |r| r.get(0)).optional()?))?;
+    Ok(stored.unwrap_or_else(|| new_id(who, s)))
+}
+
+/// Moves subscriptions of and to a renamed agent. Runs inside the caller's transaction.
+pub fn rename_agent(c: &Connection, from: &str, to: &str) -> Result<()> {
+    c.execute("UPDATE event_subscriptions SET mailbox=?2 WHERE mailbox=?1", [from, to])?;
+    c.execute("UPDATE event_subscriptions SET caller=json_set(caller, '$.agent', ?2) WHERE agent=?1", [from, to])?;
+    Ok(())
 }
 
 /// Its own mailbox, or for the unrestricted owner that of any known agent.
@@ -440,7 +456,7 @@ async fn subscribe(app: &SharedApp, who: &Caller, params: &Value) -> Result<Valu
     let cursor = request_cursor(&params["cursor"])?;
     let lifetime = lifetime(&params["ttlMs"])?;
     let selector = selector(params)?;
-    let id = subscription_id(who, &selector);
+    let id = subscription_id(app, who, &selector)?;
     let _busy = Busy::take(app, &id)?;
 
     let before = Subscription::get(app, &id)?;
@@ -568,7 +584,7 @@ fn unsubscribe(app: &SharedApp, who: &Caller, params: &Value) -> Result<Value> {
         _ => return Err(Error::invalid("id is the subscription id that events/subscribe returned.")),
     };
     let named = ["name", "arguments", "delivery"].iter().any(|k| !params[*k].is_null());
-    let derived = if named { Some(subscription_id(who, &selector(params)?)) } else { None };
+    let derived = if named { Some(subscription_id(app, who, &selector(params)?)?) } else { None };
     let id = match (given, derived) {
         (Some(a), Some(b)) if a != b => return Err(Error::invalid("id and the other members name two subscriptions.")),
         (Some(id), _) | (None, Some(id)) => id,
@@ -791,7 +807,12 @@ fn sweep(app: &SharedApp) -> Result<()> {
 
 /// Queues events for the items that arrived since each subscription last looked.
 fn collect(app: &SharedApp) -> Result<()> {
-    for sub in Subscription::all_active(app)? {
+    for mut sub in Subscription::all_active(app)? {
+        let Some(caller) = access::current(app, &sub.caller)? else {
+            deactivate(app, &sub.id)?;
+            continue;
+        };
+        sub.caller = caller;
         let viewer = sub.viewer();
         let mut seen = sub.seen;
         loop {
@@ -1002,11 +1023,6 @@ fn raise_notice(app: &SharedApp, id: &str) {
     notices::raise(app, &notice_key(id), &text, json!({"subscription": id, "error": sub.last_error}));
     let entry = audit::Entry::by(&sub.caller, "mcp", "events_dead_letter").target(id);
     audit::record(app, entry.outcome("failed", sub.last_error.unwrap_or_default()));
-}
-
-/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

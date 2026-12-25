@@ -58,6 +58,8 @@ pub(super) fn trace(app: &SharedApp, who: &Caller, a: TraceArgs) -> Result<Value
     }
     let more = rows.len() > EVENTS;
     rows.truncate(EVENTS);
+    // Reading or writing memory for a conversation is not a part of its delivery.
+    rows.retain(|r| r["destination"] != "memory");
 
     let mut delivery = Map::new();
     let mut refusals = vec![];

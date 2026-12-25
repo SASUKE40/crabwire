@@ -22,14 +22,15 @@ const REPEAT_S: f64 = 3600.0;
 const EXPIRES_S: f64 = 86_400.0;
 
 /// Opens or refreshes a notice. `text` must hold no message content or secret.
-/// The first time, and at most every 3600 s after, it also goes to the owner as a message.
+/// The first time, and at most every 3600 s after, it also goes to the owner as a message, unless `data.notify` is
+/// false.
 pub fn raise(app: &SharedApp, key: &str, text: &str, data: Value) {
     match upsert(app, key, text, &data, util::now()) {
         Ok(change) => {
             if change.opened {
                 note(app, "owner_notice", key, text);
             }
-            if change.tell {
+            if change.tell && data["notify"] != false {
                 tell(app, text);
             }
         }
@@ -131,6 +132,18 @@ mod tests {
             actions,
             [("owner_notice", "sink:a"), ("owner_notice", "sink:b"), ("owner_notice_closed", "sink:a")]
         );
+    }
+
+    #[tokio::test]
+    async fn a_quiet_notice_sends_no_message() {
+        let app = App::for_tests(test_config(json!({})));
+        let waiting = || crate::core::messaging::totals(&app).unwrap().owner_pending;
+        raise(&app, "quiet", "text", json!({"notify": false}));
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!((texts(&app).len(), waiting()), (1, 0));
+        raise(&app, "loud", "text", Value::Null);
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(waiting(), 1);
     }
 
     #[test]

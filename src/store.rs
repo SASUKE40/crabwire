@@ -98,6 +98,16 @@ impl Store {
         Ok(out)
     }
 
+    /// Tables with a column of this name. By convention `agent` and `project` hold a name that can change, whichever
+    /// module owns the table.
+    pub fn tables_with(c: &Connection, column: &str) -> Result<Vec<String>> {
+        let mut q = c.prepare(
+            "SELECT t.name FROM sqlite_schema t JOIN pragma_table_info(t.name) c ON c.name=?1
+             WHERE t.type='table' AND t.sql NOT LIKE 'CREATE VIRTUAL%'",
+        )?;
+        Ok(q.query_map([column], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn kv_get(&self, ns: &str, key: &str) -> Result<Option<String>> {
         self.with(|c| {
             Ok(c.query_row("SELECT value FROM kv WHERE ns=?1 AND key=?2", [ns, key], |r| r.get(0)).optional()?)

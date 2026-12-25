@@ -4,7 +4,7 @@
 
 use super::{access, audit, conversations};
 use crate::{Error, Result, app::SharedApp, types::*, util};
-use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Transaction, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -462,6 +462,12 @@ fn discard(app: &SharedApp, id: &str) {
             _ => {}
         }
     }
+}
+
+/// Hands the files that no message carries yet to a renamed agent. Runs inside the caller's transaction.
+pub(super) fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    tx.execute("UPDATE files SET uploader=?2 WHERE uploader=?1", [from, to])?;
+    Ok(())
 }
 
 /// The finished file when `who` may read it.
@@ -1200,11 +1206,6 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'sta
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, raw: Value) -> Result<ToolOutput> {
     let (app, who, tool) = (app.clone(), who.clone(), tool.to_string());
     Ok(blocking(move || dispatch(&app, &who, &tool, raw)).await?.into())
-}
-
-/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

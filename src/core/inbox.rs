@@ -38,6 +38,9 @@ pub const TOOLS: &[&str] = &["inbox", "wait", "inbox_ack", "get_message"];
 /// Body member (value `true`) that says `text` already carries its trust frames. Members that start with `_` are
 /// never shown.
 pub const FRAMED: &str = "_framed";
+/// Member of an item body with a line of our own, such as the one about attached files. It goes below the text, outside
+/// any frame.
+pub const NOTE: &str = "_note";
 
 const WAIT_ITEMS: u32 = 100;
 const CANCELLED: &str = "cancelled";
@@ -136,11 +139,6 @@ pub fn rename_agent(tx: &Transaction, old: &str, new: &str) -> Result<()> {
     }
     Ok(())
 }
-pub fn rename_project(tx: &Transaction, old: &str, new: &str) -> Result<()> {
-    tx.execute("UPDATE inbox_items SET project=?2 WHERE project=?1", [old, new])?;
-    Ok(())
-}
-
 /// Frames text by a stored `from` object: name, id and place, and who triggered the work when that was someone else.
 /// Text without a trust, or of crabwire's own notices, is only neutralised.
 pub fn frame_from(from: &Value, trust: &str, text: &str) -> String {

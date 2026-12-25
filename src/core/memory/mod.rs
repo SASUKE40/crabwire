@@ -345,6 +345,11 @@ async fn dispatch(app: &SharedApp, who: &Caller, tool: &str, input: Value) -> Re
         "memory_backup_now" => backup_now(app, who).await?.into(),
         "memory_backup_restore" => backup_restore(app, who, args(input)?).await?.into(),
         "context_pack" => pack::context_pack(app, who, args(input)?).await?.into(),
+        // Only the claim page calls this, after the owner entered the backup's credential.
+        "__claimed" if who.auth == AuthKind::Internal => {
+            backup::claimed(app)?;
+            json!({}).into()
+        }
         _ => return Err(Error::not_found(format!("Unknown tool: {tool}"))),
     })
 }

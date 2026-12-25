@@ -445,12 +445,6 @@ pub fn withdraw(tx: &Transaction, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Moves delivered secrets when an agent is renamed.
-pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
-    tx.execute("UPDATE claim_delivered SET agent=?2 WHERE agent=?1", [from, to])?;
-    Ok(())
-}
-
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<ToolOutput> {
     match tool {
         "secrets_get" => secrets_get(app, who, args),

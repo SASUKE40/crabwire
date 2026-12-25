@@ -88,7 +88,7 @@ pub fn routes() -> Router<SharedApp> {
         .route("/auth/oidc/start", get(oidc::start))
         .route("/auth/oidc/callback", get(oidc::callback))
         .layer(map_response(private_headers));
-    owner.route("/claim-assets/{name}", get(page::asset))
+    owner.route("/claim-assets/{name}", get(crate::http::guard::asset))
 }
 
 async fn private_headers(mut res: Response) -> Response {

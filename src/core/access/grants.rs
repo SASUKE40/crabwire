@@ -149,7 +149,7 @@ async fn show(State(app): State<SharedApp>, Path(token): Path<String>, parts: Pa
 fn ask(app: &SharedApp, request: &Pending, csrf: &str) -> Response {
     let agent = escape(&agents::label(app, &request.agent));
     let always = if super::always_offered(app, &request.agent) {
-        "<button name=\"decision\" value=\"always\">Always allow</button>"
+        "<button class=\"quiet\" name=\"decision\" value=\"always\">Always allow</button>"
     } else {
         ""
     };
@@ -164,10 +164,10 @@ fn ask(app: &SharedApp, request: &Pending, csrf: &str) -> Response {
         "<p><strong>{agent}</strong> wants to use a tool that is reserved for you.</p>\
          <dl><dt>Agent</dt><dd><code>agent:{}</code></dd><dt>Tool</dt><dd><code>{}</code></dd>\
          <dt>Signed in as</dt><dd><code>{}</code></dd></dl>\
-         <p class=\"dim\"><strong>Once</strong> allows one call of this tool within 10 minutes.{note}</p>\
+         <p class=\"note\"><strong>Once</strong> allows one call of this tool within 10 minutes.{note}</p>\
          <form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\">\
-         <button class=\"main\" name=\"decision\" value=\"once\">Allow once</button>{always}\
-         <button name=\"decision\" value=\"deny\">Deny</button></form>",
+         <button name=\"decision\" value=\"once\">Allow once</button>{always}\
+         <button class=\"quiet\" name=\"decision\" value=\"deny\">Deny</button></form>",
         escape(&request.agent),
         escape(&request.tool),
         escape(&request.client_id),

@@ -9,7 +9,7 @@ references are compared too). Sentences become "<text>": wording is ours, shape 
 """
 import json, re, sys
 
-ID = re.compile(r"\b(h_[0-9a-f]{16}|f_[0-9a-f]+|[a-z]{1,8}_[A-Za-z0-9_-]{10,}|[0-9a-f]{12,64}|[A-Z0-9]{5}-[A-Z0-9]{5}|[A-Za-z0-9_-]{16,})\b")
+ID = re.compile(r"\b(whpk_[A-Za-z0-9+/]{43}|h_[0-9a-f]{16}|f_[0-9a-f]+|[a-z]{1,8}_[A-Za-z0-9_-]{10,}|[0-9a-f]{12,64}|[A-Z0-9]{5}-[A-Z0-9]{5}|[A-Za-z0-9_-]{16,})\b")
 TIME = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?")
 ADDR = re.compile(r"https?://(127\.0\.0\.1|localhost)(:\d+)?")
 TIME_KEYS = re.compile(r"(_at|^at|^ts|_until|_seconds|_age_s|^age_s|^waited_s|uptime.*)$")

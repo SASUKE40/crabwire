@@ -202,11 +202,11 @@ fn render(app: &SharedApp, client: &Client, asked: Asked, agent: String, owner: 
          <dl><dt>Returns to</dt><dd><code>{}</code></dd><dt>Mailbox</dt><dd><code>agent:{}</code></dd>\
          <dt>Access</dt><dd><code>{SCOPE}</code>: messages, shared memory, files and tools</dd>\
          <dt>Signed in as</dt><dd><code>{}</code></dd></dl>\
-         <p class=\"dim\">Allow this only if you started the sign-in yourself. You can limit or remove the agent later.</p>\
+         <p class=\"note\">Allow this only if you started the sign-in yourself. You can limit or remove the agent later.</p>\
          <form method=\"post\" action=\"/authorize\"><input type=\"hidden\" name=\"req\" value=\"{}\">\
          <input type=\"hidden\" name=\"csrf\" value=\"{}\">\
-         <button class=\"main\" name=\"decision\" value=\"approve\">Allow</button>\
-         <button name=\"decision\" value=\"deny\">Cancel</button></form>",
+         <button name=\"decision\" value=\"approve\">Allow</button>\
+         <button class=\"quiet\" name=\"decision\" value=\"deny\">Cancel</button></form>",
         escape(name),
         escape(&place),
         escape(&consent.agent),

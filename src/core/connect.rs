@@ -155,7 +155,7 @@ async fn connect(app: &SharedApp, who: &Caller, args: Args) -> Result<Value> {
     setup.check_choices(kind.choose)?;
 
     if !(who.owner && !who.limits.any()) {
-        return Ok(setup.finish(setup.for_others()?, kind));
+        return setup.finish(setup.for_others()?, kind);
     }
     let plan = setup.plan().await;
     let entry = audit::Entry::by(who, "crabwire", &format!("connect_{}", setup.what.replace('-', "_")));
@@ -167,7 +167,7 @@ async fn connect(app: &SharedApp, who: &Caller, args: Args) -> Result<Value> {
             Err(e) => entry.outcome("failed", if e.status == 500 { "internal error" } else { &e.message }),
         },
     );
-    Ok(setup.finish(plan?, kind))
+    setup.finish(plan?, kind)
 }
 
 /// Other names for the same thing. The name of a coding agent is short for `coding-agent` with that choice.
@@ -334,7 +334,7 @@ impl Setup<'_> {
         ))))
     }
 
-    fn finish(&self, plan: Plan, kind: &guides::KindInfo) -> Value {
+    fn finish(&self, plan: Plan, kind: &guides::KindInfo) -> Result<Value> {
         let complete = plan.next.iter().all(Step::is_optional);
         let mut out = json!({"what": self.what, "complete": complete});
         if complete {
@@ -347,7 +347,11 @@ impl Setup<'_> {
         for (key, value) in plan.more {
             out[key] = value;
         }
-        out
+        let secrets = claims::waiting_for(self.app, &self.who.agent)?;
+        if !secrets.is_empty() {
+            out["secrets"] = json!(secrets);
+        }
+        Ok(out)
     }
 }
 

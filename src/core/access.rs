@@ -10,7 +10,7 @@ use crate::{
     types::*,
     util,
 };
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, Transaction, params};
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, sync::LazyLock};
 
@@ -53,9 +53,7 @@ pub fn authenticate(app: &SharedApp, token: &str) -> Result<Option<Caller>> {
         return static_caller(app, &name).map(Some);
     }
     if token.starts_with("crabwire_") {
-        let Some(key) = pairing::lookup(app, token)? else { return Ok(None) };
-        let caller = agent_caller(app, &key.agent, AuthKind::Connect, &format!("connect:{}", key.id))?;
-        return Ok(Some(Caller { grants: Some(key.grants), project: key.project, ..caller }));
+        return pairing::lookup(app, token)?.map(|key| paired_caller(app, key)).transpose();
     }
     http::oauth::lookup(app, token)
 }
@@ -79,6 +77,11 @@ fn static_caller(app: &SharedApp, name: &str) -> Result<Caller> {
         }
         None => agent_caller(app, name, AuthKind::Key, &client_id),
     }
+}
+
+fn paired_caller(app: &SharedApp, key: pairing::PairedKey) -> Result<Caller> {
+    let caller = agent_caller(app, &key.agent, AuthKind::Connect, &format!("connect:{}", key.id))?;
+    Ok(Caller { grants: Some(key.grants), project: key.project, ..caller })
 }
 
 /// The agent whose inbox a static key is confined to (`auth.inbox_keys`).
@@ -124,17 +127,19 @@ pub fn agent_caller(app: &SharedApp, agent: &str, auth: AuthKind, client_id: &st
 /// The same principal with the rights it has now, or `None` once its credential no longer works. For work done later
 /// on behalf of a caller: signed links and event subscriptions.
 pub fn current(app: &SharedApp, saved: &Caller) -> Result<Option<Caller>> {
-    let still = || Some(saved.clone());
     Ok(match saved.auth {
-        AuthKind::Key => match app.cfg.static_keys().get(&saved.agent) {
-            Some(key) => authenticate(app, key)?.or_else(still),
-            None => None,
-        },
-        AuthKind::Connect if super::pairing::agents(app)?.contains(&saved.agent) => still(),
-        AuthKind::Oauth if crate::http::oauth::clients(app)?.iter().any(|c| c["client_id"] == saved.client_id) => {
-            still()
+        AuthKind::Key | AuthKind::InboxKey => {
+            let name = saved.client_id.strip_prefix("key:").filter(|name| app.cfg.static_keys().contains_key(*name));
+            name.map(|name| static_caller(app, name)).transpose()?
         }
-        AuthKind::OwnerSession | AuthKind::Internal => still(),
+        AuthKind::Connect => {
+            let id = saved.client_id.strip_prefix("connect:").unwrap_or_default();
+            pairing::by_id(app, id)?.map(|key| paired_caller(app, key)).transpose()?
+        }
+        AuthKind::Oauth if http::oauth::is_live(app, &saved.client_id, &saved.agent)? => {
+            Some(agent_caller(app, &saved.agent, AuthKind::Oauth, &saved.client_id)?)
+        }
+        AuthKind::OwnerSession | AuthKind::Internal => Some(saved.clone()),
         _ => None,
     })
 }
@@ -352,6 +357,48 @@ fn store(app: &SharedApp, agent: &str, next: &Stored, by: &str) -> Result<()> {
         )?)
     })?;
     app.bus.emit(Event::Access { agent: agent.into() });
+    Ok(())
+}
+
+/// Moves an agent's name in the limits of others. Runs inside the caller's transaction.
+pub(super) fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    rename_entry(tx, "targets", from, to)?;
+    for list in ["scopes", "targets"] {
+        rename_entry(tx, list, &format!("agent:{from}"), &format!("agent:{to}"))?;
+    }
+    Ok(())
+}
+
+/// Moves a project's slug in the limits of all agents. Runs inside the caller's transaction.
+pub(super) fn rename_project(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    for list in ["scopes", "targets"] {
+        rename_entry(tx, list, &format!("project:{from}"), &format!("project:{to}"))?;
+    }
+    Ok(())
+}
+
+fn rename_entry(tx: &Transaction, list: &str, from: &str, to: &str) -> Result<()> {
+    tx.execute(
+        &format!(
+            "UPDATE agent_access SET {list}=(SELECT json_group_array(iif(lower(value)=?1, ?2, value))
+                 FROM json_each({list}))
+             WHERE EXISTS (SELECT 1 FROM json_each({list}) WHERE lower(value)=?1)"
+        ),
+        [from, to],
+    )?;
+    Ok(())
+}
+
+/// Ends running calls that still use the old slug of a renamed project.
+pub(super) fn project_renamed(app: &SharedApp, slug: &str) -> Result<()> {
+    let agents: Vec<String> = app.store.with(|c| {
+        let mut q = c.prepare(
+            "SELECT agent FROM pair_keys WHERE project=?1 AND revoked_at IS NULL
+             UNION SELECT agent FROM agent_access, json_each(scopes) WHERE value='project:'||?1",
+        )?;
+        Ok(q.query_map([slug], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    })?;
+    agents.into_iter().for_each(|agent| app.bus.emit(Event::Access { agent }));
     Ok(())
 }
 
@@ -594,11 +641,6 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
     let (url, expires_in) = http::login::create_link(app)?;
     audit::record(app, audit::Entry::by(who, "crabwire", "login_link_minted"));
     Ok(json!({"url": url, "expires_in": expires_in}).into())
-}
-
-/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

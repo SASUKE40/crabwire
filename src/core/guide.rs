@@ -176,20 +176,22 @@ fn routine_setup(project: Option<&str>) -> Value {
     })
 }
 
-/// No package is published; the saved prompt does the same job, because the rules always come from the server.
+/// How to install the skill that calls the guide. `saved_prompt` does the same where skills are not supported.
 fn skill_install() -> Value {
+    const REF: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+    let repo = REPOSITORY.trim_start_matches("https://github.com/");
     json!({
-        "name": "crabwire",
+        "name": "crabwire-routine",
         "server_version": env!("CARGO_PKG_VERSION"),
-        "ref": concat!("v", env!("CARGO_PKG_VERSION")),
-        "recommended": "saved_prompt",
+        "ref": REF,
+        "recommended": "claude_ai",
         "claude_code": {
-            "install": "Create ~/.claude/skills/crabwire/SKILL.md with the front matter `name: crabwire` and `description: Use when working with messages, handoffs or shared memory on the switchboard.`, followed by saved_prompt.",
-            "update": "Nothing to update: the skill only calls crabwire_guide, which always has the current rules.",
-            "source": REPOSITORY,
+            "install": [format!("/plugin marketplace add {repo}#{REF}"), "/plugin install crabwire@crabwire"],
+            "update": "Add the marketplace again with the new version, run `claude plugin update crabwire@crabwire` and restart Claude Code.",
+            "source": {"source": "github", "repo": repo, "ref": REF},
         },
-        "skills_cli": "Not published. Use saved_prompt.",
-        "claude_ai": {"instructions": "Paste saved_prompt into the instructions of the project."},
+        "skills_cli": format!("npx skills add {repo}@{REF} --skill crabwire-routine"),
+        "claude_ai": {"instructions": format!("Open the plugin settings, add the marketplace `{repo}` and install its plugin.")},
         "saved_prompt": "At the start of a session, call crabwire_guide on the switchboard connector and follow it. Read inbox, and answer each item with reply and its own handle.",
     })
 }

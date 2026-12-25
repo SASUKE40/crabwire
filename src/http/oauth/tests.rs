@@ -256,15 +256,16 @@ async fn expiry_and_foreign_clients() {
 async fn tokens_survive_a_recorded_address_change_only() {
     let site = Site::new(json!({"public_url_aliases": ["https://alias.example.com"]}));
     let (access, refresh) = site.tokens().await;
-    assert!(address_change(&site.app).unwrap().is_none());
+    status::record_address(&site.app).unwrap();
     *site.app.cfg.public_url_override.write().unwrap() = Some("https://new.example.com".into());
-    note_address(&site.app);
+    assert!(lookup(&site.app, &access).unwrap().is_none());
+    status::record_address(&site.app).unwrap();
     assert!(lookup(&site.app, &access).unwrap().is_some());
-    let change = address_change(&site.app).unwrap().unwrap();
-    assert_eq!(change, (BASE.into(), "https://new.example.com".into(), vec!["demo".into()]));
+    let clients = || status::full(&site.app, true).unwrap()["address_change"]["oauth_clients"].clone();
+    assert_eq!(clients(), json!(["demo"]));
     let answer = site.refresh(&refresh, &[("resource", "https://crabwire.example.com/mcp")]).await;
     let (access, refresh) = pair(&answer);
-    assert!(address_change(&site.app).unwrap().unwrap().2.is_empty());
+    assert_eq!(clients(), json!([]));
     assert_eq!(site.refresh(&refresh, &[("resource", BASE)]).await.error(), "invalid_target");
     site.sql("UPDATE oauth_tokens SET resource='https://never.example/mcp'");
     assert!(lookup(&site.app, &access).unwrap().is_none());
@@ -316,7 +317,6 @@ async fn revocation() {
     assert!(lookup(&site.app, &access).unwrap().is_none());
     assert_eq!(site.refresh(&refresh, &[]).await.error(), "invalid_grant");
     assert!(clients(&site.app).unwrap().is_empty());
-    assert_eq!(agent_of(&site.app, "demo").unwrap().as_deref(), Some("demo"));
 
     site.tokens().await;
     assert!(revoke_client(&site.app, "demo").unwrap());

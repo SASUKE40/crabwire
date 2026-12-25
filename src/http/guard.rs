@@ -32,7 +32,7 @@ mod pages;
 pub use address::{NO_PEER, base_urls, label};
 pub use bearer::{Bearer, Credential, credential};
 pub use locale::{Locale, supported as supported_locale};
-pub use pages::{escape, message, page};
+pub use pages::{asset, escape, message, page, render};
 
 pub const SCHEMA: &str = "";
 
@@ -62,7 +62,6 @@ struct Unmatched;
 
 /// Wraps the application in the guard's middleware.
 pub fn layers(app: SharedApp, router: Router<SharedApp>) -> Router<SharedApp> {
-    crate::http::oauth::note_address(&app);
     router.layer(DefaultBodyLimit::disable()).layer(middleware::from_fn_with_state(app, guard))
 }
 

@@ -70,10 +70,15 @@ impl Item {
     }
 
     fn framed(&self, text: &str) -> String {
-        if self.body.contains_key(super::FRAMED) {
-            return text.to_string();
+        let shown = if self.body.contains_key(super::FRAMED) {
+            text.to_string()
+        } else {
+            super::frame_from(self.body.get("from").unwrap_or(&Value::Null), self.trust(), text)
+        };
+        match self.body.get(super::NOTE).and_then(Value::as_str) {
+            Some(note) => format!("{shown}\n\n{note}"),
+            None => shown,
         }
-        super::frame_from(self.body.get("from").unwrap_or(&Value::Null), self.trust(), text)
     }
 
     /// Text below owner level that someone other than `reader` wrote.

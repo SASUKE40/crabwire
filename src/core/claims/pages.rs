@@ -2,11 +2,8 @@
 
 use super::*;
 use crate::http::{
-    guard,
-    login::{
-        Client,
-        page::{esc, page},
-    },
+    guard::{self, escape},
+    login::Client,
 };
 use axum::{
     Json, Router,
@@ -17,6 +14,11 @@ use axum::{
     routing::get,
 };
 use std::collections::BTreeMap;
+
+/// A page with a form that posts back here.
+fn page(app: &SharedApp, status: StatusCode, title: &str, body: &str) -> Response {
+    guard::page(app, status, title, body, "'self'")
+}
 
 type Fields = BTreeMap<String, String>;
 
@@ -67,7 +69,7 @@ fn wrong_key() -> Error {
 fn form(link: &OpenLink, proof: &Proof, error: Option<&str>) -> String {
     let mut html = String::new();
     if let Some(error) = error {
-        html.push_str(&format!("<p class=\"error\" role=\"alert\">{}</p>", esc(error)));
+        html.push_str(&format!("<p class=\"error\" role=\"alert\">{}</p>", escape(error)));
     }
     html.push_str("<form method=\"post\" autocomplete=\"off\">");
     let single = link.fields.len() == 1;
@@ -96,7 +98,7 @@ fn form(link: &OpenLink, proof: &Proof, error: Option<&str>) -> String {
 }
 
 fn input(field: &Field, name: &str) -> String {
-    let (name, label) = (esc(name), esc(&field.label));
+    let (name, label) = (escape(name), escape(&field.label));
     let labelled = |control: String| format!("<label for=\"{name}\">{label}</label>{control}");
     let line = |attributes: &str| {
         labelled(format!(
@@ -135,7 +137,7 @@ fn refusal(app: &SharedApp, e: Error, json: bool) -> Response {
         "slow_down" => "Too many tries",
         _ => "Not allowed",
     };
-    page(app, status, title, &format!("<p>{}</p>", esc(&e.message)))
+    page(app, status, title, &format!("<p>{}</p>", escape(&e.message)))
 }
 
 async fn submit(State(app): State<SharedApp>, client: Client, Path(code): Path<String>, body: Bytes) -> Response {
@@ -228,7 +230,7 @@ async fn save(app: &SharedApp, client: &Client, code: &str, fields: &Fields, jso
         let body = Json(json!({"ok": true, "message": message}));
         return Ok(([(header::CACHE_CONTROL, "no-store")], body).into_response());
     }
-    let body = format!("<p>{}</p><p class=\"note\">You can close this page.</p>", esc(&message));
+    let body = format!("<p>{}</p><p class=\"note\">You can close this page.</p>", escape(&message));
     Ok(page(app, StatusCode::OK, "Done", &body))
 }
 
@@ -267,7 +269,7 @@ async fn reveal(app: &SharedApp, who: &str, code: &str, link: &OpenLink, json: b
     let mut body = String::new();
     for field in &link.fields {
         let value = internal_secret(app, &field.name).ok_or_else(unavailable)?;
-        body.push_str(&format!("<p>{}</p><pre><code>{}</code></pre>", esc(&field.label), esc(&value)));
+        body.push_str(&format!("<p>{}</p><pre><code>{}</code></pre>", escape(&field.label), escape(&value)));
     }
     if !redeem(app, code, link, &[])? {
         return Err(unavailable());

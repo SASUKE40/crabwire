@@ -1,8 +1,8 @@
 //! `send` and its relatives: resolving the target, checks, forwarding, and work from outside senders.
 
 use super::super::{
-    agents, audit, conversations, conversations::Conversation, files, files::FileRef, inbox, inbox::items, memory,
-    projects, routes, targets, targets::Address, wakes,
+    agents, audit, claims, conversations, conversations::Conversation, files, files::FileRef, inbox, inbox::items,
+    memory, projects, routes, targets, targets::Address, wakes,
 };
 use super::{Inbound, Mail, mail, mail::Links, subject, turns};
 use crate::{Error, Result, app::SharedApp, blocks::Outgoing, types::*};
@@ -621,6 +621,10 @@ pub(super) fn setup_test(app: &SharedApp, who: &Caller) -> Result<Value> {
     let mut out = Value::from(placed.result);
     bare_recipient(&mut out);
     out["next"] = "Find this test with inbox or get_message, then answer it: call reply with its handle.".into();
+    let secrets = claims::waiting_for(app, &who.agent)?;
+    if !secrets.is_empty() {
+        out["secrets"] = json!(secrets);
+    }
     Ok(out)
 }
 

@@ -168,9 +168,14 @@ pub struct Totals {
     /// Messages nobody picked up in time.
     pub stuck: u64,
 }
-pub fn totals(_app: &SharedApp) -> Result<Totals> {
-    Ok(Totals::default())
+pub fn totals(app: &SharedApp) -> Result<Totals> {
+    Ok(Totals {
+        paused: turns::pauses(app)?.len() as u64,
+        owner_pending: mail::owner_pending(app)?,
+        stuck: stuck::stuck_handles(app)?.len() as u64,
+    })
 }
+
 /// Retries queued owner messages; call after a route, mode or credential change.
 pub async fn flush_owner_queue(app: &SharedApp) {
     match mail::flush(app) {

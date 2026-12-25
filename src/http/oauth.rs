@@ -3,7 +3,7 @@
 use crate::{
     Error, Result,
     app::SharedApp,
-    core::{access, audit},
+    core::{access, status},
     http::guard::{self, ClientIp, PublicUrl, reply},
     types::{AuthKind, Caller},
     util,
@@ -38,7 +38,6 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS oauth_tokens_family ON oauth_tokens (family);
 CREATE INDEX IF NOT EXISTS oauth_tokens_client ON oauth_tokens (client_id);
-CREATE TABLE IF NOT EXISTS oauth_addresses (url TEXT PRIMARY KEY, left_at REAL NOT NULL) WITHOUT ROWID;
 ";
 
 const SCOPE: &str = "switchboard";
@@ -49,8 +48,6 @@ const REDIRECT_LIMITS: usize = 4096;
 pub struct State {
     /// Fetched metadata documents by client id, with the time of the fetch.
     documents: Mutex<HashMap<String, (f64, clients::Client)>>,
-    /// Primary address last compared with the stored one.
-    noted: Mutex<Option<String>>,
 }
 
 pub fn routes() -> Router<SharedApp> {
@@ -131,19 +128,8 @@ fn normal_resource(asked: &str) -> String {
 
 /// A token's audience: a configured resource, or the primary address of an earlier run that is still remembered.
 fn accepted_audience(app: &SharedApp, audience: &str) -> Result<bool> {
-    if known_resource(app, audience).is_some() {
-        return Ok(true);
-    }
-    let Some(base) = audience.strip_suffix("/mcp") else { return Ok(false) };
-    app.store.with(|c| {
-        let sql = "SELECT 1 FROM oauth_addresses WHERE url=?1 AND left_at>=?2";
-        Ok(c.query_row(sql, params![base, remembered_since(app)], |_| Ok(())).optional()?.is_some())
-    })
-}
-
-/// Addresses are kept a day longer than the longest-lived token that can name them.
-fn remembered_since(app: &SharedApp) -> f64 {
-    util::now() - refresh_ttl(app) - 86_400.0
+    Ok(known_resource(app, audience).is_some()
+        || status::earlier_addresses(app)?.iter().any(|base| resource(base) == audience))
 }
 
 fn access_ttl(app: &SharedApp) -> f64 {
@@ -153,51 +139,11 @@ fn refresh_ttl(app: &SharedApp) -> f64 {
     app.cfg.f64("auth.refresh_token_ttl", 2_592_000.0)
 }
 
-/// Remembers the primary address, and the previous one when it changed, so that tokens issued there keep working.
-pub fn note_address(app: &SharedApp) {
-    let Some(url) = app.cfg.public_url() else { return };
-    let mut noted = app.oauth.noted.lock().unwrap_or_else(|e| e.into_inner());
-    if noted.as_ref() == Some(&url) {
-        return;
-    }
-    match store_address(app, &url) {
-        Ok(previous) => {
-            if let Some(previous) = previous {
-                let entry = audit::Entry::by(&Caller::system("http"), "crabwire", "public_url_changed");
-                audit::record(app, entry.target(&url).outcome("ok", format!("was {previous}")));
-            }
-            *noted = Some(url);
-        }
-        Err(e) => tracing::error!("could not record the public address: {e}"),
-    }
-}
-
-/// Returns the address this one replaces.
-fn store_address(app: &SharedApp, url: &str) -> Result<Option<String>> {
-    let previous = app.store.kv_get("oauth", "address")?.filter(|p| p != url);
-    app.store.tx(|tx| {
-        tx.execute("DELETE FROM oauth_addresses WHERE url=?1 OR left_at<?2", params![url, remembered_since(app)])?;
-        if let Some(previous) = &previous {
-            tx.execute("INSERT OR REPLACE INTO oauth_addresses VALUES (?1,?2)", params![previous, util::now()])?;
-        }
-        Ok(())
-    })?;
-    app.store.kv_set("oauth", "address", url)?;
-    Ok(previous)
-}
-
-/// `(previous_url, current_url, clients)` after the public address changed. The clients still hold only tokens for
-/// an earlier address.
-pub fn address_change(app: &SharedApp) -> Result<Option<(String, String, Vec<String>)>> {
-    let previous: Option<String> = app.store.with(|c| {
-        let sql = "SELECT url FROM oauth_addresses WHERE left_at>=?1 ORDER BY left_at DESC LIMIT 1";
-        Ok(c.query_row(sql, [remembered_since(app)], |r| r.get(0)).optional()?)
-    })?;
-    let (Some(previous), Some(current)) = (previous, app.cfg.public_url()) else { return Ok(None) };
+/// Agents whose live tokens all name an earlier public address.
+pub fn agents_at_earlier_addresses(app: &SharedApp) -> Result<Vec<String>> {
     let bound: Vec<(String, String)> = app.store.with(|c| {
-        let mut q = c.prepare(
-            "SELECT DISTINCT agent, resource FROM oauth_tokens WHERE retired_at IS NULL AND expires_at>=?1 ORDER BY agent",
-        )?;
+        let sql = format!("SELECT DISTINCT agent, resource FROM oauth_tokens WHERE {LIVE} ORDER BY agent");
+        let mut q = c.prepare(&sql)?;
         let rows = q.query_map([util::now()], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     })?;
@@ -205,7 +151,7 @@ pub fn address_change(app: &SharedApp) -> Result<Option<(String, String, Vec<Str
     let mut agents: Vec<String> = stale.into_iter().map(|(agent, _)| agent).collect();
     agents.dedup();
     agents.retain(|a| !moved.iter().any(|(m, _)| m == a));
-    Ok(Some((previous, current, agents)))
+    Ok(agents)
 }
 
 // ---- What other modules ask ----
@@ -265,23 +211,6 @@ fn exists(app: &SharedApp, sql: &str, agent: &str, client_id: &str) -> Result<bo
     app.store.with(|c| Ok(c.query_row(sql, params![util::now(), agent, client_id], |_| Ok(())).optional()?.is_some()))
 }
 
-/// The agent name a client was given when the owner last approved it.
-pub fn agent_of(app: &SharedApp, client_id: &str) -> Result<Option<String>> {
-    app.store.with(|c| {
-        let sql = "SELECT agent FROM oauth_clients WHERE id=?1";
-        Ok(c.query_row(sql, [client_id], |r| r.get::<_, Option<String>>(0)).optional()?.flatten())
-    })
-}
-
-/// Every client that was ever approved, as `(client_id, agent)`. Naming uses it to keep names unique.
-pub fn named_clients(app: &SharedApp) -> Result<Vec<(String, String)>> {
-    app.store.with(|c| {
-        let mut q = c.prepare("SELECT id, agent FROM oauth_clients WHERE agent IS NOT NULL ORDER BY id")?;
-        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    })
-}
-
 /// Ends every grant of a client at once. False when it had none.
 pub fn revoke_client(app: &SharedApp, client_id: &str) -> Result<bool> {
     let agents = app.store.tx(|tx| {
@@ -290,11 +219,6 @@ pub fn revoke_client(app: &SharedApp, client_id: &str) -> Result<bool> {
     })?;
     tokens::announce(app, &agents);
     Ok(!agents.is_empty())
-}
-
-/// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]
