@@ -14,14 +14,15 @@ use std::sync::Arc;
 use tower::ServiceExt;
 
 pub const BASE: &str = "https://crabwire.example.com";
-/// An RSA key for these tests, made anew by every run.
-static RSA_PEM: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
-    let made = std::process::Command::new("openssl")
-        .args(["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"])
-        .output()
-        .expect("openssl makes the test key");
-    String::from_utf8(made.stdout).unwrap()
-});
+/// An RSA key for the tests, made anew by every run.
+pub static RSA_PEM: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| private_key(&["RSA", "-pkeyopt", "rsa_keygen_bits:2048"]));
+
+/// A new PKCS #8 key in PEM form; `kind` is the algorithm and its options.
+pub fn private_key(kind: &[&str]) -> String {
+    let made = std::process::Command::new("openssl").args(["genpkey", "-algorithm"]).args(kind).output();
+    String::from_utf8(made.expect("openssl makes the test keys").stdout).unwrap()
+}
 
 pub fn app(root: Value) -> SharedApp {
     App::for_tests(config::test_config(root))
