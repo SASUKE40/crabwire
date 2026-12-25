@@ -148,7 +148,8 @@ async fn inbound_webhooks(app: &SharedApp) -> Vec<String> {
     out
 }
 
-fn address_change(app: &SharedApp) -> Result<Option<Value>> {
+/// Who still uses the address from before the last change, for the owner.
+pub fn address_change(app: &SharedApp) -> Result<Option<Value>> {
     let current = app.cfg.public_url();
     let change = read::<AddressChange>(app, "address-change")?
         .filter(|c| c.at > oldest_address(app) && Some(&c.current_url) == current.as_ref());

@@ -110,18 +110,21 @@ pub enum Command {
     },
     /// Run the Claude Code channel on standard input and output
     Channel,
-    /// Save a backup
+    /// Save a backup. It holds all messages and secrets, so keep the file private
     Backup {
+        /// File to write (default: a new file in the data directory)
         #[arg(long)]
         out: Option<PathBuf>,
+        /// Also save the configuration and .env
         #[arg(long)]
         include_env: bool,
         #[command(flatten)]
         dir: Dir,
     },
-    /// Restore a backup
+    /// Restore a backup. Stop the server first
     Restore {
         file: PathBuf,
+        /// Replace the data that is there now
         #[arg(long)]
         force: bool,
         #[command(flatten)]
@@ -174,6 +177,7 @@ pub enum Command {
 pub enum ConfigCommand {
     /// Print a version 1 file as version 2
     Migrate {
+        /// Default: the file of the instance
         file: Option<PathBuf>,
         #[command(flatten)]
         dir: Dir,
@@ -182,12 +186,15 @@ pub enum ConfigCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum BlocksCommand {
+    /// Name, type, kind, levels out and in, and state of each block
     List(#[command(flatten)] Dir),
+    /// Print what a block can do
     Show {
         name: String,
         #[command(flatten)]
         dir: Dir,
     },
+    /// Say what a block still needs
     Check {
         name: Option<String>,
         #[command(flatten)]
@@ -201,7 +208,9 @@ pub enum RoutineCommand {
     Stuck(#[command(flatten)] Dir),
     /// Wake again
     Wake {
+        #[arg(required_unless_present = "stuck", conflicts_with = "stuck")]
         handle: Option<String>,
+        /// Every wake that failed
         #[arg(long)]
         stuck: bool,
         #[command(flatten)]

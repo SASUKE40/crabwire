@@ -48,12 +48,19 @@ impl App {
         let dir = cfg.data_dir();
         std::fs::create_dir_all(&dir)?;
         crate::util::restrict_dir(&dir)?;
+        crate::cli::backup::before_open(&cfg)?;
         let store = Store::open(&private_file(&dir.join(crate::config::DATABASE))?)?;
         let cfg = cfg.with_stored_blocks(&store)?;
         let sealer = Sealer::load_or_create(&dir.join("claim-key"))?;
         let file_sealer = Sealer::load_or_create(&dir.join("files-key"))?;
         core::status::opened(&store, &sealer)?;
         Self::assemble(cfg, store, sealer, file_sealer, BTreeMap::new())
+    }
+
+    /// An instance that leaves no files, for commands that look at one that never ran.
+    pub fn in_memory(cfg: Config) -> Result<SharedApp> {
+        let key = crate::util::random_bytes::<32>();
+        Self::assemble(cfg, Store::memory()?, Sealer::from_key(&key), Sealer::from_key(&key), BTreeMap::new())
     }
 
     /// In-memory instance for unit tests.
