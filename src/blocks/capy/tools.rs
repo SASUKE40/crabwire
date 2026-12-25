@@ -4,7 +4,6 @@ use super::{
     Hub, LINK_KEY,
     api::list,
     config::{Place, recognise},
-    directory::Captain,
     read::overview,
     store,
 };
@@ -12,7 +11,7 @@ use crate::{
     Error, Result,
     app::SharedApp,
     blocks::Reply,
-    core::{audit, conversations, inbox, messaging, projects, routes, targets},
+    core::{audit, conversations, inbox, messaging, projects, routes},
     types::*,
     util,
 };
@@ -126,7 +125,7 @@ impl Hub {
                 let a: DigestArgs = args(input)?;
                 let project = self.project_arg(app, who, a.project)?;
                 let captain = self.captain_or_routed(app, who, a.captain.as_deref(), project.as_deref()).await?;
-                self.check_captain(who, &captain)?;
+                self.check_limit(app, who, &Place::new("captain", &captain.id)).await?;
                 self.digest(app, &captain, MAX_DIGEST, MAX_WORKING).await?
             }
             "captains" => self.list_captains(app, who).await?,
@@ -187,25 +186,29 @@ impl Hub {
         Ok(Some(slug))
     }
 
-    fn check_captain(&self, who: &Caller, captain: &Captain) -> Result<()> {
-        match targets::allowed(who, &Place::new("captain", &captain.id).address(self.name()), &captain.slugs()) {
+    async fn check_limit(&self, app: &SharedApp, who: &Caller, place: &Place) -> Result<()> {
+        match self.is_in_limit(app, who, place).await {
             true => Ok(()),
-            false => Err(Error::forbidden("This key has no access to that Captain.")),
+            false => Err(Error::forbidden("This key has no access to that target.")),
         }
     }
 
     async fn list_captains(&self, app: &SharedApp, who: &Caller) -> Result<Value> {
         let routed = self.routed_places(app, who).await?;
         let captains = self.captains(app).await?;
-        let shown = captains.iter().filter(|c| self.check_captain(who, c).is_ok()).map(|c| {
-            json!({
+        let mut shown = vec![];
+        for c in captains.iter() {
+            if !self.is_in_limit(app, who, &Place::new("captain", &c.id)).await {
+                continue;
+            }
+            shown.push(json!({
                 "id": c.id, "name": c.name, "title": c.title,
                 "description": c.description.as_ref().map(|d| util::clip(d, 200)), "project_id": c.project_id,
                 "status": c.status, "crew": c.crew, "needs_you": c.needs_you,
                 "routed": routed.iter().any(|p| p.kind == "captain" && p.id == c.id),
-            })
-        });
-        Ok(json!({"captains": shown.collect::<Vec<_>>()}))
+            }));
+        }
+        Ok(json!({"captains": shown}))
     }
 
     async fn list_threads(&self, app: &SharedApp, who: &Caller, a: ListArgs) -> Result<Value> {
@@ -220,7 +223,7 @@ impl Hub {
             "delegated" => self.delegated(app, who, project.as_deref(), limit).await?,
             "captain" => {
                 let captain = self.captain_or_routed(app, who, a.captain.as_deref(), project.as_deref()).await?;
-                self.check_captain(who, &captain)?;
+                self.check_limit(app, who, &Place::new("captain", &captain.id)).await?;
                 if !who.owner {
                     self.check_routed(app, who, &Place::new("captain", &captain.id)).await?;
                 }
@@ -228,6 +231,7 @@ impl Hub {
             }
             "project" => {
                 let id = self.capy_project(app, who, project.as_deref())?;
+                self.check_limit(app, who, &Place::new("project", &id)).await?;
                 if !who.owner && project.is_none() {
                     self.check_routed(app, who, &Place::new("project", &id)).await?;
                 }

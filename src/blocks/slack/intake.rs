@@ -390,7 +390,7 @@ pub async fn slash(slack: &Arc<Slack>, app: &SharedApp, live: &Arc<Live>, payloa
     let (user, channel, trigger) = (text("user_id"), text("channel_id"), text("trigger_id"));
     let other_app = live.app_id().is_some_and(|id| !text("api_app_id").is_empty() && id != text("api_app_id"));
     let well_formed = is_user_id(user) && is_channel_id(channel) && !trigger.is_empty();
-    if text("team_id") != live.ws.team_id || other_app || !well_formed || !slack.is_new(trigger) {
+    if !live.ws.is_meant_by(payload) || other_app || !well_formed || !slack.is_new(trigger) {
         return;
     }
     live.note_event();

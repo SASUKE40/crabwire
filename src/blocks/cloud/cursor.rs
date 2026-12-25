@@ -3,7 +3,7 @@
 
 use super::{
     Cloud, answer, base,
-    http::{Fail, SMALL, call, id_of, unavailable, unclear},
+    http::{Fail, SMALL, call, failed, id_of, unavailable, unclear},
     is_waiting,
     keys::{self, Key},
     prompt,
@@ -181,6 +181,22 @@ enum Posted {
     Failed(i64, Fired),
 }
 
+const ARCHIVED: &str = "agent_archived";
+
+fn code_of(body: &Value) -> Option<&str> {
+    body["error"]["code"].as_str()
+}
+
+/// Why a conflict does not end by itself. Any other one means that Cursor is busy.
+fn lasting(body: &Value) -> Option<&'static str> {
+    match code_of(body)? {
+        ARCHIVED => Some("The chat is archived in Cursor."),
+        "project_archived" => Some("The project is archived in Cursor."),
+        "chat_limit_reached" => Some("The project has as many open chats as Cursor allows. Archive one there first."),
+        _ => None,
+    }
+}
+
 fn sender_of(wake: &Wake) -> &str {
     ["agent", "id", "label"].iter().find_map(|k| wake.from[*k].as_str()).unwrap_or_default()
 }
@@ -270,25 +286,33 @@ impl Cloud {
         }
         let Some(to) = find_lane(app, &self.cfg.name, lane)? else { return Ok(Posted::Waits) };
         let Some(key) = keys::load(app, &env(to.account.as_deref())) else {
-            return self.not_taken(app, &to, &run, unavailable()).await;
+            return self.not_taken(app, &to, &run, unavailable(), "Its API key is missing.").await;
         };
         set_state(app, run.seq, "posting")?;
         match self.post(app, &to, &key, &run).await {
             Ok((answer, hooked)) => self.accept(app, &to, &run, &answer, hooked).await,
-            Err(Fail::Status { status: 409, retry_after, .. }) => {
-                self.wait(app, run.seq, retry_after.unwrap_or(30.0))?;
-                Ok(Posted::Waits)
+            Err(Fail::Status { status: 409, retry_after, body }) => {
+                let why = match lasting(&body) {
+                    Some(why) => why,
+                    None if self.wait(app, &run, retry_after)? => return Ok(Posted::Waits),
+                    None => "Cursor was busy for 24 hours.",
+                };
+                self.not_taken(app, &to, &run, failed("http_refused"), why).await
             }
-            Err(e) => {
-                let fired = e.fired(true);
-                self.not_taken(app, &to, &run, fired).await
-            }
+            Err(e) => self.not_taken(app, &to, &run, e.fired(true), &e.message(TITLE)).await,
         }
     }
 
-    fn wait(&self, app: &SharedApp, seq: i64, pause: f64) -> Result<()> {
-        let sql = "UPDATE cursor_runs SET state='queued', next_at=?2 WHERE seq=?1";
-        execute(app, sql, params![seq, util::now() + pause.clamp(1.0, 3600.0)]).map(drop)
+    /// Leaves the message in the queue for another attempt. False when Cursor has refused it for 24 hours.
+    fn wait(&self, app: &SharedApp, run: &Run, asked: Option<f64>) -> Result<bool> {
+        let now = util::now();
+        let deadline = if run.deadline > 0.0 { run.deadline } else { now + LIFE_S };
+        if now >= deadline {
+            return Ok(false);
+        }
+        let sql = "UPDATE cursor_runs SET state='queued', next_at=?2, deadline=?3 WHERE seq=?1";
+        let next = now + asked.unwrap_or(30.0).clamp(1.0, 3600.0);
+        execute(app, sql, params![run.seq, next, deadline]).map(|_| true)
     }
 
     /// The request for one message, and whether a webhook will tell about its end.
@@ -312,6 +336,7 @@ impl Cloud {
             match self.send(app, key, run, &format!("agents/{agent}/runs"), body.clone()).await {
                 // The agent is gone, so the lane goes on with a new one.
                 Err(Fail::Status { status: 404 | 410, .. }) => {}
+                Err(Fail::Status { status: 409, body, .. }) if code_of(&body) == Some(ARCHIVED) => {}
                 done => return done.map(|answer| (answer, false)),
             }
         }
@@ -345,7 +370,7 @@ impl Cloud {
             .or_else(|| id_of(&answer["chat"]["id"]))
             .or_else(|| to.remote.clone());
         let (Some(id), Some(remote)) = (id_of(&started["id"]), remote) else {
-            return self.not_taken(app, to, run, unclear("provider_error")).await;
+            return self.not_taken(app, to, run, unclear("provider_error"), "").await;
         };
         let now = util::now();
         let pause = PAUSES[usize::from(hooked)].0;
@@ -361,13 +386,13 @@ impl Cloud {
         Ok(Posted::Done)
     }
 
-    /// Takes a message out of the queue. One that had been reported as waiting gets an answer that says so.
-    async fn not_taken(&self, app: &SharedApp, to: &Lane, run: &Run, fired: Fired) -> Result<Posted> {
+    /// Takes a message out of the queue. One that had been reported as waiting gets an answer that says so, and why.
+    async fn not_taken(&self, app: &SharedApp, to: &Lane, run: &Run, fired: Fired, why: &str) -> Result<Posted> {
         let waited = self.has_waited(app, run)?;
         if let Fired::Failed { permanent: false, retry_after, .. } = &fired
             && waited
+            && self.wait(app, run, *retry_after)?
         {
-            self.wait(app, run.seq, retry_after.unwrap_or(30.0))?;
             return Ok(Posted::Waits);
         }
         if matches!(fired, Fired::Failed { .. }) && !waited {
@@ -378,10 +403,10 @@ impl Cloud {
         set_state(app, run.seq, "done")?;
         if waited {
             let text = match &fired {
-                Fired::Ambiguous { .. } => UNCONFIRMED,
-                _ => "Cursor did not take this message, so nothing was started.",
+                Fired::Ambiguous { .. } => UNCONFIRMED.to_string(),
+                _ => format!("Cursor did not take this message, so nothing was started. {why}"),
             };
-            self.deliver(app, to, &run.handle, text, matches!(fired, Fired::Failed { .. })).await?;
+            self.deliver(app, to, &run.handle, &text, matches!(fired, Fired::Failed { .. })).await?;
         }
         Ok(Posted::Failed(run.seq, fired))
     }

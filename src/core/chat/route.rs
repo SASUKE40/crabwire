@@ -960,7 +960,6 @@ impl<'a> Turn<'a> {
         };
         if let Some(open) = open.as_ref().filter(|c| c.destination != "mailbox") {
             origin["handle"] = open.handle.as_str().into();
-            ports::set_origin(self.app, &open.handle, origin.clone())?;
             if outbox::follow_up(self.app, open, &inbound(&open.handle, &origin), recheck.clone()).await? {
                 self.note_conversation(&open.handle)?;
                 out.conversation = Some(open.handle.clone());

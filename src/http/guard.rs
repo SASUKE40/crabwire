@@ -342,7 +342,7 @@ fn capped(body: Body, limit: u64, oversized: Arc<AtomicBool>) -> Body {
 fn too_large(app: &SharedApp, ip: IpAddr, path: &str, limit: u64) -> Response {
     let text = format!("request bodies are limited to {limit} bytes");
     let action = match path {
-        p if p.starts_with("/hooks/") => Some("webhook"),
+        p if p.starts_with("/hooks/") || p == "/github/webhook" => Some("webhook"),
         p if p.starts_with("/companion/") => Some("companion_refused"),
         _ => None,
     };

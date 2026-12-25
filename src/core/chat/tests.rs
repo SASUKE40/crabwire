@@ -534,6 +534,30 @@ async fn a_failed_follow_up_is_handled_like_other_messages() {
 }
 
 #[tokio::test]
+async fn an_answer_stays_in_its_thread_until_a_follow_up_is_taken() {
+    let b = bench(Some("slack"), json!({"default_target": "atlas"}));
+    let first = b.say("OWNER", "one").await.conversation.unwrap();
+    let root = || b.fake(|f| f.conversations[&first].origin["root"].clone());
+    b.fake(|f| {
+        let c = f.conversations.get_mut(&first).unwrap();
+        (c.destination, c.status) = ("capy".into(), "working".into());
+    });
+
+    assert_ne!(b.say("OWNER", "two").await.conversation.as_ref(), Some(&first));
+    assert_eq!(root(), "m1", "work that takes no follow-ups");
+
+    let back = "UPDATE chat_rolling SET handle=?1 WHERE key NOT LIKE 'passive|%'";
+    b.app.store.with(|c| Ok(c.execute(back, [&first])?)).unwrap();
+    b.fake(|f| (f.takes_follow_ups, f.errors) = (true, vec![Error::conflict("still working")]));
+    assert_eq!(b.say("OWNER", "three").await.conversation.as_ref(), Some(&first));
+    assert_eq!(root(), "m1", "a follow-up that waits");
+    outbox::retry_at(&b.app, util::now() + 61.0).await.unwrap();
+    assert_eq!(root(), "m3");
+    b.say("OWNER", "four").await;
+    assert_eq!(root(), "m4");
+}
+
+#[tokio::test]
 async fn an_absent_target_is_announced_once() {
     let b = bench(None, json!({"default_target": "codex"}));
     b.fake(|f| f.result = json!({"waiting_for_connection": true}));

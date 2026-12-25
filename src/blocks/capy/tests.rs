@@ -662,6 +662,55 @@ async fn status_result_and_who_may_read() {
 }
 
 #[tokio::test]
+async fn a_target_limit_holds_for_raw_threads() {
+    let w = world().await;
+    routes::call(&w.app, &owner(), "routes_set", json!({"target": "capy:project:project_one", "agent": "codex"}))
+        .await
+        .unwrap();
+    let crew = json!({"title": "Crew", "status": "working", "captain": {"jamId": CAPTAIN, "name": "Ada"}});
+    w.fake.thread("jam_Crew1", crew);
+    w.fake.thread("jam_Work1", json!({"title": "Work", "status": "working", "projectId": "project_one"}));
+    let with = |targets: &[&str]| {
+        let mut who = agent("codex");
+        who.limits.targets = Some(targets.iter().map(|t| t.to_string()).collect());
+        who
+    };
+    let may = async |who: &Caller, id: &str| {
+        let mut seen = vec![];
+        for (tool, args) in [
+            ("capy_status", json!({"thread_id": id})),
+            ("capy_result", json!({"thread_id": id})),
+            ("capy_reply", json!({"thread_id": id, "text": "do it"})),
+        ] {
+            seen.push(w.tool(who, tool, args).await.map_or_else(|e| e.status, |_| 200));
+        }
+        seen
+    };
+    let (yes, no) = ([200; 3], [403; 3]);
+
+    let other = with(&["claude"]);
+    for id in [CAPTAIN, "jam_Crew1", "jam_Work1"] {
+        assert_eq!(may(&other, id).await, no, "{id}");
+    }
+    assert!(w.fake.seen(MESSAGE).is_empty());
+    for args in [json!({"scope": "captain", "captain": "ada"}), json!({"scope": "project"})] {
+        assert_eq!(w.tool(&other, "capy_list", args.clone()).await.unwrap_err().status, 403, "{args}");
+    }
+
+    // The Captain works in the project, but writing to it is no work in the project.
+    let project = with(&["capy:project:project_one"]);
+    assert_eq!((may(&project, "jam_Work1").await, may(&project, CAPTAIN).await), (yes.into(), no.into()));
+    for name in ["ada", "capy:captain:ada"] {
+        let captain = with(&[name]);
+        assert_eq!((may(&captain, CAPTAIN).await, may(&captain, "jam_Crew1").await), (yes.into(), yes.into()));
+        assert_eq!(may(&captain, "jam_Work1").await, no);
+        w.tool(&captain, "capy_captain_digest", json!({"captain": "ada"})).await.unwrap();
+        let shown = w.tool(&captain, "capy_captains", json!({})).await.unwrap();
+        assert_eq!(shown["captains"].as_array().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
 async fn lists_and_digests() {
     let w = world().await;
     let handle = w.task("claude", "x").await;

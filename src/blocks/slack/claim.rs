@@ -20,6 +20,7 @@ const PREFIXES: &[(&str, &[&str])] = &[(APP, &["xapp-"]), (BOT, &["xoxb-", "xoxe
 
 /// The account behind a bot or user token.
 struct Found {
+    /// As the settings have it when the workspace is connected already.
     team_id: String,
     team: String,
     user_id: String,
@@ -42,8 +43,10 @@ impl Slack {
     async fn whose(&self, app: &SharedApp, name: &str, token: &str) -> Result<Found> {
         let answer = self.api.call(app, token, "auth.test", &json!({})).await.map_err(|e| could_not_check(name, &e))?;
         let text = |key: &str| answer.body[key].as_str().unwrap_or_default().to_string();
+        let known = (self.live.values().filter(|live| live.ws.is_meant_by(&answer.body)))
+            .max_by_key(|live| live.ws.team_id == text("team_id"));
         let found = Found {
-            team_id: text("team_id"),
+            team_id: known.map_or_else(|| text("team_id"), |live| live.ws.team_id.clone()),
             team: text("team"),
             user_id: text("user_id"),
             is_bot: answer.body["bot_id"].is_string(),

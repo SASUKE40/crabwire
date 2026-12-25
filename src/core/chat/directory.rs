@@ -1,7 +1,7 @@
 //! Who can answer: the target list as chat sees it, and matching the names people type.
 
 use super::ports;
-use crate::{Result, app::SharedApp, config::BlockCfg, types::*};
+use crate::{Result, app::SharedApp, config::BlockCfg, core::targets, types::*};
 use std::collections::BTreeMap;
 
 /// Targets in rank order, with the block's own aliases.
@@ -33,6 +33,18 @@ impl Directory {
         let aliases = cfg.raw["target_aliases"].as_object().into_iter().flatten();
         let aliases = aliases.filter_map(|(k, v)| Some((k.to_lowercase(), v.as_str()?.to_lowercase()))).collect();
         Ok(Self { rows, aliases })
+    }
+
+    /// Only what the caller may know about.
+    pub fn shown_to(mut self, app: &SharedApp, who: &Caller) -> Result<Self> {
+        let mut rows = vec![];
+        for row in self.rows {
+            if targets::is_shown(app, who, &row)? {
+                rows.push(row);
+            }
+        }
+        self.rows = rows;
+        Ok(self)
     }
 
     /// Exact slug; the block's aliases win. The first row wins a contested slug.

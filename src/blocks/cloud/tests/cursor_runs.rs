@@ -20,9 +20,12 @@ async fn fake() -> Fake {
         let mut n = count.lock().unwrap();
         *n += 1;
         let made = json!({"id": format!("run{n}"), "agentId": "bc1"});
-        match state.lock().unwrap()["post"].as_u64() {
-            Some(status) => (status as u16, json!({})),
-            None => (200, json!({"run": made, "agent": {"id": "bc1"}})),
+        let refused = state.lock().unwrap()["post"].as_u64();
+        match refused {
+            Some(status) if state.lock().unwrap()["only"].as_str().is_none_or(|p| p == s.path) => {
+                (status as u16, json!({"error": {"code": state.lock().unwrap()["code"], "message": "s3cret words"}}))
+            }
+            _ => (200, json!({"run": made, "agent": {"id": "bc1"}})),
         }
     })
     .await;
@@ -109,6 +112,64 @@ async fn an_agent_that_is_busy_or_gone() {
     fake.says(json!({"post": 400}));
     let sent = wake_cursor(&app, &claude(), "One").await;
     assert_eq!((&sent["fired"], &sent["reason"]), (&json!(false), &json!("http_refused")));
+}
+
+#[tokio::test]
+async fn an_archived_agent_is_replaced() {
+    let fake = fake().await;
+    let (app, block) = fake.app(None);
+    wake_cursor(&app, &claude(), "One").await;
+    fake.says(json!({"status": "FINISHED", "result": "Done"}));
+    poll(&app, &block).await;
+    fake.says(json!({"status": "RUNNING", "post": 409, "code": "agent_archived", "only": "/agents/bc1/runs"}));
+    let sent = wake_cursor(&app, &claude(), "Two").await;
+    assert!(sent["fired"] == true && !sent["note"].as_str().unwrap().contains("earlier"), "{sent}");
+    let paths: Vec<String> = fake.posts().into_iter().map(|s| s.path).collect();
+    assert_eq!(paths, ["/agents", "/agents/bc1/runs", "/agents"]);
+}
+
+#[tokio::test]
+async fn a_lasting_conflict_is_no_reason_to_wait() {
+    for (code, why) in [
+        ("project_archived", "project is archived"),
+        ("agent_archived", "chat is archived"),
+        ("chat_limit_reached", "open chats"),
+    ] {
+        let fake = fake().await;
+        let (app, block) = fake.app(Some(PROJECT));
+        wake_cursor(&app, &claude(), "One").await;
+        let second = handle_of(&wake_cursor(&app, &claude(), "Two").await);
+        fake.says(json!({"status": "FINISHED", "result": "Done", "post": 409, "code": code}));
+        poll(&app, &block).await;
+        let all = answers(&app, &second);
+        assert!(all.len() == 1 && all[0].1.contains(why) && !all[0].1.contains("words"), "{code}: {all:?}");
+        let third = wake_cursor(&app, &claude(), "Three").await;
+        assert_eq!((&third["fired"], &third["reason"]), (&json!(false), &json!("http_refused")), "{code}");
+        let posts = fake.posts().len();
+        poll(&app, &block).await;
+        assert_eq!(fake.posts().len(), posts, "{code}");
+    }
+}
+
+#[tokio::test]
+async fn waiting_for_a_busy_agent_ends() {
+    for (status, code) in [(409, "agent_busy"), (409, "something_new"), (429, "rate_limit_exceeded")] {
+        let fake = fake().await;
+        let (app, block) = fake.app(None);
+        wake_cursor(&app, &claude(), "One").await;
+        let handle = handle_of(&wake_cursor(&app, &claude(), "Two").await);
+        fake.says(json!({"status": "FINISHED", "result": "Done", "post": status, "code": code}));
+        for _ in 0..3 {
+            poll(&app, &block).await;
+        }
+        assert_eq!((fake.posts().len(), answers(&app, &handle).len()), (4, 0), "{code}");
+        app.store.with(|c| Ok(c.execute("UPDATE cursor_runs SET deadline=1 WHERE state='queued'", [])?)).unwrap();
+        poll(&app, &block).await;
+        let all = answers(&app, &handle);
+        assert!(all.len() == 1 && all[0].1.contains("nothing was started"), "{code}: {all:?}");
+        poll(&app, &block).await;
+        assert_eq!(fake.posts().len(), 5, "{code}");
+    }
 }
 
 #[tokio::test]

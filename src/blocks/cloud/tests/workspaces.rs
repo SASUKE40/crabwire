@@ -173,6 +173,32 @@ async fn failures_and_the_deadline() {
 }
 
 #[tokio::test]
+async fn a_session_that_stopped_is_reported_with_its_reason() {
+    for (state, reason) in [
+        (json!({"status": "error", "errorMessage": "No credit s3cret", "lastError": "E_CREDIT"}), Some("No credit")),
+        (json!({"status": "error", "lastError": "Model is gone", "lastErrorAt": "2026-01-01"}), Some("Model is gone")),
+        (json!({"status": "error", "lastError": {"message": "Bad key", "retryable": false}}), Some("Bad key")),
+        (json!({"status": "error"}), Some("no reason given")),
+        (json!({"status": "error", "lastError": {"message": "Overloaded", "retryable": true}}), None),
+        (json!({"status": "working", "lastError": "An older one"}), None),
+    ] {
+        let fake = fake().await;
+        let (app, block) = fake.app();
+        let handle = handle_of(&send(&app, &claude(), "conductor-docs", "Write").await);
+        fake.says("/sessions/s9/status", 200, state.clone());
+        follow(&app, &block).await;
+        let all = answers(&app, &handle);
+        match reason {
+            Some(reason) => {
+                assert_eq!(status(&app, &handle), "failed", "{state}");
+                assert!(all.len() == 1 && all[0].1.contains(reason) && !all[0].1.contains("s3cret"), "{all:?}");
+            }
+            None => assert_eq!((status(&app, &handle).as_str(), all.len()), ("delivered", 0), "{state}"),
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_rate_limit_stops_every_call() {
     let fake = fake().await;
     let (app, block) = fake.app();

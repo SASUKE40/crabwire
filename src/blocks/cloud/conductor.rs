@@ -423,9 +423,11 @@ impl Conductor {
             return Ok(None);
         }
         let found = last_answer(&self.transcript(app, run).await?);
-        if found.is_none() && status == Some("error") && state["lastError"]["retryable"] == false {
-            let said = ["userMessage", "message"].iter().find_map(|k| state["lastError"][*k].as_str());
-            let said = text::field(state["errorMessage"].as_str().or(said).unwrap_or("no reason given"));
+        let last = &state["lastError"];
+        if found.is_none() && status == Some("error") && last["retryable"] != true {
+            let said = [&state["errorMessage"], last, &last["userMessage"], &last["message"]];
+            let said = said.into_iter().filter_map(Value::as_str).find(|s| !s.trim().is_empty());
+            let said = text::field(said.unwrap_or("no reason given"));
             return Err(Ended::Session(format!("The Conductor session stopped: {}", util::clip(&said, 200))));
         }
         Ok(found)

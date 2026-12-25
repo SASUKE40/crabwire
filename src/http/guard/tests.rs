@@ -179,6 +179,16 @@ fn audited(app: &SharedApp) -> Vec<(String, String)> {
 }
 
 #[tokio::test]
+async fn a_large_github_delivery_leaves_a_trace() {
+    let app = app(json!({}));
+    let r = crate::http::router(app.clone());
+    let large = Request::post("/github/webhook").header("content-length", "99999999").body(Body::empty()).unwrap();
+    assert_eq!(send(&r, large).await.0, 413);
+    let rows = audited(&app);
+    assert!(rows.len() == 1 && rows[0].0 == "/github/webhook" && rows[0].1.contains("limited to"), "{rows:?}");
+}
+
+#[tokio::test]
 async fn made_up_paths_do_not_fill_the_audit_log() {
     let app = app(json!({}));
     let r = crate::http::router(app.clone());

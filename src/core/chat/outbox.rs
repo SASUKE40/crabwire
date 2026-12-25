@@ -126,7 +126,7 @@ pub async fn dispatch(app: &SharedApp, message: Inbound, recheck: Recheck) -> Re
 }
 
 /// Passes a message on to open work, and keeps it after a failure as [`dispatch`] does. False when that work takes no
-/// follow-ups.
+/// follow-ups. Answers go to the place of the message only once the work has taken it.
 pub async fn follow_up(app: &SharedApp, open: &Conversation, message: &Inbound, recheck: Recheck) -> Result<bool> {
     let done = ports::follow_up(app, open, &message.text, &message.files).await;
     if matches!(done, Ok(false)) {
@@ -134,7 +134,10 @@ pub async fn follow_up(app: &SharedApp, open: &Conversation, message: &Inbound, 
     }
     let stored = Stored::new(message, recheck);
     match done {
-        Ok(_) => routed(app, &stored, &open.handle),
+        Ok(_) => {
+            ports::set_origin(app, &open.handle, message.origin.clone())?;
+            routed(app, &stored, &open.handle);
+        }
         Err(e) => {
             undelivered(app, &stored, &open.handle, FOLLOW_UP, &e)?;
         }
@@ -281,6 +284,7 @@ async fn send_again(app: &SharedApp, stored: &mut Stored, row: &Waiting) -> Resu
         if let Some(open) = ports::conversation(app, &row.handle)?.filter(|c| !wakes::is_finished(&c.status))
             && ports::follow_up(app, &open, &message.text, &message.files).await?
         {
+            ports::set_origin(app, &row.handle, message.origin)?;
             return Ok(row.handle.clone());
         }
         let handle = conversations::new_handle();

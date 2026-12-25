@@ -105,7 +105,7 @@ async fn session(slack: &Arc<Slack>, app: &SharedApp, live: &Arc<Live>) -> Resul
 
 pub async fn receive(slack: &Arc<Slack>, app: &SharedApp, live: &Arc<Live>, kind: &str, payload: Value) {
     match kind {
-        "events_api" if payload["team_id"] == live.ws.team_id.as_str() => {
+        "events_api" if live.ws.is_meant_by(&payload) => {
             live.note_event();
             let event = &payload["event"];
             match event["type"].as_str() {

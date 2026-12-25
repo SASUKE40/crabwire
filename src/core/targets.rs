@@ -370,6 +370,11 @@ fn is_hidden(app: &SharedApp, who: &Caller, row: &Target) -> Result<bool> {
     project.map_or(Ok(false), |p| projects::hidden(app, who, p))
 }
 
+/// Whether the list of targets shows this row to the caller.
+pub fn is_shown(app: &SharedApp, who: &Caller, row: &Target) -> Result<bool> {
+    Ok(allowed(who, &row.address, &row.slugs) && !is_hidden(app, who, row)?)
+}
+
 fn no_target(to: &str) -> Error {
     Error::not_found(format!(
         "Nothing is called '{to}'. Call targets() to see the choices, or use an address such as agent:claude or \
@@ -609,8 +614,7 @@ async fn list(app: &SharedApp, who: &Caller, a: ListArgs) -> Result<Value> {
         if block.as_ref().is_none_or(|b| *b == row.block)
             && kind.as_ref().is_none_or(|k| *k == row.kind)
             && query.as_ref().is_none_or(fits)
-            && allowed(who, &row.address, &row.slugs)
-            && !is_hidden(app, who, &row)?
+            && is_shown(app, who, &row)?
         {
             row.extra.remove("senders");
             out.push(row);

@@ -314,7 +314,8 @@ async fn check(app: &SharedApp, who: &Caller, address: &Address, project: Option
     Ok(())
 }
 
-async fn target_allowed(app: &SharedApp, who: &Caller, allowed: &[String], address: &Address) -> bool {
+/// Whether an entry of a key's target limit names this address, also by slug or alias.
+pub async fn target_allowed(app: &SharedApp, who: &Caller, allowed: &[String], address: &Address) -> bool {
     let full = address.text();
     let bare = full.strip_prefix("agent:").unwrap_or(&full);
     if allowed.iter().any(|a| a == "*" || a.eq_ignore_ascii_case(&full) || a.eq_ignore_ascii_case(bare)) {

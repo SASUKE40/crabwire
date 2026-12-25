@@ -269,6 +269,14 @@ impl Workspace {
     pub fn has_bot(&self) -> bool {
         self.accounts.contains_key(&Identity::Bot)
     }
+    /// Whether something from Slack belongs here: to this team, or to a team of the organisation when `team_id` is the
+    /// id of one (`E...`).
+    pub fn is_meant_by(&self, payload: &Value) -> bool {
+        let team = [&payload["team_id"], &payload["team"]["id"]];
+        let organisation =
+            [&payload["enterprise_id"], &payload["enterprise"]["id"], &payload["authorizations"][0]["enterprise_id"]];
+        team.into_iter().chain(organisation).any(|id| *id == self.team_id.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

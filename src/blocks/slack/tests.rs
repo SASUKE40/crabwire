@@ -4,7 +4,7 @@ use super::{config::Identity, workspace::Live, *};
 use crate::{
     app::App,
     config::test_config,
-    core::{audit, claims, inbox, messaging, notices},
+    core::{audit, claims, inbox, messaging, notices, projects},
 };
 use axum::{
     Form,
@@ -354,6 +354,45 @@ async fn own_posts_and_other_teams_are_ignored() {
     assert_eq!(events[0]["user_name"], "Helper");
 }
 
+#[tokio::test]
+async fn an_organisation_id_covers_its_workspaces() {
+    let b = unconnected(json!({"workspaces": {"acme": {"team_id": "E1ORG"}}})).await;
+    let account = json!({"team_id": "T1AA", "enterprise_id": "E1ORG", "user_id": "UBOT", "bot_id": "BBOT"});
+    b.fake.answer("auth.test", 200, account);
+    b.slack.connect(&b.app, b.live(), Identity::Bot).await.unwrap();
+    let event = |ts: &str| message("UOWNER", CHANNEL, ts, "<@UBOT> hello");
+    let by_grant = json!([{"team_id": "T1AA", "enterprise_id": "E1ORG"}]);
+    for payload in [
+        json!({"team_id": "T1AA", "enterprise_id": "E1ORG", "event": event("1700000000.000001")}),
+        json!({"team_id": "T9XX", "authorizations": by_grant, "event": event("1700000000.000002")}),
+        json!({"team_id": "T1AA", "enterprise_id": "E2ORG", "event": event("1700000000.000003")}),
+        json!({"team_id": "T1AA", "event": event("1700000000.000004")}),
+    ] {
+        b.receive("events_api", payload).await;
+    }
+    assert_eq!(b.events().await.len(), 2);
+
+    let command = json!({"command": "/crabwire", "team_id": "T1AA", "enterprise_id": "E1ORG", "user_id": "UOWNER",
+                         "channel_id": CHANNEL, "text": "who", "trigger_id": "t1",
+                         "response_url": b.fake.url("/commands/x")});
+    b.receive("slash_commands", command).await;
+    assert_eq!(b.fake.hooks("/commands/x").len(), 1);
+
+    let id = b.pending("hello").await;
+    let click = |enterprise: &str| {
+        json!({"type": "block_actions", "team": {"id": "T1AA"}, "enterprise": {"id": enterprise},
+               "user": {"id": "UOWNER"}, "response_url": b.fake.url("/actions/x"),
+               "actions": [{"action_id": "switchboard_reject", "value": id}]})
+    };
+    b.receive("interactive", click("E2ORG")).await;
+    assert_eq!(b.status(&id).await, "pending");
+    b.receive("interactive", click("E1ORG")).await;
+    assert_eq!(b.status(&id).await, "rejected");
+
+    b.fake.answer("auth.test", 200, json!({"team_id": "T1AA", "enterprise_id": "E1ORG", "user_id": "UOWNER"}));
+    b.slack.check_claim(&b.app, &json!({"values": {"SLACK_USER_TOKEN": "xoxp-9"}})).await.unwrap();
+}
+
 /// Another block that waits for the answers of one bot.
 #[derive(Default)]
 struct Waiting(Mutex<Vec<(String, Value)>>);
@@ -623,6 +662,42 @@ async fn reads_have_the_documented_shape() {
     assert_eq!((&found[0]["text"], &found[0]["channel_name"]), (&json!("found it"), &json!("dev")));
     let targets = b.claude("slack_targets", json!({})).await.unwrap();
     assert_eq!(targets["defaults"], json!({"acme": "claude"}));
+}
+
+#[tokio::test]
+async fn targets_are_shown_only_to_those_who_may_know_them() {
+    let b = bench(json!({
+        "target_aliases": {"merger": "project:secret-merger", "helper": "agent:claude"},
+        "agents": {"codex": {"workspaces": {"acme": ["bot"]}}},
+        "workspaces": {"acme": {"default_target": "secret-merger"}},
+    }))
+    .await;
+    let owner = Caller::system("test");
+    projects::create(&b.app, &owner, "secret-merger", "Secret Merger", "", Value::Null, true).unwrap();
+    for tool in ["slack_targets", "slack_personas"] {
+        let e = b.call(&agent("nogrant"), tool, json!({})).await.unwrap_err();
+        assert!(e.message.contains("no Slack access"), "{tool}: {e}");
+    }
+
+    let shown = b.call(&owner, "slack_targets", json!({})).await.unwrap();
+    assert!(shown["targets"].as_array().unwrap().iter().any(|t| t["address"] == "project:secret-merger"));
+    assert_eq!(
+        (&shown["defaults"]["acme"], &shown["aliases"]["merger"]),
+        (&json!("secret-merger"), &json!("project:secret-merger"))
+    );
+    let codex = Caller { trust: Trust::Agent, ..agent("codex") };
+    let shown = b.call(&codex, "slack_targets", json!({})).await.unwrap();
+    assert!(!shown.to_string().to_lowercase().contains("merger"), "{shown}");
+    assert_eq!(shown["aliases"], json!({"helper": "agent:claude"}));
+
+    let mut limited = codex;
+    limited.limits.targets = Some(vec!["agent:claude".into()]);
+    let shown = b.call(&limited, "slack_targets", json!({})).await.unwrap();
+    let rows: Vec<&Value> = shown["targets"].as_array().unwrap().iter().map(|t| &t["address"]).collect();
+    assert_eq!(rows, ["agent:claude"]);
+    let shown = b.call(&limited, "slack_personas", json!({})).await.unwrap();
+    let ids: Vec<&Value> = shown["personas"].as_array().unwrap().iter().map(|p| &p["id"]).collect();
+    assert_eq!((ids, &shown["default_for_agent"]), (vec![&json!("claude"), &json!("codex")], &json!("codex")));
 }
 
 // ---- The write gate ----

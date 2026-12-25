@@ -19,6 +19,7 @@ mod turns;
 pub use mail::{MAX_TEXT, owner_pending};
 pub use presence::State;
 pub(crate) use presence::{Channel, Reading};
+pub use sending::target_allowed;
 pub use stuck::stuck_handles;
 pub use turns::{count_turn, pauses, resume, turn_cap};
 

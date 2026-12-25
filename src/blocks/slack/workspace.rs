@@ -435,8 +435,7 @@ impl Slack {
         let limits = Limits { timeout: Duration::from_secs(15), ..Limits::default() };
         let Answer { body, scopes } = self.api.call_with(app, &token, "auth.test", &json!({}), limits).await?;
         let text = |key: &str| body[key].as_str().filter(|s| !s.is_empty()).map(str::to_string);
-        let team = [text("team_id"), text("enterprise_id")];
-        if !team.iter().flatten().any(|t| *t == live.ws.team_id) {
+        if !live.ws.is_meant_by(&body) {
             return Err(Failure::Refused("wrong_team"));
         }
         let bot_id = text("bot_id");

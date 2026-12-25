@@ -183,7 +183,7 @@ impl Slack {
             "slack_watched" => self.watched(app, who, args["workspace"].as_str().unwrap_or_default()).await?,
             "slack_events" => self.events(app, who, crate::types::args(args)?)?,
             "slack_personas" => self.list_personas(app, who).await?,
-            "slack_targets" => self.list_targets(app, args["refresh"] == true).await?,
+            "slack_targets" => self.list_targets(app, who, args["refresh"] == true).await?,
             "slack_wait" => {
                 let wait = json!({"timeout_s": args["timeout_s"], "project": args["project"], "block": self.cfg.name});
                 return inbox::call(app, who, "wait", wait).await;
@@ -213,7 +213,7 @@ impl Slack {
     }
 
     /// Workspaces a caller may use: one, or all when `label` is empty.
-    fn granted_live(&self, who: &Caller, label: &str) -> Result<Vec<&Arc<Live>>> {
+    pub(super) fn granted_live(&self, who: &Caller, label: &str) -> Result<Vec<&Arc<Live>>> {
         let all: Vec<_> = self.live.values().filter(|live| !self.granted(who, live).is_empty()).collect();
         if all.is_empty() && !is_owner(who) {
             return Err(self.no_access(who));
@@ -391,30 +391,35 @@ impl Slack {
         Ok(rows.into())
     }
 
-    async fn list_targets(&self, app: &SharedApp, refresh: bool) -> Result<Value> {
+    async fn list_targets(&self, app: &SharedApp, who: &Caller, refresh: bool) -> Result<Value> {
+        let granted = self.granted_live(who, "")?;
         if refresh {
             self.refresh_targets(app).await;
         }
-        let dir = chat::Directory::load(app, &self.cfg).await?;
+        let dir = chat::Directory::load(app, &self.cfg).await?.shown_to(app, who)?;
+        // An alias or default that leads to something hidden would give it away.
+        let shown = |target: &str| is_owner(who) || dir.lookup(target).is_some();
         let rows: Vec<Value> = (dir.rows.iter())
             .map(|t| {
                 json!({"slug": chat::slug_of(t), "kind": t.kind, "id": t.id, "name": chat::display(t),
                        "persona": t.persona, "address": t.address, "project": t.project})
             })
             .collect();
-        let of = |f: fn(&Live) -> Value| -> Map<String, Value> {
-            self.live.values().map(|live| (live.label().to_string(), f(live))).collect()
+        let of = |f: &dyn Fn(&Live) -> Value| -> Map<String, Value> {
+            granted.iter().map(|live| (live.label().to_string(), f(live))).collect()
         };
+        let default = |live: &Live| json!(live.ws.space.default_target.as_deref().filter(|t| shown(t)));
         let mut aliases: Map<String, Value> = self.cfg.raw["target_aliases"].as_object().cloned().unwrap_or_default();
         for row in targets::aliases(app)? {
             let name = row["alias"].as_str().unwrap_or_default().to_string();
             aliases.entry(name).or_insert_with(|| row["target"].clone());
         }
+        aliases.retain(|_, target| shown(target.as_str().unwrap_or_default()));
         let (at, error) = lock(&self.refreshed).clone();
         Ok(json!({
-            "targets": rows, "defaults": of(|live| json!(live.ws.space.default_target)), "aliases": aliases,
+            "targets": rows, "defaults": of(&default), "aliases": aliases,
             "refreshed_at": at.map(util::iso), "error": error, "refresh_health": self.refresh.json(),
-            "poll_health": of(|live| live.poll.json()), "usage": USAGE,
+            "poll_health": of(&|live| live.poll.json()), "usage": USAGE,
         }))
     }
 

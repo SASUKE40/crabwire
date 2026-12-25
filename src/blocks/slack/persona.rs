@@ -171,7 +171,12 @@ impl Slack {
 
     /// Body of `slack_personas`.
     pub async fn list_personas(&self, app: &SharedApp, who: &Caller) -> Result<Value> {
+        self.granted_live(who, "")?;
         let dir = Directory::load(app, &self.cfg).await?;
+        // A key's target limit does not hide the agent from itself.
+        let own = dir.rows.iter().find(|t| t.block == "agent" && t.id == who.agent).cloned();
+        let mut dir = dir.shown_to(app, who)?;
+        dir.rows.extend(own);
         let grant = self.set.agents.get(&who.agent).cloned().unwrap_or_default();
         let personas = self.personas(&dir);
         let default = grant.persona.clone().or_else(|| personas.contains_key(&who.agent).then(|| who.agent.clone()));

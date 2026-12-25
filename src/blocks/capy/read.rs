@@ -5,7 +5,7 @@ use crate::{
     Error, Result,
     app::SharedApp,
     blocks::Reply,
-    core::{conversations, inbox, projects, routes},
+    core::{conversations, inbox, messaging, projects, routes, targets},
     types::*,
     util,
 };
@@ -152,13 +152,20 @@ impl Hub {
                 return Ok(Access { thread: id.into(), follow: Some(follow) });
             }
         }
+        let refused =
+            || Error::forbidden("You can use only Capy threads that you started or that a route of yours leads to.");
+        // A Captain's own thread also belongs to its project, which does not open the Captain to a limited key.
+        if who.limits.targets.is_some()
+            && self.captains(app).await?.iter().any(|c| c.id == id)
+            && !self.is_in_limit(app, who, &Place::new("captain", id)).await
+        {
+            return Err(refused());
+        }
         let routed = self.routed_places(app, who).await?;
         let named = |kind: &str, id: &str| routed.iter().any(|p| p.kind == kind && p.id == id);
         if named("thread", id) || named("captain", id) {
             return Ok(Access { thread: id.into(), follow: None });
         }
-        let refused =
-            || Error::forbidden("You can use only Capy threads that you started or that a route of yours leads to.");
         if !routed.iter().any(|p| p.kind != "thread") {
             return Err(refused());
         }
@@ -176,7 +183,14 @@ impl Hub {
         Err(refused())
     }
 
-    /// Targets of the routes that can apply to the caller, with Captains by id.
+    /// Whether the target limit of the caller's key covers a place.
+    pub async fn is_in_limit(&self, app: &SharedApp, who: &Caller, place: &Place) -> bool {
+        let Some(limit) = &who.limits.targets else { return true };
+        let (block, kind, id) = (self.name().into(), place.kind.clone(), place.id.clone());
+        messaging::target_allowed(app, who, limit, &targets::Address::Block { block, kind, id }).await
+    }
+
+    /// Targets of the routes that can apply to the caller and that its key may use, with Captains by id.
     pub async fn routed_places(&self, app: &SharedApp, who: &Caller) -> Result<Vec<Place>> {
         let mut places = vec![];
         for route in routes::list(app)? {
@@ -193,14 +207,18 @@ impl Hub {
             places.extend(place_of(&route));
         }
         places.extend(self.settings.default_route.as_ref().map(|(p, _)| p.clone()));
-        for place in &mut places {
+        let mut usable = vec![];
+        for mut place in places {
             if place.kind == "captain"
                 && let Ok(captain) = self.captain(app, &place.id).await
             {
                 place.id = captain.id;
             }
+            if self.is_in_limit(app, who, &place).await {
+                usable.push(place);
+            }
         }
-        Ok(places)
+        Ok(usable)
     }
 
     /// Where the routes send this agent's work for a project, else the block's own default.

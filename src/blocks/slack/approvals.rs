@@ -335,7 +335,7 @@ fn ending(request: &Request) -> String {
 
 /// A click on one of the buttons.
 pub async fn clicked(slack: &Arc<Slack>, app: &SharedApp, live: &Arc<Live>, payload: &Value) {
-    if payload["team"]["id"] != live.ws.team_id.as_str() {
+    if !live.ws.is_meant_by(payload) {
         return;
     }
     let user = payload["user"]["id"].as_str().unwrap_or_default();
