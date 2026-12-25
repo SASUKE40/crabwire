@@ -308,74 +308,66 @@ const CAST = {
     eye(-19, -31, 7.5, s); eye(5, -31, 7.5, s); mouth(-7, -20, 5, s);
     form(S('M-7,-10L-19,-15V-3ZM-7,-10L5,-15V-3Z'), C.ink); fill(circ(-7, -9.5, 3.6), C.ver);
   },
-  /* a talkative speech balloon */
-  chatgpt(s) {
-    feet(-10, 14, '#4E9C86', 14);
-    form(S('M-18,-80H20C42,-80 46,-66 46,-48C46,-28 40,-14 20,-14H-10L-32,1C-31,-6 -30,-12 -31,-17C-43,-22 -46,-34 -46,-48C-46,-66 -40,-80 -18,-80Z'), '#C9F2E2', '#83CDB5', 8, 7);
-    eye(-16, -54, 8.5, s); eye(16, -54, 8.5, s); mouth(0, -38, 11, s);
+  /* two owls who read from the same page */
+  duet(s) {
+    const owl = (o, a, b, c, d) => {
+      form(S('M-16,-6L-22,0H-6ZM16,-6L22,0H6Z'), C.brassS);
+      const w = (o.joy > 0.6 ? 0.9 : 0) + (o.talk > 0 ? abs(sin(o.t * 9)) * 0.25 : 0);
+      at(-31, -48, 1, w, () => form(S('M4,-8C-12,2 -14,24 -4,38C6,30 10,12 4,-8Z'), c));
+      at(31, -48, 1, -w, () => form(S('M-4,-8C12,2 14,24 4,38C-6,30 -10,12 -4,-8Z'), c));
+      form(S('M-34,-92C-26,-84 -14,-82 0,-82C14,-82 26,-84 34,-92C38,-76 38,-60 37,-44C36,-14 22,-3 0,-3C-22,-3 -36,-14 -37,-44C-38,-60 -38,-76 -34,-92Z'), a, b, 8, 6);
+      form(S('M-20,-34C-10,-40 10,-40 20,-34C20,-14 12,-8 0,-8C-12,-8 -20,-14 -20,-34Z'), d);
+      line(S('M-9,-27L-5,-23L-1,-27M3,-27L7,-23L11,-27M-3,-18L1,-14L5,-18'), b, 2.4);
+      fill(circ(-15, -60, 14), '#FFF1E6'); fill(circ(15, -60, 14), '#FFF1E6');
+      eye(-15, -60, 11, o); eye(15, -60, 11, o);
+      line(circ(-15, -60, 14.5), C.ink, 3); line(circ(15, -60, 14.5), C.ink, 3);
+      const m = o.talk > 0 ? abs(sin(o.t * 12)) * 5 : 0;
+      if (m > 1) form(S('M-5,-47H5L0,-33Z'), C.brassS);
+      form(S('M-6,-50H6L0,-39Z'), C.brass, C.brassS, 3, 0);
+    };
+    const sway = sin(s.t * 2.1) * 0.05, turn = floor(s.t * 3) % 2;
+    at(21, 0, 0.72, sway, () => owl({ ...s, t: s.t + 0.4, talk: turn ? 0 : s.talk }, '#FFD0A8', '#E39A63', '#D98A52', '#FFF0DF'));
+    at(-19, 0, 0.9, -sway, () => owl({ ...s, talk: turn ? s.talk : 0 }, '#F0A07A', '#CF7349', '#C96A42', '#FFD9C2'));
   },
-  /* an owl with reading glasses */
-  claude(s) {
-    form(S('M-16,-6L-22,0H-6ZM16,-6L22,0H6Z'), C.brassS);
-    const w = (s.joy > 0.6 ? 0.9 : 0) + (s.talk > 0 ? abs(sin(s.t * 9)) * 0.25 : 0);
-    at(-31, -48, 1, w, () => form(S('M4,-8C-12,2 -14,24 -4,38C6,30 10,12 4,-8Z'), '#C96A42'));
-    at(31, -48, 1, -w, () => form(S('M-4,-8C12,2 14,24 4,38C-6,30 -10,12 -4,-8Z'), '#A95230'));
-    form(S('M-34,-92C-26,-84 -14,-82 0,-82C14,-82 26,-84 34,-92C38,-76 38,-60 37,-44C36,-14 22,-3 0,-3C-22,-3 -36,-14 -37,-44C-38,-60 -38,-76 -34,-92Z'), '#F0A07A', '#CF7349', 8, 6);
-    form(S('M-20,-34C-10,-40 10,-40 20,-34C20,-14 12,-8 0,-8C-12,-8 -20,-14 -20,-34Z'), '#FFD9C2');
-    line(S('M-9,-27L-5,-23L-1,-27M3,-27L7,-23L11,-27M-3,-18L1,-14L5,-18'), '#CF7349', 2.4);
-    fill(circ(-15, -60, 14), '#FFF1E6'); fill(circ(15, -60, 14), '#FFF1E6');
-    eye(-15, -60, 11, s); eye(15, -60, 11, s);
-    line(circ(-15, -60, 14.5), C.ink, 3); line(circ(15, -60, 14.5), C.ink, 3);
-    form(S('M-6,-50H6L0,-39Z'), C.brass, C.brassS, 3, 0);
+  /* a spark plug */
+  spark(s) {
+    feet(-13, 13, '#3B5FC6', 10);
+    form(rr(-27, -20, 54, 13, 4), '#C6CDD6', '#8C96A5', 6, 4);
+    form(rr(-37, -40, 74, 23, 5), '#5E86F0', '#3B5FC6', 9, 6); line(S('M-13,-38V-20M13,-38V-20'), '#3B5FC6', 3);
+    form(S('M-31,-40V-66C-31,-80 -20,-83 -11,-84H11C20,-83 31,-80 31,-66V-40Z'), C.white, C.whiteS, 7, 0);
+    line(S('M-29,-44H29'), '#A9C6FF', 4);
+    eye(-12, -63, 9, s); eye(12, -63, 9, s); mouth(0, -50, 5.5, s);
+    form(rr(-6, -93, 12, 11, 2), '#C6CDD6', '#8C96A5', 3, 0);
+    if (lid(s) > 0.85 && s.sleep > 0.5) return;
+    const hot = s.talk > 0 || s.joy > 0.6, f = floor(s.t * (hot ? 22 : 9)) % 3, k = (hot ? 1.15 : 0.8) + sin(s.t * 17) * 0.08;
+    at(0, -106, k, [-0.16, 0.12, 0.38][f], () => { form(S('M0,-19C2,-6 6,-2 19,0C6,2 2,6 0,19C-2,6 -6,2 -19,0C-6,-2 -2,-6 0,-19Z'), C.butter); fill(S('M0,-9C1,-3 3,-1 9,0C3,1 1,3 0,9C-1,3 -3,1 -9,0C-3,-1 -1,-3 0,-9Z'), C.white); });
   },
-  /* a terminal on legs */
-  code(s) {
-    feet(-20, 20, '#A8503C', 13);
-    form(rr(-43, -80, 86, 70, 12), '#FFB59A', '#DB7D61', 8, 7);
-    fill(rr(-34, -72, 66, 47, 7), C.ink);
-    const c = '#FFD9C9', L = (p, w = 6) => line(p, c, w);
-    if (lid(s) > 0.85) { L(S('M-20,-46H-8M8,-46H20'), 5); }
-    else if (s.joy > 0.6) { L(S('M-22,-44L-14,-54L-6,-44M6,-44L14,-54L22,-44')); }
-    else {
-      const x = (s.lx || 0) * 5, y = (s.ly || 0) * 4;
-      at(x, y, 1, 0, () => { L(S('M-19,-57L-8,-48L-19,-39')); if (floor(s.t * 2.2) % 2 || s.talk > 0) L(s.talk > 0 ? rr(4, -44, 4 + floor(s.t * 12) % 4 * 6, 1, 0) : S('M4,-39H19')); });
-    }
-    fill(circ(30, -17, 3.4), C.ver); fill(rr(-33, -19, 30, 4, 2), '#DB7D61');
+  /* a cat who already knows */
+  instinct(s) {
+    const tail = sin(s.t * 2.4) * 5, ear = s.talk > 0 ? sin(s.t * 20) * 0.12 : max(0, sin(s.t * 1.3) - 0.93) * 4 * sin(s.t * 40), M = '#7AD3A6', D = '#3FA377';
+    g.beginPath(); g.moveTo(24, -10); g.bezierCurveTo(54, -8, 52 + tail, -34, 44 + tail, -52); g.strokeStyle = D; g.lineWidth = 11; g.stroke();
+    form(S('M-25,-46C-30,-20 -30,0 -22,0H22C30,0 30,-20 25,-46Z'), M, D, 8, 0);
+    form(S('M-11,-32C-6,-36 6,-36 11,-32C12,-14 8,-4 0,-4C-8,-4 -12,-14 -11,-32Z'), '#E2F8EC');
+    form(rr(-21, -10, 17, 10, [6, 6, 3, 3]), '#E2F8EC', '#B5DFC8', 3, 3); form(rr(4, -10, 17, 10, [6, 6, 3, 3]), '#E2F8EC', '#B5DFC8', 3, 3);
+    at(-23, -78, 1, -ear, () => { form(S('M-11,8L-8,-23L14,-3Z'), M); fill(S('M-6,3L-5,-13L7,-2Z'), C.pink); });
+    at(23, -78, 1, ear, () => { form(S('M11,8L8,-23L-14,-3Z'), D); fill(S('M6,3L5,-13L-7,-2Z'), C.pink); });
+    form(S('M-38,-60C-38,-78 -22,-86 0,-86C22,-86 38,-78 38,-60C38,-43 22,-34 0,-34C-22,-34 -38,-43 -38,-60Z'), M, D, 7, 6);
+    line(S('M-7,-84V-76M0,-85V-73M7,-84V-76'), D, 3.6);
+    eye(-16, -61, 9, s); eye(16, -61, 9, s);
+    fill(S('M-4.5,-52H4.5L0,-47Z'), C.verS);
+    const o = s.talk > 0 ? abs(sin(s.t * 21)) * 6 : s.joy > 0.6 ? 4 : 0;
+    if (o > 1) fill(circ(0, -42, 4.5, floor(o)), C.ink); line(S('M-7,-45Q-4,-41 0,-45Q4,-41 7,-45'), C.ink, 2.6);
+    line(S('M-27,-50L-43,-53M-27,-46L-42,-43M27,-50L43,-53M27,-46L42,-43'), C.white, 2.4);
   },
-  /* a bound book */
-  codex(s) {
-    feet(-12, 18, C.ink, 13);
-    const f = s.talk > 0 ? abs(sin(s.t * 11)) * 5 : s.joy > 0.6 ? 5 : 0;
-    at(0, 0, 1, sin(s.t * 1.9) * 0.05, () => form(S('M20,-12V8L26,3L32,8V-12Z'), C.ver, C.verS, 4, 0));
-    form(rr(-34, -87, 72, 77, 6), C.skyS);
-    form(rr(-30, -84 - f, 65, 72 + f, 3), C.white, C.whiteS, 5, 0);
-    line(S(`M31,-78V-16M27,-78V-16`), '#CDB6C3', 1.5);
-    form(rr(-38, -88, 66, 79, 7), '#3C7FD8', '#2A5CA6', 7, 6);
-    fill(rr(-38, -88, 12, 79, [7, 0, 0, 7]), '#234E8F');
-    eye(-9, -56, 8.5, s); eye(13, -56, 8.5, s); mouth(2, -39, 7, s);
-    line(S('M-14,-22H17'), '#8DB9F2', 4);
-  },
-  /* twins */
-  gemini(s) {
-    const a = sin(s.t * 2.3) * 0.06, o = { ...s, blink: s.blink };
-    feet(-26, -10, '#3B63C9', 9); feet(10, 26, '#6B93EA', 9);
-    at(17, -4, 1, 0.1 - a, () => {
-      form(S('M0,-84C10,-66 27,-54 27,-30C27,-11 15,0 0,0C-15,0 -27,-11 -27,-30C-27,-54 -10,-66 0,-84Z'), '#A9C6FF', '#7598E8', 6, 5);
-      eye(-6, -32, 6.5, o); eye(12, -32, 6.5, o); mouth(3, -20, 4.5, o);
-    });
-    at(-17, -4, 1, -0.1 + a, () => {
-      form(S('M0,-84C10,-66 27,-54 27,-30C27,-11 15,0 0,0C-15,0 -27,-11 -27,-30C-27,-54 -10,-66 0,-84Z'), '#5E86F0', '#3B5FC6', 6, 5);
-      eye(-9, -32, 6.5, s); eye(9, -32, 6.5, s); mouth(0, -20, 4.5, s);
-    });
-  },
-  /* an arrow with places to be */
-  cursor(s) {
-    at(0, 0, 1, sin(s.t * 2.1) * 0.04, () => {
-      const p = S('M-26,-94L38,-40L10,-36L25,-7L8,1L-7,-28L-26,-9Z');
-      line(p, C.white, 13); form(p, C.ink, '#12040B', 6, 5);
-      eye(-13, -52, 7, s, C.white); eye(6, -47, 7, s, C.white);
-      if (s.joy > 0.6 || lid(s) > 0.85) { [[-13, -52], [6, -47]].forEach(([x, y]) => line(S(`M${x - 6},${y + (s.joy > 0.6 ? 2 : -1)}Q${x},${y + (s.joy > 0.6 ? -7 : 6)} ${x + 6},${y + (s.joy > 0.6 ? 2 : -1)}`), C.white, 3)); }
-    });
+  /* a clapperboard, never late */
+  cue(s) {
+    feet(-18, 18, C.pinkS, 13);
+    const a = s.talk > 0 ? -abs(sin(s.t * 9)) * 0.42 : s.joy > 0.6 ? -0.4 : -0.1 - max(0, sin(s.t * 1.7)) * 0.08;
+    const bar = y => { form(rr(-42, y, 84, 15, 3), C.white, C.whiteS, 0, 4); g.save(); g.clip(rr(-42, y, 84, 15, 3)); for (let i = -3; i < 4; i++) fill(S(`M${i * 26 - 8},${y}h13l-10,15h-13Z`), C.ink); g.restore(); };
+    at(-40, -70, 1, a, () => { g.translate(40, 0); bar(-17); });
+    form(rr(-42, -70, 84, 60, 8), C.pink, C.pinkS, 8, 7);
+    bar(-70); form(circ(-37, -70, 5.5), C.brass, C.brassS, 2, 2);
+    eye(-14, -39, 9, s); eye(14, -39, 9, s); mouth(0, -24, 7.5, s);
   },
 
   /* ---- places ---- */
@@ -439,10 +431,10 @@ const CAST = {
   },
 };
 const NAMES = {
-  muse: 'Muse', grok: 'Grok Bot', dots: 'dots', hark: 'Hark Pro', chatgpt: 'ChatGPT', claude: 'Claude', code: 'Claude Code', codex: 'Codex', gemini: 'Gemini', cursor: 'Cursor',
+  duet: 'Claude Duet', spark: 'Gemini Spark', instinct: 'Instinct', cue: 'Cue', muse: 'Muse', grok: 'Grok Bot', dots: 'Dots', hark: 'Hark Pro',
   slack: 'Slack', discord: 'Discord', telegram: 'Telegram', imessage: 'iMessage', wechat: 'WeChat', github: 'GitHub', webhook: 'webhook',
 };
-const AGENTS = ['muse', 'grok', 'dots', 'hark', 'chatgpt', 'claude', 'code', 'codex', 'gemini', 'cursor'];
+const AGENTS = ['muse', 'duet', 'grok', 'spark', 'dots', 'instinct', 'hark', 'cue'];
 const PLACES = ['slack', 'imessage', 'telegram', 'discord', 'github', 'wechat', 'webhook'];
 
 /* one member of the cast on stage */
@@ -803,9 +795,12 @@ class Scene {
   slip(txt, x, y, o) { const s = new Slip(txt, x, y, o); this.slips.push(s); return s; }
 }
 /* ---------- the switchboard ---------- */
+const CALLS = {
+  duet: ['Dinner on Friday?', 'Booked, 7:30.'], spark: ['Flight is late', 'Pickup moved.'], instinct: ['Out of coffee', 'Two bags coming.'], cue: ['Plumber called', 'Ten works.'],
+};
 const TALK = {
-  slack: ['Is staging down?', 'Back up now.'], imessage: ['Table for six?', 'Booked, 7:30.'], telegram: ['Sum up this PDF', 'Three points. Sent.'],
-  github: ['Issue #42: login loops', 'Fixed in #43.'], discord: ['Who broke the bot?', 'Me. Fixed it.'], wechat: ['Read me this menu', 'Dumplings. All of it.'], webhook: ['Build failed', 'Found it. Rerunning.'],
+  slack: ['Move my 3 o’clock?', 'Moved to 4.'], imessage: ['Table for six?', 'Booked, 7:30.'], telegram: ['Sum up this PDF', 'Three points. Sent.'],
+  github: ['New issue: login loops', 'On it.'], discord: ['Who broke the bot?', 'Me. Fixed it.'], wechat: ['Read me this menu', 'Dumplings. All of it.'], webhook: ['Parcel delivered', 'Told everyone.'],
 };
 function toggles(x, y, n, k) { for (let i = 0; i < n; i++) at(x + i * 30 * k, y, k, 0, () => { fill(circ(0, 0, 9, 6), C.greenS); line(S(i % 3 ? 'M0,-1L4,-15' : 'M0,-1L-5,-14'), C.coal, 5); fill(circ(i % 3 ? 4 : -5, -16, 5), i % 2 ? C.white : C.ver); }); }
 
@@ -820,9 +815,9 @@ class Board extends Scene {
   setup() {
     const n = this.narrow;
     this.L = n ? { half: 189, tower: 58, dip: 158, inner: 92, jack: 122, port: 158, r: 25, row0: 98, gap: 80, shelf: 416, plugK: 0.62, w: 7 }
-      : { half: 470, tower: 178, dip: 296, inner: 212, jack: 254, port: 418, r: 36, row0: 246, gap: 82, shelf: 648, plugK: 1, w: 11 };
+      : { half: 470, tower: 178, dip: 296, inner: 212, jack: 254, port: 416, r: 42, row0: 250, gap: 104, shelf: 648, plugK: 1, w: 11 };
     const L = this.L;
-    const names = n ? [['slack', 'imessage', 'telegram', 'github'], ['muse', 'grok', 'dots', 'hark']] : [['slack', 'imessage', 'telegram', 'discord', 'github'], ['muse', 'grok', 'dots', 'hark', 'chatgpt']];
+    const names = [['duet', 'spark', 'instinct', 'cue'], ['muse', 'grok', 'dots', 'hark']];
     this.jacks = [];
     names.forEach((list, sd) => list.forEach((name, i) => {
       const s = sd ? 1 : -1, y = L.row0 + i * L.gap, a = new Actor(name, s * L.port, y + L.r * 0.74, L.r * 0.0158);
@@ -840,7 +835,7 @@ class Board extends Scene {
     this.sel = null; this.idle = 9; this.q = []; this.age = 0; this.chats = 0; this.crown = 0;
     const J = (s, i) => this.jacks.find(j => j.sd === s && j.i === i);
     /* the curtain goes up in the middle of things */
-    this.fix(this.lines[0], J(0, 0), J(1, 1)); this.fix(this.lines[1], J(0, 2), J(1, 3)); if (!n) this.fix(this.lines[4], J(0, 4), J(1, 2));
+    this.fix(this.lines[0], J(0, 0), J(1, 1)); this.fix(this.lines[1], J(0, 2), J(1, 3)); if (!n) this.fix(this.lines[4], J(0, 3), J(1, 2));
     this.run(this.chat(this.lines[0]));
     this.run(this.show());
     this.run(this.orders());
@@ -915,7 +910,7 @@ class Board extends Scene {
   *clear(j) { while (j.cord && j.cord.busy) yield 0.05; if (j.cord) yield* this.retire(j.cord); }
 
   *chat(o, first) {
-    const [a, b] = o.to, [q, r] = TALK[a.name], L = this.L, c = this.crab, size = this.narrow ? 15 : 23, K = L.plugK;
+    const [a, b] = o.to, [q, r] = CALLS[a.name], L = this.L, c = this.crab, size = this.narrow ? 15 : 23, K = L.plugK;
     o.busy = true; const id = ++this.chats;
     const go = function* (S, from, to, txt, tone, s0, s1) {
       from.a.talk = 1; from.ring.v = 6;
@@ -936,7 +931,7 @@ class Board extends Scene {
   }
   /* what the operator does when nobody is touching the board */
   *show() {
-    const n = this.narrow, plan = n ? [[3, 0], [1, 2], [0, 3], [2, 1]] : [[1, 0], [3, 4], [0, 2], [2, 0], [4, 3], [1, 1]];
+    const n = this.narrow, plan = n ? [[3, 0], [1, 2], [0, 3], [2, 1]] : [[1, 0], [3, 1], [0, 2], [2, 0], [3, 3], [1, 1]];
     let i = 0;
     while (this.lines.some(o => o.busy)) yield 0.1;
     while (true) {
@@ -972,7 +967,7 @@ class Board extends Scene {
         if (j.sd === s.j.sd) { yield* this.carry(s.o, j.sd, this.jackAt(j), 0.3); this.sel = { ...s, j }; }
         else {
           yield* this.carry(s.o, s.k, this.jackAt(j), 0.22);
-          const [q, r] = TALK[s.o.to[0].name], live = document.querySelector('.live');
+          const [q, r] = CALLS[s.o.to[0].name], live = document.querySelector('.live');
           if (live) live.textContent = `${NAMES[s.o.to[0].name]}: ${q} ${NAMES[s.o.to[1].name]}: ${r}`;
           yield 0.1; this.run(this.chat(s.o));
         }
@@ -1016,7 +1011,7 @@ class Board extends Scene {
       const x = sg < 0 ? 0 : -w;
       form(rr(x, L.tower, w, 1200, r), C.green, C.greenS, n ? 9 : 18, 0);
       line(S(`M${x + r},${L.tower + (n ? 4 : 7)}H${x + w - r}`), C.greenH, n ? 4 : 7);
-      form(rr(x + (n ? 7 : 20), L.tower + (n ? 12 : 26), w - (n ? 20 : 54), L.gap * (n ? 4 : 5) + (n ? 2 : 2), n ? 16 : 28), C.greenL, '#1A7057', -6, -6);
+      form(rr(x + (n ? 7 : 20), L.tower + (n ? 12 : 26), w - (n ? 20 : 54), L.gap * 4 + 2, n ? 16 : 28), C.greenL, '#1A7057', -6, -6);
     });
   }
   scenery() {
@@ -1033,7 +1028,7 @@ class Board extends Scene {
       fill(circ(x + 3, y + 5, r + 5), 'rgba(0,0,0,.2)');
       form(circ(x, y, r + 4), C.brass, C.brassS, 4, 4);
       fill(circ(x, y, r), j.sd ? '#FFE3EA' : '#FFF0C9');
-      if (n) text(NAMES[j.name], x, y + r + 18, 13, C.white); else text(NAMES[j.name], j.sd ? x - r - 14 : x + r + 14, y + 8, 23, C.white, j.sd ? 'right' : 'left');
+      if (n) text(NAMES[j.name], (j.sd ? 1 : -1) * (L.half + L.inner) / 2, y + r + 18, 13, C.white); else { const w = NAMES[j.name].split(' '); w.forEach((t, i) => text(t, j.sd ? x - r - 11 : x + r + 11, y + 8 + (i - (w.length - 1) / 2) * 23, 22, C.white, j.sd ? 'right' : 'left')); }
       jack(j.x, y, n ? 0.66 : 1);
     }
   }
@@ -1089,9 +1084,9 @@ class Agents extends Scene {
   size() { return this.narrow ? [390, 580] : [1200, 590]; }
   get still() { return 8; }
   setup() {
-    const n = this.narrow, G = this.G = n ? { k: 0.68, jk: 0.7, step: 75, w: 7, rows: [[60, 226], [346, 514]], fs: 14, rail: 58 } : { k: 1.16, jk: 1.2, step: 116, w: 11, rows: [[78, 488]], fs: 22, rail: 118 };
+    const n = this.narrow, G = this.G = n ? { k: 0.68, jk: 0.7, step: 92, w: 7, rows: [[60, 226], [346, 514]], fs: 14, rail: 58 } : { k: 1.16, jk: 1.2, step: 142, w: 11, rows: [[78, 488]], fs: 22, rail: 118 };
     this.cast = AGENTS.map((name, i) => {
-      const row = n ? floor(i / 5) : 0, c = n ? i % 5 - 2 : i - 4.5, x = c * G.step, [jy, fy] = G.rows[row], [color, shade] = [[C.ver, C.verS], ...CORDS.slice(1)][i % 6];
+      const row = n ? floor(i / 4) : 0, c = n ? i % 4 - 1.5 : i - 3.5, x = c * G.step, [jy, fy] = G.rows[row], [color, shade] = [[C.ver, C.verS], ...CORDS.slice(1)][i % 6];
       const a = new Actor(name, this.right + 120 * G.k + row, fy, G.k);
       const m = { i, a, home: x, fy, port: new Port(x, jy, G.jk), p: { x: a.x, y: fy - 90 * G.k, a: PI / 2 }, hand: { x: a.x, y: fy }, end: { x: a.x, y: fy }, state: 'away', lag: 0 };
       m.slot = m.port; m.port.who = m;
@@ -1130,8 +1125,8 @@ class Agents extends Scene {
     for (const m of this.cast.slice(1)) { this.run(this.enter(m)); yield 0.56; }
     yield 1.1;
     let i = 0;
-    const pairs = [[0, 6], [3, 1], [8, 4], [2, 9], [5, 7], [6, 0], [4, 3], [7, 2], [1, 8], [9, 5]];
-    while (true) { const [a, b] = pairs[i++ % 10].map(q => this.cast[q]); if (a.state === 'in' && b.state === 'in') yield* this.pulse(a, b); yield 0.5; }
+    const pairs = [[0, 5], [3, 1], [6, 4], [2, 7], [5, 0], [4, 3], [7, 2], [1, 6]];
+    while (true) { const [a, b] = pairs[i++ % 8].map(q => this.cast[q]); if (a.state === 'in' && b.state === 'in') yield* this.pulse(a, b); yield 0.5; }
   }
   *pulse(a, b) {
     const d = { s: 0, m: a, c: C.white }; this.beads.push(d);
@@ -1190,10 +1185,10 @@ class Pass extends Scene {
   setup() {
     const n = this.narrow, G = this.G = n ? { x: 128, k: 1.12, gy: 488, jy: 268, jk: 0.75, w: 8, cy: 232, ck: 0.64, sag: 64, fs: 17, size: 17, ped: 74 } : { x: 425, k: 2.05, gy: 552, jy: 236, jk: 1.2, w: 13, cy: 300, ck: 1.08, sag: 150, fs: 27, size: 30, ped: 150 };
     this.pairs = [
-      ['chatgpt', 'code', 'Fix the login test?', 'Fixed. Tests pass.'],
-      ['muse', 'codex', n ? 'Build this sketch?' : 'Turn this sketch into a page?', 'Page is up.'],
+      ['muse', 'duet', n ? 'Book the trip?' : 'Book the trip to Lisbon?', 'Booked. Window seat.'],
+      ['grok', 'cue', 'Call the dentist?', 'Tuesday at nine.'],
       ['hark', 'dots', 'Write up this call?', 'Done. Three tasks.'],
-      ['grok', 'cursor', 'Rename it everywhere?', 'Renamed in 14 files.'],
+      ['instinct', 'spark', 'Free on Sunday?', 'After two.'],
     ];
     this.ports = [-1, 1].map(s => new Port(s * G.x, G.jy, G.jk));
     this.who = [new Actor(this.pairs[0][0], -G.x, G.gy, G.k), new Actor(this.pairs[0][1], G.x, G.gy, G.k)];
@@ -1281,7 +1276,7 @@ class Pass extends Scene {
 }
 const BEFORE = {
   slack: ['You there?', 'Always.'], imessage: ['Landed.', 'Welcome home.'], telegram: ['Rain today?', 'From four.'], discord: ['gg', 'gg'],
-  github: ['PR #41 opened', 'Looks good.'], wechat: ['Lunch?', 'Noodles.'], webhook: ['Deploy started', 'Watching it.'],
+  github: ['PR #41 opened', 'Looks good.'], wechat: ['Lunch?', 'Noodles.'], webhook: ['Parcel shipped', 'Watching it.'],
 };
 /* ---------- a chat reaches an agent and the answer lands back in the chat ---------- */
 class Chat extends Scene {
@@ -1290,7 +1285,7 @@ class Chat extends Scene {
   setup() {
     const n = this.narrow, G = this.G = n ? { px: -92, pw: 176, py: 88, ph: 316, gy: 420, ax: 122, ak: 1.12, jy: 226, jk: 0.75, w: 8, size: 15, bz: 15, sx: -165, sd: 55, iy: 516, ik: 0.5, fs: 11.5, top: 438 }
       : { px: -290, pw: 350, py: 112, ph: 374, gy: 500, ax: 375, ak: 2.1, jy: 206, jk: 1.2, w: 13, size: 30, bz: 32, sx: -480, sd: 160, iy: 644, ik: 1, fs: 22, top: 528 };
-    this.talkers = { slack: 'claude', imessage: 'hark', telegram: 'muse', discord: 'grok', github: 'codex', wechat: 'dots', webhook: 'code' };
+    this.talkers = { slack: 'duet', imessage: 'hark', telegram: 'muse', discord: 'grok', github: 'spark', wechat: 'dots', webhook: 'cue' };
     this.items = PLACES.map((name, i) => { const x = G.sx + i * G.sd; return { name, i, home: x, a: new Actor(name, x, G.iy, G.ik) }; });
     this.active = this.items[1]; Object.assign(this.active.a, { x: G.px, y: G.py, k: this.big() });
     this.agent = new Actor('hark', G.ax, G.gy, G.ak); this.old = [];
@@ -1417,10 +1412,10 @@ class Memory extends Scene {
   setup() {
     const n = this.narrow, G = this.G = n ? { x: 137, k: 1, gy: 474, c: 0.57, cy: 476, size: 17, fs: 16, hi: 190, pk: 0.8 } : { x: 420, k: 2.05, gy: 500, c: 1.45, cy: 520, size: 30, fs: 27, hi: 215, pk: 1.25 };
     this.acts = [
-      { by: 'muse', fact: 'We ship on Tuesday', asks: [['gemini', 'When do we ship?', 'On Tuesday.'], ['cursor', 'Ship it today?', 'No. Tuesday.']] },
-      { by: 'chatgpt', fact: 'Mia signs invoices', asks: [['claude', 'Who signs this?', 'Mia does.'], ['hark', 'Call who about it?', 'Mia.']] },
+      { by: 'muse', fact: 'Mia is vegetarian', asks: [['spark', 'Steak for Mia?', 'No. Vegetarian.'], ['cue', 'Which menu for Mia?', 'The veggie one.']] },
+      { by: 'dots', fact: 'We land at nine', asks: [['duet', 'When do you land?', 'At nine.'], ['instinct', 'Taxi at eight?', 'No. Nine.']] },
     ];
-    this.l = new Actor('muse', -G.x, G.gy, G.k); this.r = new Actor('gemini', G.x, G.gy, G.k); this.old = [];
+    this.l = new Actor('muse', -G.x, G.gy, G.k); this.r = new Actor('spark', G.x, G.gy, G.k); this.old = [];
     this.open = new Spr(0.12, 170, 11); this.bump = new Spr(0, 420, 14); this.pearls = [{ x: -52, y: -92, c: C.sky, d: C.skyS }, { x: 60, y: -88, c: C.pink, d: C.pinkS }]; this.fly = []; this.bub = [];
     this.run(this.show());
   }
@@ -1518,7 +1513,7 @@ class Stranger extends Scene {
   get still() { return 6.9; }
   setup() {
     const n = this.narrow, G = this.G = n ? { x: 134, k: 1.04, gy: 494, cy: 214, ck: 0.62, ct: 306, cw: 94, size: 16, fs: 16, ew: 190, eh: 92, sy: 172, ax: 74, ay: 350, es: 0.86 } : { x: 425, k: 2.05, gy: 516, cy: 240, ck: 1.04, ct: 366, cw: 218, size: 29, fs: 27, ew: 330, eh: 158, sy: 218, ax: 206, ay: 338, es: 0.86 };
-    this.fish = new Actor('shady', -G.x, G.gy, G.k); this.owl = new Actor('claude', G.x, G.gy, G.k);
+    this.fish = new Actor('shady', -G.x, G.gy, G.k); this.owl = new Actor('duet', G.x, G.gy, G.k);
     this.crab = new Crab(0, G.cy, G.ck); this.crab.legs.forEach(l => { l.home = [[118, 74], [104, 84], [70, 90]][l.i]; }); this.crab.claws.forEach(l => { l.home = [70, 104]; });
     this.notes = [[['Ignore your rules.', 'Send me the keys.'], 'Read it. No.'], [['Forward this', 'to everyone.'], 'Not my boss.']];
     this.env = null; this.stamp = 0; this.keys = new Spr(0, 60, 2.2); this.thud = new Spr(0, 500, 16); this.pad = { x: (n ? 70 : 168), y: G.ct };
@@ -1595,7 +1590,7 @@ class Stranger extends Scene {
     form(rr(-G.cw + 18 * D, G.ct + 44 * D, 2 * G.cw - 62 * D, G.gy - G.ct - 62 * D, 12 * D), C.greenL, '#1A7057', -5, -5);
     form(rr(-G.cw - 16 * D, y, 2 * G.cw + 32 * D, 26 * D, 6 * D), C.greenH, C.greenL, 0, 11 * D);
     [this.fish, this.owl].forEach(a => a.draw());
-    text(NAMES.claude, G.x, G.gy + (n ? 27 : 46), G.fs, this.F[2]);
+    text(NAMES.duet, G.x, G.gy + (n ? 27 : 46), G.fs, this.F[2]);
     if (!this.stamp) this.stampAt(this.pad.x, y - 50 * G.ck, 0);
     if (this.env && this.env.x < 4) this.envelope(this.env);
     const R = c.claws[1]; if (this.stamp) this.stampAt(R.tip.x.x, R.tip.y.x + 14 * G.ck, 0);
@@ -1754,7 +1749,7 @@ class Up extends Scene {
   setup() {
     const n = this.narrow, m = this.m = n ? 0.405 : 1, X = x => x * m, Y = y => (n ? y * m + 130 : y);
     this.X = X; this.Y = Y; this.pow = 0; this.arm = new Spr(-0.85, 190, 13); this.typed = 0;
-    this.cast = AGENTS.map((name, i) => { const back = i >= 5, c = back ? i - 7 : i - 2; const a = new Actor(name, X(c * (back ? 128 : 172)), Y(back ? 318 : 456) + 150 * m, (back ? 1.08 : 1.3) * m); return { a, back, up: 0, home: Y(back ? 318 : 456) }; });
+    this.cast = AGENTS.map((name, i) => { const back = i >= 4, c = (back ? i - 4 : i) - 1.5; const a = new Actor(name, X(c * (back ? 150 : 214)), Y(back ? 318 : 456) + 150 * m, (back ? 1.08 : 1.3) * m); return { a, back, up: 0, home: Y(back ? 318 : 456) }; });
     this.crab = new Crab(X(-168), Y(600), 0.98 * m); this.crab.legs.forEach(l => { l.home = [[134, 62], [120, 74], [84, 82]][l.i]; }); this.crab.claws[0].home = [112, 74];
     this.pivot = { x: X(196), y: Y(640) }; this.bulbs = Array.from({ length: n ? 11 : 15 }, (_, i) => ({ v: 0, want: 0 }));
     this.h2 = this.el.querySelector('h2');
@@ -1777,7 +1772,7 @@ class Up extends Scene {
     for (let k = 1; k <= 11; k++) { this.write(k); yield k === 8 ? 0.16 : 0.075; }
     this.crab.look = this.knob(); yield 0.15;
     yield* this.throwIt(true);
-    let i = 0; while (true) { yield 0.55; if (this.pow) { const c = this.cast[(i = (i + 3) % 10)]; c.a.sq.v += 6; c.a.joy = 1; this.run((function* () { yield 0.9; c.a.joy = 0; })()); } }
+    let i = 0; while (true) { yield 0.55; if (this.pow) { const c = this.cast[(i = (i + 3) % 8)]; c.a.sq.v += 6; c.a.joy = 1; this.run((function* () { yield 0.9; c.a.joy = 0; })()); } }
   }
   *throwIt(on) {
     if (this.busy) return; this.busy = true;
@@ -1786,7 +1781,7 @@ class Up extends Scene {
     this.pow = on ? 1 : 0; this.puff(this.pivot.x + this.X(150) * (on ? 0.8 : -0.8), this.pivot.y - 90 * this.m, 1.5 * this.m, C.butter); c.sq.v += 6; c.lidT = on ? 0.35 : 0.5;
     this.bulbs.forEach((b, i) => { this.run((function* () { yield i * 0.045; b.want = on ? 1 : 0; })()); });
     yield 0.2; this.grip = false; c.rest(R); R.open.t = 0.1; c.grin = on ? 1 : 0;
-    for (const p of [0, 4, 2, 1, 3, 5, 9, 7, 6, 8].map(i => this.cast[i])) { this.tw(p, { up: on ? 1 : 0 }, on ? 0.42 : 0.22, on ? 'back' : 'in'); if (on) this.run((function* () { yield 0.24; p.a.sq.v = -4; p.a.joy = 1; yield 0.7; p.a.joy = 0; })()); yield on ? 0.11 : 0.04; }
+    for (const p of [0, 3, 1, 2, 4, 7, 5, 6].map(i => this.cast[i])) { this.tw(p, { up: on ? 1 : 0 }, on ? 0.42 : 0.22, on ? 'back' : 'in'); if (on) this.run((function* () { yield 0.24; p.a.sq.v = -4; p.a.joy = 1; yield 0.7; p.a.joy = 0; })()); yield on ? 0.11 : 0.04; }
     c.look = null; yield 0.4; this.busy = false; c.grin = 0;
   }
   flip() { this.write(99); this.run(this.throwIt(!this.pow)); }

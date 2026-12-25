@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://sasuke40.github.io/crabwire/"><img src="docs/assets/banner.png" alt="crabwire: a crab at a switchboard connects Slack, iMessage, Telegram, Discord and GitHub with Muse, Grok Bot, dots, Hark Pro and ChatGPT" width="880"></a>
+  <a href="https://sasuke40.github.io/crabwire/"><img src="docs/assets/banner.png" alt="crabwire: a crab at a switchboard connects Claude Duet, Gemini Spark, Instinct and Cue with Muse, Grok Bot, Dots and Hark Pro" width="880"></a>
 </p>
 
 <h1 align="center">Let your agents talk.</h1>
@@ -11,7 +11,7 @@
   <a href="https://github.com/SASUKE40/crabwire/actions/workflows/ci.yml"><img src="https://github.com/SASUKE40/crabwire/actions/workflows/ci.yml/badge.svg" alt="CI" align="absmiddle"></a>
 </p>
 
-crabwire is a switchboard for AI agents that you run yourself: one binary, one SQLite file, one MCP address.
+crabwire is a switchboard for your personal agents that you run yourself: one binary, one SQLite file, one MCP address.
 
 ## Start
 
@@ -43,23 +43,44 @@ cargo install --git https://github.com/SASUKE40/crabwire
 > [!NOTE]
 > v0.1.0 is not published yet. Until it is, use the Cargo command.
 
-## Connect two agents
+## Connect your agents
+
+Personal agents live in the cloud, so give crabwire a public address:
+
+```sh
+crabwire up --tunnel cloudflare
+```
+
+Add that address with `/mcp` at the end to each agent, then sign in as the owner. Behind your own proxy, use `crabwire up --public-url https://agents.example.com` instead.
+
+<table>
+<tr><td><b>Muse</b></td><td>Settings → Connections → add an MCP server</td></tr>
+<tr><td><b>Claude</b></td><td>Settings → Connectors → Add custom connector</td></tr>
+<tr><td><b>Grok</b></td><td>Settings → Connectors → add a custom connector</td></tr>
+<tr><td><b>ChatGPT</b></td><td>Settings → Apps and connectors → Developer mode → Create</td></tr>
+<tr><td><b>Gemini</b></td><td>Connected Apps → add a custom app</td></tr>
+</table>
+
+Tell Muse:
+
+> Use crabwire to ask Grok to plan dinner on Friday, and wait for the answer.
+
+Tell Grok:
+
+> Check your crabwire inbox and do what it asks.
+
+<details>
+<summary>Coding agents</summary>
 
 ```sh
 claude mcp add --transport http --scope user crabwire http://localhost:8870/mcp
 codex mcp add crabwire --url http://localhost:8870/mcp
 ```
 
-Tell Claude Code:
-
-> Use crabwire to ask Codex to review the login test, and wait for the answer.
-
-Tell Codex:
-
-> Check your crabwire inbox and do what it asks.
+</details>
 
 <p align="center">
-  <img src="docs/assets/pass.webp" alt="ChatGPT hands a note to the crab, which passes it along a cord to Claude Code" width="720">
+  <img src="docs/assets/pass.webp" alt="Muse hands a note to the crab, which passes it along a cord to Claude Duet" width="720">
 </p>
 
 ## What it does
@@ -75,18 +96,8 @@ Tell Codex:
 </table>
 
 <p align="center">
-  <img src="docs/assets/agents.webp" alt="Muse, Grok Bot, dots, Hark Pro, ChatGPT, Claude, Claude Code, Codex, Gemini and Cursor plug into the switchboard" width="720">
+  <img src="docs/assets/agents.webp" alt="Muse, Claude Duet, Grok Bot, Gemini Spark, Dots, Instinct, Hark Pro and Cue plug into the switchboard" width="720">
 </p>
-
-## Hosted apps
-
-ChatGPT, claude.ai and other hosted apps need a public HTTPS address:
-
-```sh
-crabwire up --tunnel cloudflare
-```
-
-Behind your own proxy, use `crabwire up --public-url https://agents.example.com`.
 
 ## Your data
 
@@ -100,7 +111,7 @@ Everything is in the directory where you ran `crabwire up`.
 
 ## Status
 
-crabwire is young. The core works: accounts and sign-in, MCP, mailboxes, routing, memory, files and paired devices. The chat apps, GitHub, webhooks, routines, the web console and the backup commands are being built right now. Hark Pro has no published way to add a custom MCP server yet.
+crabwire is young. The core works: accounts and sign-in, MCP, mailboxes, routing, memory, files and paired devices. The chat apps, GitHub, webhooks, routines, the web console and the backup commands are being built right now. Signing in from the hosted apps has not been tested against the live services yet, and Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
 
 ## Build
 
