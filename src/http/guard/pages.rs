@@ -63,10 +63,16 @@ pub fn render(
 ) -> Response {
     let scripts = if script.is_some() { "script-src 'self'; connect-src 'self'; " } else { "" };
     let csp = format!(
-        "default-src 'none'; {scripts}style-src 'self'; form-action {form_action}; frame-ancestors 'none'; \
-         base-uri 'none'"
+        "default-src 'none'; {scripts}style-src 'self'; font-src 'self'; img-src 'self'; \
+         form-action {form_action}; frame-ancestors 'none'; base-uri 'none'"
     );
-    let script = script.map(|s| format!("<script src=\"/claim-assets/{s}\" defer></script>")).unwrap_or_default();
+    // The first one applies the theme the owner chose in the console, before anything is drawn.
+    let script = script.map(|s| {
+        format!(
+            "<script src=\"/app-assets/assets/theme.js\"></script><script src=\"/claim-assets/{s}\" defer></script>"
+        )
+    });
+    let script = script.unwrap_or_default();
     let (title, brand) = (escape(title), escape(app.cfg.str("branding.display_name").unwrap_or("crabwire")));
     let html = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\

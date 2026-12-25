@@ -1,0 +1,280 @@
+// Start, navigation and the frame around every page.
+
+import { get, getSession, watch } from "./api.js";
+import { h, patch } from "./dom.js";
+import { start, t } from "./i18n.js";
+import { icon } from "./icons.js";
+import { dialog, mountToasts, notFound, refreshTimes, uid } from "./ui.js";
+import about from "./pages/about.js";
+import agent from "./pages/agent.js";
+import agents from "./pages/agents.js";
+import audit from "./pages/audit.js";
+import connection from "./pages/connection.js";
+import inbox from "./pages/inbox.js";
+import memory from "./pages/memory.js";
+import overview from "./pages/overview.js";
+import project from "./pages/project.js";
+import settings from "./pages/settings.js";
+import tokens from "./pages/tokens.js";
+
+const SECTIONS = [
+  ["/", "overview"], ["/agents", "agents"], ["/tokens", "tokens"], ["/inbox", "inbox"], ["/memory", "memory"],
+  ["/audit", "audit"], ["/settings", "settings"], ["/about", "about"],
+];
+const ON_PHONES = 4;
+
+/** Page of a path: section for the menu, view, arguments, and whether one view serves all paths of the section. */
+const ROUTES = [
+  [/^\/$/, "overview", overview],
+  [/^\/projects\/([^/]+)\/?$/, "overview", project],
+  [/^\/agents\/?$/, "agents", agents],
+  [/^\/agents\/([^/]+)\/?$/, "agents", agent],
+  [/^\/tokens\/?$/, "tokens", tokens],
+  [/^\/inbox(?:\/([^/]+))?\/?$/, "inbox", inbox, true],
+  [/^\/memory\/?$/, "memory", memory],
+  [/^\/audit\/?$/, "audit", audit],
+  [/^\/settings\/?$/, "settings", settings],
+  [/^\/connections\/([^/]+)\/?$/, "settings", connection],
+  [/^\/about\/?$/, "about", about],
+];
+
+function match(pathname) {
+  for (const [pattern, section, view, shared] of ROUTES) {
+    const found = pattern.exec(pathname);
+    if (!found) continue;
+    try {
+      return { section, view, args: found.slice(1).map((a) => a && decodeURIComponent(a)), id: shared ? section : pathname };
+    } catch {
+      break;
+    }
+  }
+  const section = SECTIONS.find(([href]) => href !== "/" && pathname.startsWith(`${href}/`))?.[1];
+  return { section, view: () => () => notFound(), args: [], id: pathname };
+}
+
+const main = h("main", { id: "main", tabindex: "-1" });
+let page = null;
+
+/** What a page gets: its arguments and query, live reads, and a way to ask for a redraw. */
+/** Id of the part to scroll to. */
+let aim = null;
+
+class Page {
+  constructor(route) {
+    this.id = route.id;
+    this.section = route.section;
+    this.args = route.args;
+    this.reads = new Map();
+    this.endings = [];
+    this.host = h("div", { class: `page ${route.section ?? ""}` });
+    this.title = null;
+    this.view = route.view(this);
+  }
+
+  get params() {
+    return new URLSearchParams(location.search);
+  }
+
+  /** The live answer of an address; the page is drawn again whenever it changes. One that was asked for while drawing
+   *  ends with the first drawing that does not ask again. */
+  read(address, options) {
+    const key = `${address} ${options?.every ?? 0}`;
+    let entry = this.reads.get(key);
+    if (!entry) {
+      entry = { live: watch(address, () => this.redraw(), options), lasting: !this.used };
+      this.reads.set(key, entry);
+    }
+    this.used?.add(key);
+    return entry.live;
+  }
+
+  dropReads(wanted) {
+    for (const [key, entry] of this.reads) {
+      if (wanted(key, entry)) continue;
+      entry.live.stop();
+      this.reads.delete(key);
+    }
+  }
+
+  go(href, options) {
+    go(href, options);
+  }
+
+  onEnd(run) {
+    this.endings.push(run);
+  }
+
+  redraw() {
+    if (this.queued || page !== this) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      if (page === this) this.draw();
+    });
+  }
+
+  draw() {
+    const used = this.used = new Set();
+    const children = this.view();
+    this.used = null;
+    this.dropReads((key, entry) => entry.lasting || used.has(key));
+    patch(this.host, children);
+    const goal = aim && document.getElementById(aim);
+    if (goal) {
+      goal.scrollIntoView();
+      aim = null;
+    }
+    document.title = `${this.title ?? t(this.section ? `nav.${this.section}` : "notfound")} | crabwire`;
+  }
+
+  end() {
+    this.dropReads(() => false);
+    for (const run of this.endings) run();
+  }
+}
+
+// ---- Navigation ----
+
+const keepScroll = () => history.replaceState({ ...history.state, scroll: scrollY }, "");
+
+function go(href, { replace = false } = {}) {
+  if (!replace) keepScroll();
+  history[replace ? "replaceState" : "pushState"](replace ? history.state : {}, "", href);
+  arrive(!replace);
+}
+
+function arrive(fresh) {
+  const route = match(location.pathname);
+  const first = !page;
+  const moved = !page || page.id !== route.id;
+  if (moved) {
+    page?.end();
+    page = new Page(route);
+    main.replaceChildren(page.host);
+  } else page.args = route.args;
+  // The part may come with the data only.
+  aim = fresh ? location.hash.slice(1) : null;
+  page.draw();
+  drawRail();
+  if (!fresh) return scrollTo(0, history.state?.scroll ?? 0);
+  if (moved && !location.hash) scrollTo(0, 0);
+  if (moved && !first) main.focus({ preventScroll: true });
+}
+
+const MINE = /^\/($|(projects|agents|tokens|inbox|memory|audit|settings|about|connections)(\/|$))/;
+
+function followLink(event) {
+  const a = event.target.closest?.("a[href]");
+  const plain = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+  if (!a || !plain || event.defaultPrevented || a.target || a.hasAttribute("download")) return;
+  const url = new URL(a.href);
+  if (url.origin !== location.origin || !MINE.test(url.pathname)) return;
+  event.preventDefault();
+  a.closest("dialog")?.close();
+  if (url.href !== location.href) go(url.href);
+}
+
+// ---- Frame ----
+
+const rail = h("nav", { class: "rail" });
+
+function drawRail() {
+  const item = ([href, name], i) =>
+    h("a", { href, key: name, class: i < ON_PHONES ? "" : "later", "aria-current": page.section === name ? "page" : null },
+      h("i", { class: "jack" }), i < ON_PHONES && icon(name), h("span", {}, t(`nav.${name}`)));
+  const later = SECTIONS.slice(ON_PHONES).some(([, name]) => name === page.section);
+  rail.setAttribute("aria-label", t("nav.label"));
+  patch(rail, [
+    h("a", { class: "mark", href: "/", "aria-label": "crabwire", key: "mark" },
+      h("img", { src: "/assets/crabwire.svg", alt: "", width: 48, height: 39 })),
+    SECTIONS.map(item),
+    h("button", { type: "button", class: "jump", key: "jump", onclick: openMenu, "aria-keyshortcuts": "Meta+K Control+K" },
+      icon("search"), h("span", {}, t("jump")), h("kbd", {}, /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K")),
+    h("button", { type: "button", class: "more", key: "more", onclick: openMore, "aria-current": later ? "page" : null,
+      "aria-haspopup": "dialog" }, icon("more"), h("span", {}, t("nav.more"))),
+  ]);
+}
+
+const PROJECTS = "/api/projects";
+
+/** The sections that do not fit on a phone. Closes on a choice, a tap outside, Escape or a swipe down. */
+async function openMore() {
+  let projects = [];
+  let from = null;
+  const redraw = [];
+  dialog(t("nav.more"), (close, draw) => {
+    redraw[0] = draw;
+    return h("ul", {
+      class: "sheet",
+      ontouchstart: (event) => { from = event.touches[0].clientY; },
+      ontouchend: (event) => { if (from !== null && event.changedTouches[0].clientY - from > 60) close(); },
+    }, projects.length > 0 && h("li", {}, h("a", { href: "/#projects" }, t("projects"))),
+    SECTIONS.slice(ON_PHONES).map(([href, name]) =>
+      h("li", {}, h("a", { href, "aria-current": page.section === name ? "page" : null }, t(`nav.${name}`)))));
+  });
+  document.querySelector("dialog[open]")?.classList.add("bottom");
+  projects = (await get(PROJECTS).catch(() => null))?.projects ?? [];
+  redraw[0]();
+}
+
+/** The command menu: every section and project, filtered while typing. */
+async function openMenu() {
+  if (document.querySelector("dialog[open]")) return;
+  const listId = uid();
+  let [text, at, projects] = ["", 0, []];
+  const all = () => [
+    ...SECTIONS.map(([href, name]) => ({ href, label: t(`nav.${name}`) })),
+    ...projects.map((p) => ({ href: `/projects/${encodeURIComponent(p.slug)}`, label: p.name || p.slug, note: p.slug })),
+  ];
+  const hits = () => all().filter((i) => `${i.label} ${i.note ?? ""}`.toLowerCase().includes(text.trim().toLowerCase()));
+  let redraw;
+  const open = dialog(t("jump"), (close, draw) => {
+    redraw = draw;
+    const found = hits();
+    at = Math.min(at, Math.max(0, found.length - 1));
+    const pick = (item) => { close(); go(item.href); };
+    const keys = (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step && found.length) at = (at + step + found.length) % found.length;
+      else if (event.key === "Enter" && found[at]) pick(found[at]);
+      else return;
+      event.preventDefault();
+      draw();
+    };
+    return [
+      h("input", { type: "search", role: "combobox", "aria-expanded": "true", "aria-controls": listId, "aria-label": t("jump"),
+        "aria-activedescendant": found.length ? `${listId}-${at}` : null, autocomplete: "off", autofocus: true,
+        oninput: (event) => { [text, at] = [event.currentTarget.value, 0]; draw(); }, onkeydown: keys }),
+      h("ul", { class: "menu", role: "listbox", id: listId, "aria-label": t("jump") }, found.map((item, i) =>
+        h("li", { role: "option", id: `${listId}-${i}`, "aria-selected": String(i === at), onclick: () => pick(item) },
+          item.label, item.note && item.note !== item.label && h("small", {}, item.note)))),
+      !found.length && h("p", { class: "soft" }, t("nothing")),
+    ];
+  });
+  document.querySelector("dialog[open]")?.classList.add("jumper");
+  projects = (await get(PROJECTS).catch(() => null))?.projects ?? [];
+  redraw();
+  await open;
+}
+
+async function begin() {
+  await start();
+  const skip = h("a", { class: "skip", href: "#main", onclick: (e) => { e.preventDefault(); main.focus(); } }, t("skip"));
+  document.body.replaceChildren(skip, rail, main);
+  mountToasts();
+  history.scrollRestoration = "manual";
+  document.addEventListener("click", followLink);
+  addEventListener("popstate", () => { document.querySelector("dialog[open]")?.close(); arrive(false); });
+  addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      openMenu();
+    }
+  });
+  addEventListener("crabwire-locale", () => { skip.textContent = t("skip"); page.draw(); drawRail(); });
+  setInterval(refreshTimes, 30_000);
+  getSession().catch(() => {});
+  arrive(true);
+}
+
+begin();

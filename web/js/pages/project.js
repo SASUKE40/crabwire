@@ -1,0 +1,64 @@
+// One project: its board, what is going on, and its channel modes.
+
+import { get, path } from "../api.js";
+import { board } from "../board.js";
+import { h } from "../dom.js";
+import { t } from "../i18n.js";
+import { conversationHref } from "../links.js";
+import { modeTable } from "../modes.js";
+import { sentence } from "../sentences.js";
+import { any, bool, list, maybe, num, shape, str } from "../shape.js";
+import { copier, empty, facts, heading, loaded, notFound, section, tabs, time } from "../ui.js";
+import { ENDPOINT } from "./overview.js";
+
+const PROJECT = shape({
+  project: shape({ slug: str, name: str, archived: bool, created_at: maybe(str), turn_cap: maybe(num), memory_count: num, open_count: num }),
+  claude_project: maybe(str),
+  routes: list(shape({ id: any, from: shape(ENDPOINT), to: shape(ENDPOINT), direction: str, at: maybe(str), state: maybe(str), delivery: maybe(str) })),
+  conversations: list(shape({ handle: str, title: str, at: maybe(str), endpoint: maybe(shape(ENDPOINT)) })),
+  history: list(shape({ id: num, at: str, action: str, by: any, destination: maybe(str), outcome: maybe(str) })),
+  memory: list(shape({ id: any, key: maybe(str), title: maybe(str), updated_at: maybe(str), by: any })),
+});
+
+const name = (by) => (by && typeof by === "object" ? by.label ?? by.name : by);
+
+const rows = (items, row) => h("ul", { class: "rows" }, items.map(row));
+
+function details(slug, d) {
+  const scope = encodeURIComponent(`project:${slug}`);
+  return [
+    facts([
+      [t("project.fact.cap"), d.project.turn_cap ?? t("off")], [t("nav.memory"), d.project.memory_count],
+      [t("project.fact.open"), d.project.open_count], [t("project.fact.created"), time(d.project.created_at)],
+      [t("project.fact.claude"), d.claude_project], [t("project.fact.archived"), d.project.archived && t("yes")],
+    ]),
+    d.routes.length ? board(d.routes) : empty(t("routes.none")),
+    section(t("conversations"), d.conversations.length > 0 && rows(d.conversations, (c) =>
+      h("li", { key: c.handle }, h("a", { href: conversationHref(c.handle) }, h("b", {}, c.title),
+        h("small", {}, c.endpoint?.label), time(c.at))))),
+    section(t("nav.memory"), d.memory.length > 0 && rows(d.memory, (m) =>
+      h("li", { key: m.id }, h("a", { href: `/memory?scope=${scope}&id=${encodeURIComponent(m.id)}` }, h("b", {}, m.title || m.key),
+        h("small", {}, name(m.by)), time(m.updated_at))))),
+    section(t("history"), d.history.length > 0 && [rows(d.history, (e) =>
+      h("li", { key: e.id }, h("div", {}, h("span", {}, sentence({ ...e, destination: null })), h("small", {}, name(e.by)), time(e.at)))),
+    h("a", { class: "btn quiet", href: `/audit?project=${encodeURIComponent(slug)}` }, t("nav.audit"))]),
+  ];
+}
+
+export default (page) => {
+  const [slug] = page.args;
+  const base = `/projects/${encodeURIComponent(slug)}`;
+  const modes = modeTable(page, (row) => row.project === slug);
+  return () => {
+    const read = page.read(path`/api/board/projects/${slug}`, { shape: PROJECT, stale: 15_000, retry: false });
+    if (read.error?.status === 404) return notFound(t("project.unknown"));
+    const tab = page.params.get("tab") === "modes" ? "modes" : "board";
+    page.title = read.data?.project.name || slug;
+    const prompt = () => get("/api/prompts/coordinator", { as: "text" });
+    return [
+      heading(page.title, tab === "board" && copier(prompt, t("project.prompt"), { wide: true })),
+      tabs(page.title, [[base, t("project.board"), tab === "board"], [`${base}?tab=modes`, t("modes"), tab === "modes"]]),
+      tab === "modes" ? modes() : loaded(read, (d) => details(slug, d)),
+    ];
+  };
+};

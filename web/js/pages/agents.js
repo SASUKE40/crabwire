@@ -1,0 +1,95 @@
+// Every agent that has a line, and how to connect one more.
+
+import { h } from "../dom.js";
+import { date, t } from "../i18n.js";
+import { setup } from "../setup.js";
+import { any, bool, list, maybe, shape, str } from "../shape.js";
+import { avatar, empty, heading, lamp, link, loaded, platformName, project, registrant, section, table, tabs, time, toast } from "../ui.js";
+
+const WHO = maybe(shape({ kind: str }));
+const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
+export const AGENTS = shape({
+  keys: list(shape({ id: str, agent: str, project: maybe(str), last_used_at: maybe(str), registrant: WHO })),
+  routines: list(shape({ name: str, block: str, agent: maybe(str), project: maybe(str), status: maybe(str), last_seen_at: maybe(str), registrant: WHO })),
+  captains: list(TARGET), dots: list(TARGET),
+  pending_claims: list(shape({ name: str, project: maybe(str), claim_url: maybe(str), created_at: maybe(str), registrant: WHO })),
+  static_keys: maybe(list(any)),
+});
+const CLAIM = /^\/routines\/claim\/owner\/[a-f0-9]{32}$/;
+
+export function routineState(status) {
+  if (status?.startsWith("tested")) return "on";
+  return !status || status === "untested" ? "off" : "fault";
+}
+
+const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
+
+/** Keys of one agent as one row. */
+function clients(keys) {
+  const found = new Map();
+  for (const key of keys) {
+    const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), projects: new Set(), who: key.registrant };
+    if (key.project) row.projects.add(key.project);
+    row.seen = latest(row.seen, key.last_used_at);
+    row.state = row.seen ? "on" : "off";
+    found.set(key.agent, row);
+  }
+  return [...found.values()];
+}
+
+const target = (kind) => (x) => ({
+  id: `${kind}:${x.block}:${x.id}`, name: x.name, picture: x.avatar_url, kind: t(`kind.${kind}`), state: x.online ? "on" : "off",
+  projects: x.projects ?? [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at,
+});
+
+function all(data) {
+  return [
+    ...data.pending_claims.map((x) => ({
+      id: `pending:${x.name}`, name: x.name, kind: t("kind.pending"), state: "off", projects: [x.project].filter(Boolean),
+      who: x.registrant, seen: x.created_at, claim: CLAIM.test(x.claim_url ?? "") && x.claim_url,
+    })),
+    ...data.routines.map((x) => ({
+      id: `routine:${x.block}:${x.name}`, name: x.name, kind: `${platformName(x.kind ?? x.block)} · ${t("kind.routine")}`,
+      state: routineState(x.status), projects: [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at, primary: x.primary,
+    })),
+    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys),
+  ];
+}
+
+const NOTICES = ["avatar-saved", "avatar-refused"];
+
+function lines(data) {
+  const rows = all(data);
+  if (!rows.length) return empty(t("agents.none"), link(t("agents.connect"), "/agents?view=setup", "main"));
+  // Worth a column only when somebody else registered an agent.
+  const others = rows.some((row) => row.who && !["owner", "delegate"].includes(row.who.kind));
+  const columns = [t("name"), t("kind"), t("projects"), ...(others ? [t("registrant")] : []), t("seen")];
+  return table(columns, rows.map((row) => ({
+    key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
+    cells: [
+      [avatar(row.name, row.picture), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
+      [row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]],
+      [...row.projects].map(project), ...(others ? [registrant(row.who)] : []), time(row.seen),
+    ],
+  })));
+}
+
+export default (page) => {
+  const notice = page.params.get("notice");
+  if (NOTICES.includes(notice)) {
+    toast(t(`notice.${notice}`), { bad: notice === "avatar-refused" });
+    history.replaceState(history.state, "", "/agents");
+  }
+  const agents = page.read("/api/agents", { shape: AGENTS });
+  const view = setup(page, agents);
+  return () => {
+    const connecting = page.params.get("view") === "setup";
+    return [
+      heading(t("nav.agents")),
+      tabs(t("nav.agents"), [["/agents", t("agents.connected"), !connecting], ["/agents?view=setup", t("agents.connect"), connecting]]),
+      connecting ? view() : loaded(agents, (data) => [
+        lines(data), section(t("static"), data.static_keys?.length > 0 && h("ul", { class: "inline" }, data.static_keys.map((key) => h("li", { key }, h("a", { href: `/agents/${encodeURIComponent(key)}` }, key))))),
+      ]),
+    ];
+  };
+};

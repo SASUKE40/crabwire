@@ -1,0 +1,143 @@
+// Languages, messages, plurals and times. To add a language, write `locales/<tag>.js` with the keys of `en.js` (any
+// subset) and add it to `CATALOGS`; the picker in the settings appears with the second one.
+
+import en from "../locales/en.js";
+
+const CATALOGS = { en: async () => en };
+
+export const NAMES = {
+  en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", es: "Español", fr: "Français", de: "Deutsch",
+  ko: "한국어", ja: "日本語",
+};
+export const available = Object.keys(CATALOGS);
+const COOKIE = "crabwire-locale";
+
+let locale = "en";
+let catalog = en;
+
+/** The supported language a tag stands for. */
+function supported(tag) {
+  const text = tag.trim().toLowerCase();
+  if (!/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(text)) return null;
+  const [primary, second] = text.split("-");
+  if (primary === "zh") return ["hant", "tw", "hk", "mo"].includes(second) ? "zh-Hant" : "zh-Hans";
+  return primary in NAMES ? primary : null;
+}
+
+const usable = (tag) => {
+  const found = supported(tag ?? "");
+  return found in CATALOGS ? found : null;
+};
+
+function remember(tag) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${COOKIE}=${tag}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+}
+
+async function load(tag) {
+  try {
+    catalog = await CATALOGS[tag]();
+    locale = tag;
+  } catch {
+    [catalog, locale] = [en, "en"];
+  }
+  document.documentElement.lang = locale;
+}
+
+/** Picks the language: `?lang=` (then taken out of the address), the cookie, the browser's list, English. */
+export async function start() {
+  const url = new URL(location.href);
+  const asked = usable(url.searchParams.get("lang"));
+  if (url.searchParams.has("lang")) {
+    url.searchParams.delete("lang");
+    history.replaceState(history.state, "", url);
+  }
+  if (asked) remember(asked);
+  const cookie = document.cookie.split("; ").find((pair) => pair.startsWith(`${COOKIE}=`));
+  const wishes = [asked, cookie?.slice(COOKIE.length + 1), ...navigator.languages];
+  await load(wishes.map(usable).find(Boolean) ?? "en");
+}
+
+export async function choose(tag) {
+  remember(tag);
+  await load(tag);
+}
+
+export const current = () => locale;
+
+// ---- Messages ----
+
+function form(message, count) {
+  if (typeof message === "string") return message;
+  const one = locale === "fr" ? Math.abs(count) < 2 : ["en", "de", "es"].includes(locale) && Math.abs(count) === 1;
+  return one ? message.one : message.other;
+}
+
+/** A value of the server that has no message yet reads as words. */
+const plain = (key) => key.slice(key.lastIndexOf(".") + 1).replaceAll(/[_-]+/g, " ");
+const template = (key, args) => form(catalog[key] ?? en[key] ?? plain(key), args?.count);
+const shown = (value) => (typeof value === "number" ? number(value) : value);
+
+export const has = (key) => key in catalog || key in en;
+
+/** A message with its `{placeholders}` filled in. `count` picks the plural form. */
+export function t(key, args) {
+  return template(key, args).replace(/\{(\w+)\}/g, (all, name) => shown(args?.[name]) ?? all);
+}
+
+/** As `t`, for arguments that are elements: returns a list of children. */
+export function rich(key, args) {
+  return template(key, args).split(/\{(\w+)\}/).map((part, i) => (i % 2 ? shown(args[part]) ?? "" : part));
+}
+
+/** A field the server wrote in English, translated when its key and every argument are known. */
+export function said(row, field) {
+  const [key, args] = [row[`${field}_key`], row[`${field}_args`] ?? {}];
+  if (typeof key !== "string" || !has(`server.${key}`)) return row[field];
+  const names = [...template(`server.${key}`, args).matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
+  const known = names.every((name) => ["string", "number"].includes(typeof args[name]));
+  return known ? t(`server.${key}`, args) : row[field];
+}
+
+// ---- Numbers and times ----
+
+export const number = (value) => new Intl.NumberFormat(locale).format(value);
+
+/** ISO text or epoch seconds. */
+export function date(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const made = new Date(typeof value === "number" ? value * 1000 : value);
+  return Number.isNaN(made.getTime()) ? null : made;
+}
+
+export const fullDate = (at) => new Intl.DateTimeFormat(locale, { dateStyle: "full", timeStyle: "medium" }).format(at);
+
+export function ago(at) {
+  const minutes = Math.floor((Date.now() - at) / 60000);
+  // Clocks of two machines differ a little.
+  if (minutes >= -1 && minutes < 1) return t("time.now");
+  if (minutes >= 1 && minutes < 1440) {
+    const [value, unit] = minutes < 60 ? [minutes, "minute"] : [Math.floor(minutes / 60), "hour"];
+    return new Intl.RelativeTimeFormat(locale, { style: "narrow" }).format(-value, unit);
+  }
+  // Soon: the time of day.
+  const parts = minutes < 0 && minutes > -1440 ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" };
+  return new Intl.DateTimeFormat(locale, parts).format(at);
+}
+
+const UNITS = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
+
+/** A length of time in its two largest units. */
+export function duration(seconds) {
+  const parts = [];
+  let left = Math.max(0, Math.floor(seconds));
+  for (const [unit, size] of UNITS) {
+    const value = Math.floor(left / size);
+    left -= value * size;
+    if (value || (unit === "second" && !parts.length)) {
+      parts.push(new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "narrow" }).format(value));
+    } else if (parts.length) break;
+    if (parts.length === 2) break;
+  }
+  return parts.join(" ");
+}

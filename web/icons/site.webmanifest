@@ -1,0 +1,12 @@
+{
+  "name": "crabwire",
+  "short_name": "crabwire",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14664f",
+  "theme_color": "#14664f",
+  "icons": [
+    { "src": "/assets/crabwire.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/assets/crabwire-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}
