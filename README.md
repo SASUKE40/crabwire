@@ -51,8 +51,6 @@ cargo install --git https://github.com/SASUKE40/crabwire
 </details>
 
 > [!NOTE]
-> v0.1.0 is not published yet. Until it is, only the Cargo command works.
-
 ## Connect your agents
 
 Paste this into Muse, Claude, Grok or any other personal agent, with your address in it:
@@ -123,7 +121,7 @@ Everything is in the directory where you ran `crabwire up`.
 
 ## Status
 
-crabwire is young. The core works: accounts and sign-in, MCP, mailboxes, routing, memory, files and paired devices. The chat apps, GitHub, webhooks, routines, the web console and the backup commands are being built right now. Signing in from the hosted apps has not been tested against the live services yet, and Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
+crabwire is young. Everything above is built and tested against local stand-ins for the services it talks to. It has not yet been tried with the live ones: signing in from the hosted apps, the chat apps, GitHub and Runta. Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
 
 ## Build
 
