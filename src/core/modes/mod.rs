@@ -5,7 +5,7 @@
 
 use super::{access, agents, audit, chat, messaging, projects, wakes};
 use crate::{Error, Result, app::SharedApp, bus::Event, types::*, util};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
@@ -238,8 +238,10 @@ struct Resolved {
 fn resolve(app: &SharedApp, block: &str, space: &str, names: &[&str], project: Option<&str>) -> Result<Resolved> {
     let names = lookup_names(names);
     let stored = app.store.with(|c| {
-        let places = names.iter().map(String::as_str).chain([""]);
-        places.filter_map(|n| load_override(c, block, space, n).transpose()).collect::<Result<Vec<_>>>()
+        // Overrides by name are kept in lower case.
+        let lower = |n: &String| Some(n.to_lowercase()).filter(|l| n.starts_with('#') && l != n);
+        let places = names.iter().flat_map(|n| [Some(n.clone()), lower(n)]).flatten().chain([String::new()]);
+        places.filter_map(|n| load_override(c, block, space, &n).transpose()).collect::<Result<Vec<_>>>()
     })?;
     let own = space_config(app, block, space);
     let path = format!("blocks.{block}.spaces.{space}");
@@ -361,34 +363,83 @@ pub fn restriction(app: &SharedApp, handle: &str) -> Result<Option<(String, Mode
     .transpose()
 }
 
-/// Refuses a provider action (`reply`, `label`, ...) that the conversation's mode does not allow. When the agent
-/// is under a restricted wake, `handle` is required.
+/// Gives a wake that really started its full time under the limits of its conversation, if there are any.
+pub(super) fn renew(c: &Connection, handle: &str) -> Result<()> {
+    c.execute("UPDATE mode_restrictions SET until=?2 WHERE handle=?1", params![handle, util::now() + RESTRICTED_S])?;
+    Ok(())
+}
+
+/// Refuses a provider action (`reply`, `label`, ...) that the conversation's mode does not allow. An agent under a
+/// restricted wake has to name the conversation of that wake; no other handle will do.
 pub fn check_action(app: &SharedApp, who: &Caller, block: &str, action: &str, handle: Option<&str>) -> Result<()> {
-    if matches!(who.auth, AuthKind::OwnerSession | AuthKind::Internal) {
+    if is_unlimited(who) {
         return Ok(());
     }
-    let Some(handle) = handle.filter(|h| !h.is_empty()) else {
-        let sql = "SELECT 1 FROM mode_restrictions WHERE agent=?1 AND until>?2";
-        let open = app
-            .store
-            .with(|c| Ok(c.query_row(sql, params![who.agent, util::now()], |_| Ok(())).optional()?.is_some()))?;
-        return if open {
-            Err(Error::forbidden(format!(
-                "You were woken from a limited channel, so {block} requires its conversation handle. \
-                 Use reply with that conversation."
-            )))
-        } else {
-            Ok(())
-        };
-    };
-    match restriction(app, handle)? {
-        Some((agent, _)) if agent != who.agent => Err(Error::not_found("Conversation not found.")),
-        Some((_, mode)) if !mode.allows(action) => {
-            let allowed = if mode.actions.is_empty() { "nothing".into() } else { mode.actions.join(", ") };
-            Err(Error::forbidden(format!("The {} mode of this channel allows {allowed}, not {action}.", mode.mode)))
-        }
-        _ => Ok(()),
+    if let Some(handle) = handle.filter(|h| !h.is_empty())
+        && let Some(limits) = restriction(app, handle)?
+    {
+        return allowed(who, action, &limits);
     }
+    let sql = "SELECT 1 FROM mode_restrictions WHERE agent=?1 AND until>?2";
+    let open =
+        app.store.with(|c| Ok(c.query_row(sql, params![who.agent, util::now()], |_| Ok(())).optional()?.is_some()))?;
+    if open {
+        return Err(Error::forbidden(format!(
+            "You were woken from a limited channel, so {block} requires its conversation handle. \
+             Use reply with that conversation."
+        )));
+    }
+    Ok(())
+}
+
+/// As [`check_action`], for an answer on a conversation already known to belong to the caller. One without limits can
+/// be answered even while the agent is under a restricted wake from somewhere else.
+pub fn check_answer(app: &SharedApp, who: &Caller, action: &str, handle: &str) -> Result<()> {
+    if is_unlimited(who) {
+        return Ok(());
+    }
+    restriction(app, handle)?.map_or(Ok(()), |limits| allowed(who, action, &limits))
+}
+
+fn is_unlimited(who: &Caller) -> bool {
+    matches!(who.auth, AuthKind::OwnerSession | AuthKind::Internal)
+}
+
+fn allowed(who: &Caller, action: &str, (agent, mode): &(String, Mode)) -> Result<()> {
+    if *agent != who.agent {
+        return Err(Error::not_found("Conversation not found."));
+    }
+    if !mode.allows(action) {
+        let allowed = if mode.actions.is_empty() { "nothing".into() } else { mode.actions.join(", ") };
+        return Err(Error::forbidden(format!(
+            "The {} mode of this channel allows {allowed}, not {action}.",
+            mode.mode
+        )));
+    }
+    Ok(())
+}
+
+// ---- Renames ----
+
+/// Moves this module's rows, and those of the chat layer, when an agent is renamed. Runs inside the caller's
+/// transaction, like the other two.
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    for table in ["mode_restrictions", "mode_events", "mode_digests"] {
+        tx.execute(&format!("UPDATE OR REPLACE {table} SET agent=?2 WHERE agent=?1"), [from, to])?;
+    }
+    rename_target(tx, &format!("agent:{from}"), &format!("agent:{to}"))
+}
+
+/// `project` columns are moved by [`projects`]; this is for places that a project answers.
+pub fn rename_project(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    rename_target(tx, &format!("project:{from}"), &format!("project:{to}"))
+}
+
+fn rename_target(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    for table in ["mode_overrides", "chat_mains"] {
+        tx.execute(&format!("UPDATE {table} SET target=?2 WHERE target=?1"), [from, to])?;
+    }
+    chat::rename_target(tx, from, to)
 }
 
 // ---- Changing modes ----
@@ -408,24 +459,32 @@ pub async fn save(app: &SharedApp, who: &Caller, args: Value) -> Result<Value> {
     access::require_owner(who)?;
     let given: SpaceMode = crate::types::args(args.clone())?;
     let (block, space, channel) = (given.block.trim(), given.space.trim(), given.channel.trim());
-    let place = status::find(app, block, space, channel)?;
+    let mut place = status::find(app, block, space, channel)?;
     if channel.chars().count() > 256 || channel.chars().any(char::is_control) {
         return Err(Error::invalid("channel: use a channel id or #name"));
     }
-    if given.mode == "inherit" {
-        app.store.with(|c| {
-            let sql = "DELETE FROM mode_overrides WHERE block=?1 AND space=?2 AND channel=?3";
-            Ok(c.execute(sql, [block, space, channel])?)
-        })?;
-    } else {
+    // Kept under the channel's id; under its name only while no listed channel has it.
+    if channel.starts_with('#') && place.channel == channel {
+        place.channel = channel.to_lowercase();
+    }
+    let key = if channel.is_empty() { "" } else { place.channel.as_str() };
+    let mut old = if key.is_empty() { vec![String::new()] } else { stored_names(app, &place)? };
+    if given.mode != "inherit" {
         if !MODES.contains(&given.mode.as_str()) {
             return Err(Error::invalid(format!("mode: use one of {}, or inherit", MODES.join(", "))));
         }
         status::require_connected(app, block, space)?;
-        let kept = app.store.with(|c| load_override(c, block, space, channel))?.map(|o| o.rule).unwrap_or_default();
+        let last = old.iter().find(|c| *c == key).or(old.first());
+        let kept = app.store.with(|c| last.map_or(Ok(None), |name| load_override(c, block, space, name)))?;
+        let kept = kept.map(|o| o.rule).unwrap_or_default();
         let new = Rule { mode: Some(given.mode.clone()), ..change(app, who, &args, kept).await? };
-        store_override(app, who, block, space, channel, &new)?;
+        store_override(app, who, block, space, key, &new)?;
+        old.retain(|name| name != key);
     }
+    app.store.with(|c| {
+        let sql = "DELETE FROM mode_overrides WHERE block=?1 AND space=?2 AND channel=?3";
+        old.iter().try_for_each(|name| Ok(c.execute(sql, [block, space, name]).map(drop)?))
+    })?;
     audit::record(
         app,
         audit::Entry::by(who, block, "modes.set").target(join_place(space, channel)).outcome("ok", &given.mode),
@@ -433,6 +492,21 @@ pub async fn save(app: &SharedApp, who: &Caller, args: Value) -> Result<Value> {
     app.bus.emit(Event::Changed { topic: "modes" });
     messaging::flush_owner_queue(app).await;
     status::row(app, &place)
+}
+
+/// Channel keys under which this place has an override: its id, and its name in any case.
+fn stored_names(app: &SharedApp, place: &Place) -> Result<Vec<String>> {
+    let name = Some(place.name.to_lowercase()).filter(|n| !n.is_empty() && place.name != place.channel);
+    let mut keys = overridden(app, &place.block, &place.space)?;
+    keys.retain(|k| *k == place.channel || name.as_deref() == Some(k.trim_start_matches('#').to_lowercase().as_str()));
+    Ok(keys)
+}
+
+/// Address of a target that exists now. The resolver alone takes any address as it is given.
+async fn known_target(app: &SharedApp, who: &Caller, name: &str) -> Result<String> {
+    let address = chat::ports::resolve(app, who, name).await?;
+    let known = chat::ports::targets(app).await?.into_iter().find(|t| t.address.eq_ignore_ascii_case(&address));
+    known.map(|t| t.address).ok_or_else(|| Error::not_found(format!("There is no target '{name}'. See targets.")))
 }
 
 async fn change(app: &SharedApp, who: &Caller, args: &Value, kept: Rule) -> Result<Rule> {
@@ -449,7 +523,7 @@ async fn change(app: &SharedApp, who: &Caller, args: &Value, kept: Rule) -> Resu
     if let Some(v) = args.get("target") {
         new.target = match v.as_str().map(str::trim) {
             Some("") | None => None,
-            Some(to) => Some(chat::ports::resolve(app, who, to).await?),
+            Some(to) => Some(known_target(app, who, to).await?),
         };
     }
     Ok(new)
@@ -552,7 +626,7 @@ pub async fn save_main(
     access::require_owner(who)?;
     let address = match target.trim() {
         "" => String::new(),
-        to => chat::ports::resolve(app, who, to).await?,
+        to => known_target(app, who, to).await?,
     };
     set_main_target(app, who, block, space, chat, &address)?;
     let listing = chat::mains(app, who, &chat::MainFilter { block: Some(block.into()), ..Default::default() }).await?;

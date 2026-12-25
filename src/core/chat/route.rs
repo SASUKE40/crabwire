@@ -22,9 +22,11 @@ use crate::{
     util,
 };
 use serde_json::{Map, Value, json};
+use std::sync::OnceLock;
 
 const HOUR_S: f64 = 3600.0;
 const RATE: (usize, f64) = (5, 600.0);
+const SEVERAL_CAPTAINS: &str = "There is more than one Captain. Choose one by its alias or full address.";
 const NOTE: &str = "For your information only. Nobody asked you to act on this message.";
 
 pub async fn run(app: &SharedApp, platform: &Platform, space: &Space, msg: Message) -> Result<Outcome> {
@@ -93,8 +95,38 @@ pub fn standing(
     let last = only(agents.clone())
         .or_else(|| only(agents.iter().filter(|t| connected.contains(&t.id)).copied().collect()))
         .or_else(|| only(agents.iter().filter(|t| granted.contains(&t.id)).copied().collect()))
-        .or_else(|| only(dir.rows.iter().filter(|t| t.kind != "project").collect()));
+        .or_else(|| only(dir.rows.iter().filter(|t| t.kind != "project" && t.address != "agent:owner").collect()));
     Ok(last.map_or(Pick::Nobody, |t| Pick::Found(Box::new(t), "instance")))
+}
+
+/// Whom an assist or triage channel wakes now: the mode's target, else the saved one. The error is a drop reason.
+pub fn mode_target(
+    app: &SharedApp,
+    dir: &Directory,
+    mode: &Mode,
+    [block, space, channel]: [&str; 3],
+) -> Result<std::result::Result<Target, &'static str>> {
+    let wanted = match &mode.target {
+        Some(target) => Some(target.clone()),
+        None => modes::main_target(app, block, space, channel)?.map(|(target, _)| target),
+    };
+    let Some(wanted) = wanted else { return Ok(Err(reason::needs_target(&mode.mode))) };
+    if let Some(target) = dir.lookup(&wanted) {
+        return Ok(Ok(target.clone()));
+    }
+    let captain = if wanted.eq_ignore_ascii_case("captain") { dir.captain(app)? } else { Captain::Unknown };
+    Ok(match captain {
+        Captain::One(target) => Ok(*target),
+        Captain::Ambiguous => Err(reason::CAPTAIN),
+        Captain::Unknown => Err(reason::TARGET_UNAVAILABLE),
+    })
+}
+
+/// The owner's requests to one target in one chat share a conversation until it is finished. `routed` is where the
+/// target leads, so that a project with a new route starts a new one.
+pub fn rolling_key(origin: &Value, routed: &str) -> String {
+    let part = |key: &str| origin[key].as_str().unwrap_or_default();
+    [part("block"), part("space"), part("channel"), part("scope"), routed].join("|")
 }
 
 struct Turn<'a> {
@@ -114,6 +146,8 @@ struct Turn<'a> {
     names: Vec<String>,
     project: Option<String>,
     sender: Sender,
+    /// Whether the sender's rate allows this message, once it was counted.
+    rated: OnceLock<bool>,
 }
 
 /// What is left of a message after reading commands from it.
@@ -208,6 +242,7 @@ impl<'a> Turn<'a> {
             project,
             sender,
             m,
+            rated: OnceLock::new(),
         })
     }
 
@@ -272,7 +307,12 @@ impl<'a> Turn<'a> {
         Ok(self.owner || ports::allows(self.app, &self.sender, &super::target_resources(target, typed))?)
     }
 
+    /// Counts the message once, however many checks it passes.
     fn within_rate(&self) -> bool {
+        *self.rated.get_or_init(|| self.count_rate())
+    }
+
+    fn count_rate(&self) -> bool {
         let raw = &self.space.raw["sender_rate"];
         let raw = if raw.is_null() { &self.cfg.raw["sender_rate"] } else { raw };
         let count = raw["count"].as_u64().map_or(RATE.0, |n| n as usize);
@@ -355,23 +395,16 @@ impl<'a> Turn<'a> {
 
     /// Assist and triage: wakes the mode's target if everything about it is in order.
     async fn gated(self, mode: Mode, dir: &Directory, text: String, explicit: Option<Box<Target>>) -> Result<Outcome> {
-        let mut wanted = mode.target.clone();
-        if wanted.is_none() {
-            wanted = modes::main_target(self.app, &self.m.block, &self.space.label, &self.m.channel)?.map(|(t, _)| t);
-        }
         let chosen = explicit.is_some();
-        let target = match (explicit, wanted) {
-            (Some(target), _) => *target,
-            (None, None) => return self.unusable(reason::needs_target(&mode.mode)),
-            (None, Some(wanted)) => match dir.lookup(&wanted) {
-                Some(target) => target.clone(),
-                None if wanted.eq_ignore_ascii_case("captain") => match dir.captain(self.app)? {
-                    Captain::One(target) => *target,
-                    Captain::Ambiguous => return self.unusable(reason::CAPTAIN),
-                    Captain::Unknown => return self.unusable(reason::TARGET_UNAVAILABLE),
-                },
-                None => return self.unusable(reason::TARGET_UNAVAILABLE),
-            },
+        let target = match explicit {
+            Some(target) => *target,
+            None => {
+                let place = [&self.m.block, &self.space.label, &self.m.channel].map(String::as_str);
+                match mode_target(self.app, dir, &mode, place)? {
+                    Ok(target) => target,
+                    Err(why) => return self.unusable(why),
+                }
+            }
         };
         if let Some(project) = &mode.project
             && !ports::project_exists(self.app, project)?
@@ -456,9 +489,17 @@ impl<'a> Turn<'a> {
             commands::parse(&self.m.text, !self.platform.is_slack())
         };
         let Some(command) = parsed else { return go(&self.m.text) };
+        let captain = match &command {
+            Command::OneOff { name, .. } | Command::Use(name) if name.eq_ignore_ascii_case("captain") => {
+                dir.captain(self.app)?
+            }
+            _ => Captain::Unknown,
+        };
         if !self.commander() {
             let ordinary = match &command {
-                Command::OneOff { name, .. } => matches!(dir.resolve(name, |_| true), Match::None),
+                Command::OneOff { name, .. } => {
+                    matches!(captain, Captain::Unknown) && matches!(dir.resolve(name, |_| true), Match::None)
+                }
                 Command::Literal(_) => !self.m.native_command,
                 _ => false,
             };
@@ -471,6 +512,12 @@ impl<'a> Turn<'a> {
             if !self.within_rate() {
                 return self.dropped(reason::RATE).map(Step::Done);
             }
+        }
+        if matches!(captain, Captain::Ambiguous) {
+            return match command {
+                Command::Use(_) => Ok(Step::Done(said(SEVERAL_CAPTAINS))),
+                _ => self.which_captain().map(Step::Done),
+            };
         }
         let done = match command {
             Command::Literal(text) => return Ok(Step::Go { text, explicit: None, literal: true }),
@@ -499,11 +546,13 @@ impl<'a> Turn<'a> {
 
     fn resolve(&self, dir: &Directory, name: &str) -> Match {
         let visible = |t: &Target| self.sees(t, None).unwrap_or(false);
-        if name.eq_ignore_ascii_case("captain")
-            && let Ok(Captain::One(target)) = dir.captain(self.app)
-            && visible(&target)
-        {
-            return Match::One(target);
+        if name.eq_ignore_ascii_case("captain") {
+            match dir.captain(self.app) {
+                Ok(Captain::One(target)) if visible(&target) => return Match::One(target),
+                Ok(Captain::Unknown) => {}
+                // The word never stands for somebody else.
+                _ => return Match::None,
+            }
         }
         dir.resolve(name, visible)
     }
@@ -687,11 +736,10 @@ impl<'a> Turn<'a> {
         Ok(Outcome { notice, ..self.unusable(reason::WORK_TARGET)? })
     }
 
-    fn which_captain(self) -> Result<Outcome> {
+    fn which_captain(&self) -> Result<Outcome> {
         let key = format!("captain:{}:{}", self.m.block, self.space.label);
         let told = self.owner && ledger::remind(self.app, "chat_captain", &key, HOUR_S)?;
-        let notice =
-            told.then(|| "There is more than one Captain. Choose one by its alias or full address.".to_string());
+        let notice = told.then(|| SEVERAL_CAPTAINS.to_string());
         Ok(Outcome { notice, ..self.unusable(reason::CAPTAIN)? })
     }
 
@@ -868,11 +916,6 @@ impl<'a> Turn<'a> {
         Ok(())
     }
 
-    /// The owner's requests to one target in one chat share a conversation until it is finished.
-    fn rolling_key(&self, target: &Target) -> String {
-        [&self.m.block, &self.space.label, &self.m.channel, &self.scope, &target.address].map(String::as_str).join("|")
-    }
-
     async fn dispatch(self, dir: &Directory, choice: Choice, mode: Option<Mode>) -> Result<Outcome> {
         if !self.counts_turn()? {
             return self.dropped(reason::PAUSED);
@@ -889,7 +932,8 @@ impl<'a> Turn<'a> {
         let text =
             compose::join(&[&subject, &self.framed(&choice.text), link, &self.tail(&persona.name, mode.as_ref())]);
 
-        let key = self.rolling_key(&choice.target);
+        let routed = super::destination(&choice.target).to_string();
+        let key = rolling_key(&origin, &routed);
         let open = if self.owner { self.open_conversation(&key)? } else { None };
         let mut out = Outcome {
             target: Some(choice.target.address.clone()),
@@ -897,10 +941,25 @@ impl<'a> Turn<'a> {
             notice: self.near_hint(dir, &choice),
             ..outcome("routed")
         };
+        let recheck = outbox::Recheck { level: choice.level.into(), project: self.project.clone(), routed };
+        let mut extra = event.clone();
+        extra.insert("kind".into(), format!("{}_event", self.cfg.kind).into());
+        let inbound = |handle: &str, origin: &Value| Inbound {
+            sender: self.sender.clone(),
+            to: choice.target.address.clone(),
+            project: project.clone(),
+            subject: subject.clone(),
+            text: text.clone(),
+            title: compose::title(&choice.text),
+            origin: origin.clone(),
+            handle: Some(handle.into()),
+            files: self.m.files.clone(),
+            extra: extra.clone(),
+        };
         if let Some(open) = open.as_ref().filter(|c| c.destination != "mailbox") {
             origin["handle"] = open.handle.as_str().into();
             ports::set_origin(self.app, &open.handle, origin.clone())?;
-            if ports::follow_up(self.app, open, &text, &self.m.files).await? {
+            if outbox::follow_up(self.app, open, &inbound(&open.handle, &origin), recheck.clone()).await? {
                 self.note_conversation(&open.handle)?;
                 out.conversation = Some(open.handle.clone());
                 self.copies(dir, &choice)?;
@@ -932,25 +991,10 @@ impl<'a> Turn<'a> {
             return Ok(out);
         }
 
-        let mut extra = event;
-        extra.insert("kind".into(), format!("{}_event", self.cfg.kind).into());
-        let inbound = Inbound {
-            sender: self.sender.clone(),
-            to: choice.target.address.clone(),
-            project,
-            subject,
-            text,
-            title: compose::title(&choice.text),
-            origin,
-            handle: Some(handle.clone()),
-            files: self.m.files.clone(),
-            extra,
-        };
         if self.owner {
             ledger::set_rolling(self.app, &key, &handle)?;
         }
-        let recheck = outbox::Recheck { level: choice.level.into(), project: self.project.clone() };
-        let sent = outbox::dispatch(self.app, inbound, recheck).await?;
+        let sent = outbox::dispatch(self.app, inbound(&handle, &origin), recheck).await?;
         if mode.is_none() {
             self.copies(dir, &choice)?;
         }

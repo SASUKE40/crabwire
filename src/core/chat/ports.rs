@@ -107,6 +107,9 @@ pub fn connected(app: &SharedApp) -> Result<Vec<String>> {
 /// Passes a message on to work in progress. False when the block takes no follow-ups, so new work has to be started.
 pub async fn follow_up(app: &SharedApp, c: &Conversation, text: &str, files: &[FileRef]) -> Result<bool> {
     faked!(app, |f| {
+        if !f.errors.is_empty() {
+            return Err(f.errors.remove(0));
+        }
         f.follow_ups.push((c.handle.clone(), text.into()));
         Ok(f.takes_follow_ups)
     });
@@ -158,14 +161,18 @@ pub mod fake {
         pub takes_follow_ups: bool,
         pub follow_ups: Vec<(String, String)>,
         pub replies: Vec<Value>,
-        /// Errors for the next calls of `inbound` and `deliver`.
+        /// Errors for the next calls of `inbound`, `follow_up` and `deliver`.
         pub errors: Vec<Error>,
         /// Extra members of the next `inbound` results.
         pub result: Value,
     }
 
     impl Fake {
+        /// Like the real one, it takes an address as it is given.
         pub fn resolve(&self, to: &str) -> Result<String> {
+            if to.contains(':') {
+                return Ok(to.into());
+            }
             let hit = self.targets.iter().find(|t| t.address == to || t.slugs.iter().any(|s| s == to));
             hit.map(|t| t.address.clone()).ok_or_else(|| Error::not_found(format!("no target '{to}'")))
         }

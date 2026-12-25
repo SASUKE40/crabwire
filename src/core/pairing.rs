@@ -662,7 +662,7 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
     if app.cfg.static_keys().contains_key(&old) || has_oauth(app, &old)? {
         return Err(Error::conflict(format!("{old} signs in with a static key or OAuth, which fixes its name.")));
     }
-    if named_in_config(app, &old) {
+    if named_in_config(app, &old) || super::visibility::names_agent(app, &old) {
         return Err(Error::conflict(format!("{old} is named in the configuration file; change the name there.")));
     }
     if in_use(app, &new)? {
@@ -690,6 +690,8 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
         super::files::rename_agent(tx, &old, &new)?;
         super::targets::rename_agent(tx, &old, &new)?;
         super::visibility::rename_agent(tx, &old, &new)?;
+        super::modes::rename_agent(tx, &old, &new)?;
+        super::delivery::rename_agent(tx, &old, &new)?;
         oauth::rename_agent(tx, &old, &new)?;
         crate::mcp::events::rename_agent(tx, &old, &new)?;
         Ok(keys)

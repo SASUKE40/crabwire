@@ -108,15 +108,15 @@ pub fn select(
     scopes: Option<&[String]>,
 ) -> Result<Selection> {
     let named = project_arg.map(Scope::project).transpose()?;
+    if let Some(scope @ Scope::Project(slug)) = &named
+        && !granted(app, who, scope)?
+    {
+        let hidden = project(app, slug)?.is_none_or(|row| flag(&row, "private"));
+        return Err(if hidden { no_project(slug) } else { not_found() });
+    }
     let out = match (scopes.filter(|s| !s.is_empty()), &named) {
         (Some(wanted), _) => select_named(app, who, wanted)?,
         (None, Some(scope)) => {
-            if let Scope::Project(slug) = scope
-                && !granted(app, who, scope)?
-            {
-                let hidden = project(app, slug)?.is_none_or(|row| flag(&row, "private"));
-                return Err(if hidden { no_project(slug) } else { not_found() });
-            }
             let mut scopes = vec![scope.to_string()];
             if include_general && granted(app, who, &Scope::General)? {
                 scopes.push("general".into());

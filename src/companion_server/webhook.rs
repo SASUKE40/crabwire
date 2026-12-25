@@ -4,8 +4,8 @@ use super::{device_caller, devices::Row, hub, prompts};
 use crate::{
     Error, Result,
     app::SharedApp,
-    core::{agents::valid_name, audit, conversations, pairing},
-    types::Caller,
+    core::{access, agents::valid_name, audit, conversations, pairing},
+    types::{AuthKind, Caller},
     util,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -124,17 +124,19 @@ pub async fn recheck(app: &SharedApp, agent: &str) -> Result<()> {
     Ok(())
 }
 
-/// Per-agent limits from the configuration: may it read its inbox, and mail of this project?
-fn may_read(app: &SharedApp, agent: &str, project: Option<&str>) -> bool {
-    let limit = |kind: &str| app.cfg.strings(&format!("auth.{kind}.{agent}"));
-    let scope = project.map_or_else(|| "general".to_string(), |p| format!("project:{p}"));
-    limit("key_tools").is_none_or(|tools| tools.iter().any(|t| t == "inbox"))
-        && limit("key_scopes").is_none_or(|scopes| scopes.iter().any(|s| *s == "*" || *s == scope))
+/// The agent with the limits its own key has.
+fn reader(app: &SharedApp, agent: &str) -> Result<Caller> {
+    access::agent_caller(app, agent, AuthKind::Connect, "companion")
+}
+
+/// May it read its inbox, and mail of this project?
+fn may_read(who: &Caller, project: Option<&str>) -> bool {
+    who.limits.tools.as_ref().is_none_or(|tools| tools.iter().any(|t| t == "inbox")) && who.in_scope(project)
 }
 
 /// Sends one stored mailbox item to the agent's webhook. The message stays in the mailbox whatever happens.
 pub async fn wake(app: &SharedApp, agent: &str, item: &Value) -> Result<()> {
-    if holder(app, agent)?.is_none() || !may_read(app, agent, item["project"].as_str()) {
+    if holder(app, agent)?.is_none() || !may_read(&reader(app, agent)?, item["project"].as_str()) {
         return Ok(());
     }
     recheck(app, agent).await?;
@@ -161,7 +163,7 @@ pub(super) async fn deliver(app: &SharedApp, device: &str, agent: &str, handle: 
     if !app.companion.hub.has_route(device, agent) {
         return Err(hub::offline());
     }
-    let reader = Caller { agent: agent.into(), owner: false, ..Caller::system("companion") };
+    let reader = reader(app, agent)?;
     let root = conversations::get(app, handle)?.and_then(|c| c.root);
     let root = root.filter(|r| conversations::readable(app, &reader, r).is_ok()).unwrap_or_else(|| handle.into());
     let text = |key: &str| item[key].as_str().unwrap_or_default();
@@ -220,11 +222,21 @@ mod tests {
     }
 
     #[test]
-    fn respects_configured_limits() {
-        let cfg = json!({"auth": {"key_tools": {"a": ["send"]}, "key_scopes": {"b": ["project:x"]}}});
+    fn respects_the_limits_of_the_agent() {
+        let cfg = json!({"auth": {"key_tools": {"My_Agent": ["send"]}, "key_scopes": {"b": ["project:x"]}}});
         let app = App::for_tests(test_config(cfg));
-        assert!(!may_read(&app, "a", None));
-        assert!(may_read(&app, "b", Some("x")) && !may_read(&app, "b", None));
-        assert!(may_read(&app, "c", None));
+        app.store
+            .with(|c| {
+                let sql = "INSERT INTO agent_access (agent, scopes, tools, updated_at, updated_by)
+                           VALUES ('d','[\"project:x\"]',NULL,0,'owner'), ('e',NULL,'[\"send\"]',0,'owner')";
+                Ok(c.execute(sql, [])?)
+            })
+            .unwrap();
+        let may = |agent: &str, project: Option<&str>| may_read(&reader(&app, agent).unwrap(), project);
+        assert!(!may("my-agent", None) && !may("e", None));
+        for agent in ["b", "d"] {
+            assert!(may(agent, Some("x")) && !may(agent, None) && !may(agent, Some("y")), "{agent}");
+        }
+        assert!(may("c", None));
     }
 }

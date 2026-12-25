@@ -322,7 +322,7 @@ fn imported_level(trust: &Value, trust_owner: bool) -> Trust {
     match trust.as_str() {
         Some("owner") if trust_owner => Trust::Owner,
         Some("external") => Trust::External,
-        Some("known") => Trust::Known,
+        Some("known") if trust_owner => Trust::Known,
         _ => Trust::Agent,
     }
 }

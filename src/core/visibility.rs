@@ -189,7 +189,11 @@ pub fn overrides(app: &SharedApp) -> Result<Vec<(String, Value)>> {
 
 /// Moves the rules of a project that gets a new slug. Runs inside the caller's transaction.
 pub(super) fn rename_project(tx: &Transaction, from: &str, to: &str) -> Result<()> {
-    for prefix in ["target:", "target:project:", "memory:project:"] {
+    rename(tx, ["target:", "target:project:", "memory:project:"], from, to)
+}
+
+fn rename(tx: &Transaction, prefixes: [&str; 3], from: &str, to: &str) -> Result<()> {
+    for prefix in prefixes {
         let names = [format!("{prefix}{from}"), format!("{prefix}{to}")];
         tx.execute("UPDATE OR REPLACE visibility SET resource=?2 WHERE resource=?1", names)?;
     }
@@ -276,8 +280,14 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
 }
 
 /// Moves this module's rows when an agent is renamed. Runs inside the caller's transaction.
-pub fn rename_agent(_tx: &rusqlite::Transaction, _from: &str, _to: &str) -> Result<()> {
-    Ok(())
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    rename(tx, ["target:", "target:agent:", "memory:agent:"], from, to)
+}
+
+/// True when the config file has a rule about this agent, which a rename would leave behind.
+pub(super) fn names_agent(app: &SharedApp, agent: &str) -> bool {
+    let rules = configured(app);
+    ["target:", "target:agent:", "memory:agent:"].iter().any(|prefix| rules.contains_key(&format!("{prefix}{agent}")))
 }
 
 #[cfg(test)]

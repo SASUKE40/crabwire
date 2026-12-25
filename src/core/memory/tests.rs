@@ -231,6 +231,15 @@ async fn grants_decide_what_is_visible() {
     let atlas = json!({"query": "shared", "project": "atlas"});
     assert_eq!(err(&app, &key, "memory_search", atlas).await, "memory not found");
 
+    // Naming scopes does not make a hidden project visible.
+    let pack = |who: &Caller, project: &str| {
+        let (app, who, args) = (app.clone(), who.clone(), json!({"project": project, "scopes": ["general"]}));
+        async move { err(&app, &who, "context_pack", args).await }
+    };
+    let unknown = pack(&plain("codex"), "nope").await;
+    assert_eq!(pack(&plain("codex"), "secret").await, unknown.replace("nope", "secret"));
+    assert_eq!(pack(&key, "atlas").await, "memory not found");
+
     let limited = Limits { scopes: Some(vec!["*".into()]), ..Default::default() };
     let limited = Caller { limits: limited, ..plain("codex") };
     let granted = |scope: &str| grants::granted(&app, &limited, &place::Scope::parse(scope).unwrap()).unwrap();
@@ -546,6 +555,37 @@ async fn native_memory_sync() {
 }
 
 #[tokio::test]
+async fn moved_copies_are_not_synced() {
+    let (app, codex) = (app(), plain("codex"));
+    let sync = |items: Value| {
+        let (app, codex) = (app.clone(), codex.clone());
+        async move { ok(&app, &codex, "memory_sync", json!({"source": "other", "items": items})).await["items"].clone() }
+    };
+    for (key, to) in [("a", "general"), ("b", "project:secret"), ("c", "project:old")] {
+        let made = sync(json!([{"source_key": key, "body": key}])).await;
+        let id = made[0]["id"].as_str().unwrap().to_string();
+        app.store
+            .with(|c| Ok(c.execute("UPDATE memory_entries SET scope=?2 WHERE id=?1", [id.as_str(), to])?))
+            .unwrap();
+        let rows = sync(json!([
+            {"source_key": key, "body": key}, {"source_key": key, "body": "new"}, {"source_key": key, "deleted": true}
+        ]))
+        .await;
+        for row in rows.as_array().unwrap() {
+            assert_eq!((keys(row), &row["action"]), (vec!["source_key", "action", "reason"], &json!("conflict")));
+        }
+        let kept: (String, bool) = app
+            .store
+            .with(|c| {
+                let sql = "SELECT body, deleted_at IS NULL FROM memory_entries WHERE id=?1";
+                Ok(c.query_row(sql, [&id], |r| Ok((r.get(0)?, r.get(1)?)))?)
+            })
+            .unwrap();
+        assert_eq!(kept, (key.to_string(), true));
+    }
+}
+
+#[tokio::test]
 async fn a_device_syncs_for_its_agent() {
     let app = app();
     let device = Caller { auth: AuthKind::Companion, client_id: "dev_1".into(), ..plain("claude-code") };
@@ -750,6 +790,28 @@ async fn bad_archives_are_refused() {
     assert_eq!((&out["created"], &out["skipped"]), (&json!(1), &json!(2)));
 }
 
+#[tokio::test]
+async fn only_a_trusting_import_keeps_the_known_level() {
+    let owner = owner();
+    let revision = json!({"rev": 1, "at": 1.0, "action": "create", "title": "T", "body": "v1", "scope": "general",
+        "namespace": "notes", "key": "k", "trust": "known", "source": "Sam"});
+    let entry = json!({"id": "mem_176680000000000000001", "scope": "general", "namespace": "notes", "key": "k",
+        "title": "T", "body": "v2", "content_trust": "known", "history": [revision]});
+    let manifest = json!({"format": "crabwire-memory", "version": 1, "entries": [entry]}).to_string();
+    for (trusting, level) in [(false, "agent"), (true, "known")] {
+        let app = app();
+        let zip = zip_of(&[("manifest.json", &manifest)]);
+        assert_eq!(import(&app, &owner, zip, trusting, false).await.unwrap()["created"], 1);
+        let read = ok(&app, &owner, "memory_read", json!({"path": "/memories/general/notes/k.md"})).await;
+        assert_eq!(read["content_trust"], level);
+        let trust: String = app
+            .store
+            .with(|c| Ok(c.query_row("SELECT level FROM memory_history WHERE body='v1'", [], |r| r.get(0))?))
+            .unwrap();
+        assert_eq!(trust, level);
+    }
+}
+
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"])
@@ -799,6 +861,13 @@ async fn git_backup_and_restore() {
     let second = ok(&app, &claude, "memory_backup_now", json!({})).await["last_commit"].clone();
     assert_ne!(second, first);
     assert!(!git(&remote, &["ls-tree", "-r", "--name-only", "main"]).contains("notes/a.md"));
+
+    // Locks of a git that was killed do not stop the next backup.
+    let own = temp.path().join("a/memory-git/tree/.git");
+    for lock in ["index.lock", "HEAD.lock", "refs/heads/crabwire-backup.lock"] {
+        std::fs::write(own.join(lock), "").unwrap();
+    }
+    ok(&app, &claude, "memory_backup_now", json!({})).await;
 
     // Someone else pushes: the backup stops until the owner has taken the change in.
     let clone = temp.path().join("clone");

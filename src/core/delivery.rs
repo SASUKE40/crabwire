@@ -11,7 +11,7 @@ use axum::{
 };
 use chrono::{DateTime, NaiveDateTime};
 use ed25519_dalek::{Signer, SigningKey};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -371,6 +371,12 @@ fn count_verify(app: &SharedApp, agent: &str) -> Result<()> {
     Ok(())
 }
 
+/// Moves logged deliveries when an agent is renamed. Runs inside the caller's transaction.
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    tx.execute("UPDATE delivery_log SET agent=?2 WHERE agent=?1", [from, to])?;
+    Ok(())
+}
+
 /// Whether an address passes the outbound URL rules of docs/spec/30 B.3.
 pub fn check_url(url: &str, allow_private: bool) -> Result<Url> {
     let bad = |why: &str| Err(Error::invalid(format!("Use another webhook address: {why}.")));
@@ -381,9 +387,13 @@ pub fn check_url(url: &str, allow_private: bool) -> Result<Url> {
     if parsed.scheme() != "https" {
         return bad("it must start with https://");
     }
-    // The parser decodes `%` in hosts and drops an empty user name, so these are checked in the text.
-    let authority = url.split_once("://").map_or("", |(_, rest)| rest);
-    let authority = authority.split(['/', '?']).next().unwrap_or_default();
+    // The parser adds missing slashes, skips extra ones, decodes `%` in hosts and drops an empty user name, so these
+    // are checked in the text.
+    let rest = url.split_at_checked(8).filter(|(scheme, _)| scheme.eq_ignore_ascii_case("https://"));
+    let authority = rest.map_or("", |(_, rest)| rest).split(['/', '?']).next().unwrap_or_default();
+    if authority.is_empty() {
+        return bad("it must start with https:// and a host");
+    }
     if authority.contains(['@', '%']) {
         return bad("it must not contain a user name or an encoded host");
     }
@@ -656,6 +666,10 @@ mod tests {
             "https://exa%6dple.com/",
             "https://example.com:0/",
             "https:///",
+            "https:///u:p@example.com/",
+            "https:u:p@example.com/",
+            "https:/example.com/",
+            "https:///ex%61mple.com/",
             "nonsense",
         ] {
             assert!(check_url(bad, true).is_err(), "{bad}");

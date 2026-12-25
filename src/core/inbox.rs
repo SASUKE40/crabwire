@@ -96,6 +96,10 @@ pub(crate) fn push_view(
 pub fn latest(app: &SharedApp, agent: &str) -> Result<i64> {
     app.store.with(|c| items::newest(c, Some(agent)))
 }
+/// Newest cursor of all mailboxes, 0 when there is no item.
+pub fn newest(app: &SharedApp) -> Result<i64> {
+    app.store.with(|c| items::newest(c, None))
+}
 /// One item as its mailbox sees it (text framed), without access checks.
 pub fn item(app: &SharedApp, cursor: i64) -> Result<Option<Value>> {
     Ok(items::get(app, cursor)?.map(|i| i.view()))

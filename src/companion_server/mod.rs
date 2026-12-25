@@ -116,30 +116,41 @@ pub fn routes() -> axum::Router<SharedApp> {
 /// Settles wakes that a restart interrupted and starts waking devices for new mail. The `local` block calls it once.
 pub fn start(app: &SharedApp) -> Result<()> {
     prompts::recover(app)?;
-    tokio::spawn(follow_mail(Arc::downgrade(app), app.bus.subscribe()));
+    let events = app.bus.subscribe();
+    tokio::spawn(follow_mail(Arc::downgrade(app), events, inbox::newest(app)?));
     Ok(())
 }
 
-async fn follow_mail(app: Weak<crate::app::App>, mut rx: tokio::sync::broadcast::Receiver<Event>) {
-    let mut last = 0;
+/// Wakes devices for mail stored after the cursor `last`.
+async fn follow_mail(app: Weak<crate::app::App>, mut rx: tokio::sync::broadcast::Receiver<Event>, mut last: i64) {
+    // Events up to here may still arrive, but `catch_up` has seen their mail.
+    let mut caught_up = last;
     loop {
         let event = rx.recv().await;
         let Some(app) = app.upgrade() else { return };
         match event {
             Ok(Event::Item { owner, cursor, kind, .. }) => {
                 last = last.max(cursor);
-                if kind == "message" {
-                    tokio::spawn(async move { report(on_mail(&app, &owner, cursor).await) });
+                if kind == "message" && cursor > caught_up {
+                    spawn_mail(&app, owner, cursor);
                 }
             }
             Ok(Event::Access { agent }) => report(webhook::recheck(&app, &agent).await),
             // The application is being replaced: devices reconnect to the new one.
             Ok(Event::Reload) => app.companion.hub.close_all(),
             Ok(_) => {}
-            Err(RecvError::Lagged(_)) => report(catch_up(&app, &mut last).await),
+            Err(RecvError::Lagged(_)) => match catch_up(&app, last) {
+                Ok(newest) => (last, caught_up) = (newest, newest),
+                Err(e) => report(Err(e)),
+            },
             Err(RecvError::Closed) => return,
         }
     }
+}
+
+fn spawn_mail(app: &SharedApp, agent: String, cursor: i64) {
+    let app = app.clone();
+    tokio::spawn(async move { report(on_mail(&app, &agent, cursor).await) });
 }
 
 fn report(done: Result<()>) {
@@ -168,18 +179,27 @@ fn mail_agents(app: &SharedApp) -> Result<Vec<String>> {
     Ok(agents)
 }
 
-/// Re-reads mail after the event channel overflowed.
-async fn catch_up(app: &SharedApp, last: &mut i64) -> Result<()> {
-    let from = *last;
+/// Re-reads mail after `last` when the event channel overflowed. Returns the newest cursor it has looked at.
+fn catch_up(app: &SharedApp, last: i64) -> Result<i64> {
+    let newest = inbox::newest(app)?;
     for agent in mail_agents(app)? {
         let reader = Caller { agent: agent.clone(), ..Caller::system("companion") };
-        for item in inbox::after(app, &reader, from, 100)? {
-            let Some(cursor) = item["cursor"].as_i64().filter(|_| item["kind"] == "message") else { continue };
-            *last = (*last).max(cursor);
-            report(on_mail(app, &agent, cursor).await);
+        let mut from = last;
+        while from < newest {
+            let page = inbox::after(app, &reader, from, 100)?;
+            for item in &page {
+                let Some(cursor) = item["cursor"].as_i64() else { continue };
+                from = from.max(cursor);
+                if item["kind"] == "message" && cursor <= newest {
+                    spawn_mail(app, agent.clone(), cursor);
+                }
+            }
+            if page.is_empty() {
+                break;
+            }
         }
     }
-    Ok(())
+    Ok(newest)
 }
 
 /// Agents that exist only on a device: bound session apps, and `happy` once a session was chosen.

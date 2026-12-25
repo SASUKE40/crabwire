@@ -1,8 +1,14 @@
 //! What the chat layer remembers: handled messages, our own posts, threads, turns, drops and quotas.
 
 use super::{Message, notices};
-use crate::{Error, Result, app::SharedApp, core::audit, types::Caller, util};
-use rusqlite::{OptionalExtension, params};
+use crate::{
+    Error, Result,
+    app::SharedApp,
+    core::{audit, conversations},
+    types::Caller,
+    util,
+};
+use rusqlite::{OptionalExtension, Transaction, params};
 use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
 
@@ -38,8 +44,9 @@ CREATE TABLE IF NOT EXISTS chat_handles (
     at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chat_handles_by_place ON chat_handles(block, space, channel, at);
-CREATE TABLE IF NOT EXISTS chat_outbox (
-    handle TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, first_at REAL NOT NULL, next_at REAL NOT NULL
+CREATE TABLE IF NOT EXISTS chat_retries (
+    id INTEGER PRIMARY KEY, handle TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, first_at REAL NOT NULL,
+    next_at REAL NOT NULL
 );
 ";
 
@@ -92,6 +99,32 @@ pub fn prune(app: &SharedApp) -> Result<()> {
         c.execute("DELETE FROM chat_handles WHERE at<?1", [util::now() - 6.0 * KEEP_S])?;
         Ok(())
     })
+}
+
+/// Follows a target that got another address. Runs inside the caller's transaction.
+pub fn rename_target(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    for table in ["chat_posts", "chat_threads"] {
+        tx.execute(&format!("UPDATE {table} SET target=?2 WHERE target=?1"), [from, to])?;
+    }
+    // Keys end with the target's address, or with the agent's name for the copies of events.
+    let ends =
+        |text: &str| [format!("|{text}"), text.strip_prefix("agent:").map_or(String::new(), |a| format!("|{a}"))];
+    for (from, to) in ends(from).iter().zip(ends(to)).filter(|(from, _)| !from.is_empty()) {
+        tx.execute(
+            "UPDATE OR REPLACE chat_rolling SET key=substr(key, 1, length(key)-length(?1))||?2
+             WHERE substr(key, -length(?1))=?1",
+            [from, &to],
+        )?;
+    }
+    let mut members = vec![("to", from, to), ("recheck.routed", from, to), ("origin.target_address", from, to)];
+    if let (Some(from), Some(to)) = (from.strip_prefix("project:"), to.strip_prefix("project:")) {
+        members.extend(["project", "recheck.project", "origin.project"].map(|name| (name, from, to)));
+    }
+    for (name, from, to) in members {
+        let sql = "UPDATE chat_retries SET payload=json_set(payload, ?1, ?3) WHERE json_extract(payload, ?1)=?2";
+        tx.execute(sql, [&format!("$.{name}"), from, to])?;
+    }
+    conversations::rename_target(tx, from, to)
 }
 
 // ---- Chats seen lately ----

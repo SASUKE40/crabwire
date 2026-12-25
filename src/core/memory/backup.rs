@@ -37,7 +37,8 @@ const NOTICE: &str = "memory-backup";
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const RETRY_SECONDS: [f64; 4] = [60.0, 300.0, 900.0, 3600.0];
 const WORK_BRANCH: &str = "refs/heads/crabwire-backup";
-const PROTOCOLS: &str = if cfg!(test) { "https:ssh:file" } else { "https:ssh" };
+/// For remotes that are not `git@...`.
+const PROTOCOLS: &str = if cfg!(test) { "https:file" } else { "https" };
 
 static SSH_REMOTE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^git@[A-Za-z0-9][A-Za-z0-9.-]{0,252}:[A-Za-z0-9._~/][A-Za-z0-9._~/+-]{0,500}$").unwrap()
@@ -160,7 +161,14 @@ fn check_remote(remote: &str) -> Result<()> {
             && url.fragment().is_none()
             && url.path().len() > 1
     });
-    if remote.is_empty() || SSH_REMOTE.is_match(remote) || (https && !remote.contains(char::is_whitespace)) {
+    // The parser repairs addresses that Git would read in another way, so the text itself has to be plain.
+    let plain = remote.strip_prefix("https://").is_some_and(|rest| {
+        let authority = rest.split('/').next().unwrap_or_default();
+        !authority.is_empty()
+            && !authority.contains(['@', '%'])
+            && !rest.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\')
+    });
+    if remote.is_empty() || SSH_REMOTE.is_match(remote) || (https && plain) {
         return Ok(());
     }
     Err(Error::invalid(
@@ -439,6 +447,7 @@ impl Git {
         util::restrict_dir(&home)?;
         let home = fs::canonicalize(home)?;
         let dir = home.join("tree");
+        remove_locks(&dir.join(".git"))?;
         let mut vars = vec![
             env("PATH", search_path(app)),
             env("HOME", home.to_string_lossy()),
@@ -448,7 +457,7 @@ impl Git {
             env("GIT_CONFIG_NOSYSTEM", "1"),
             env("GIT_CONFIG_GLOBAL", "/dev/null"),
             env("GIT_TERMINAL_PROMPT", "0"),
-            env("GIT_ALLOW_PROTOCOL", PROTOCOLS),
+            env("GIT_ALLOW_PROTOCOL", if state.remote.starts_with("git@") { "ssh" } else { PROTOCOLS }),
             env("GIT_AUTHOR_NAME", &state.author_name),
             env("GIT_AUTHOR_EMAIL", &state.author_email),
             env("GIT_COMMITTER_NAME", &state.author_name),
@@ -549,6 +558,29 @@ impl Git {
         self.run(&["symbolic-ref", "HEAD", WORK_BRANCH]).await?;
         Ok(())
     }
+}
+
+/// Removes the locks of a git that was killed. Only one backup runs at a time, so none of them is in use.
+fn remove_locks(git: &Path) -> Result<()> {
+    let mut folders = vec![git.to_path_buf(), git.join("refs")];
+    while let Some(folder) = folders.pop() {
+        let items = match fs::read_dir(&folder) {
+            Ok(items) => items,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
+        for item in items {
+            let item = item?;
+            if item.file_type()?.is_dir() {
+                if folder != git {
+                    folders.push(item.path());
+                }
+            } else if item.path().extension().is_some_and(|e| e == "lock") {
+                fs::remove_file(item.path())?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `ssh` with the saved key only. The key file lives as long as the [`Git`] value.
@@ -661,6 +693,12 @@ mod tests {
             "git@example.com:-x",
             "git@example.com:x y",
             "ext::sh -c id",
+            "https:git.example.com/me/memory",
+            "https:/git.example.com/x",
+            "https:///git.example.com/x",
+            "https://good.example\\@evil.example/x",
+            "https://@example.com/x",
+            "https://ex%61mple.com/x",
         ] {
             assert!(check_remote(bad).is_err(), "{bad}");
         }

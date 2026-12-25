@@ -273,13 +273,20 @@ pub async fn post(app: &SharedApp, block: &str, who: &Caller, args: Value) -> Re
     if body.is_empty() {
         return Err(Error::invalid("text is empty"));
     }
+    let thread = Some(a.thread.trim().to_string()).filter(|t| !t.is_empty());
     modes::check_action(app, who, block, "comment", a.conversation.as_deref())?;
+    let limited = match a.conversation {
+        Some(handle) if modes::restriction(app, &handle)?.is_some() => Some(handle),
+        _ => None,
+    };
+    if let Some(handle) = &limited {
+        check_place(app, handle, [block, space, channel], thread.as_deref())?;
+    }
     if let Some(cap) = cfg.raw["daily_cap"].as_u64()
         && audit::count_today(app, block, &["post", "reply"])? >= cap
     {
         return Err(Error::rate_limited(format!("{block} reached its daily_cap of {cap} posts.")));
     }
-    let thread = Some(a.thread.trim().to_string()).filter(|t| !t.is_empty());
     if let Some(root) = &thread
         && !ledger::count_turn(app, &[block, space, channel, root].join(":"))?
     {
@@ -300,10 +307,14 @@ pub async fn post(app: &SharedApp, block: &str, who: &Caller, args: Value) -> Re
         thread,
         text: body.into(),
         persona: Some(persona),
+        conversation: limited.clone(),
         ..Outbound::default()
     };
     let result = publish(app, transport.as_ref(), &settings, out).await;
     let entry = audit::Entry::by(who, block, "post").target(format!("{space}/{channel}"));
+    if let (Some(handle), Ok(_)) = (limited, &result) {
+        audit::record(app, audit::Entry { action: "triage.comment".into(), ..entry.clone() }.conversation(handle));
+    }
     audit::record(
         app,
         match &result {
@@ -312,6 +323,17 @@ pub async fn post(app: &SharedApp, block: &str, who: &Caller, args: Value) -> Re
         },
     );
     result
+}
+
+/// A comment allowed by a limited conversation belongs where that conversation is.
+fn check_place(app: &SharedApp, handle: &str, place: [&str; 3], thread: Option<&str>) -> Result<()> {
+    let origin = ports::conversation(app, handle)?.map(|c| c.origin).unwrap_or_default();
+    let here = ["block", "space", "channel"].iter().zip(place).all(|(key, given)| origin[key] == given);
+    let same_thread = thread.is_none_or(|t| origin["root"] == t || origin["thread"] == t);
+    if here && same_thread {
+        return Ok(());
+    }
+    Err(Error::forbidden("This conversation allows comments only in its own channel and thread."))
 }
 
 fn own_persona(dir: &Directory, who: &Caller) -> Persona {

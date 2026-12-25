@@ -2,15 +2,22 @@
 
 use super::{Directory, ledger, notices, ports, reason, route};
 use crate::{
-    Result,
+    Error, Result,
     app::SharedApp,
-    core::{audit, files, messaging::Inbound, modes, wakes},
+    core::{
+        audit,
+        conversations::{self, Conversation},
+        files,
+        messaging::Inbound,
+        modes, wakes,
+    },
     types::*,
     util,
 };
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 
 const RETRY_S: f64 = 60.0;
 const GIVE_UP_S: f64 = 6.0 * 3600.0;
@@ -20,7 +27,13 @@ const GIVE_UP_S: f64 = 6.0 * 3600.0;
 pub struct Recheck {
     pub level: String,
     pub project: Option<String>,
+    /// Where the target led; a project may get another route.
+    pub routed: String,
 }
+
+/// What has to be done again: starting work, or passing a message on to work in progress.
+const INBOUND: &str = "inbound";
+const FOLLOW_UP: &str = "follow_up";
 
 #[derive(Serialize, Deserialize)]
 struct Stored {
@@ -107,22 +120,43 @@ pub async fn dispatch(app: &SharedApp, message: Inbound, recheck: Recheck) -> Re
             routed(app, &stored, &handle);
             Ok(sent)
         }
-        // The other side may have acted; trying again could do the work twice.
-        Err(e) if e.code == "ambiguous" => {
-            failed(app, &stored, &handle, "ambiguous", e.code);
-            Ok(json!({"handle": handle, "outcome": "ambiguous"}))
-        }
+        Err(e) if undelivered(app, &stored, &handle, INBOUND, &e)? => Ok(json!({"handle": handle, "queued": true})),
+        Err(_) => Ok(json!({"handle": handle, "outcome": "ambiguous"})),
+    }
+}
+
+/// Passes a message on to open work, and keeps it after a failure as [`dispatch`] does. False when that work takes no
+/// follow-ups.
+pub async fn follow_up(app: &SharedApp, open: &Conversation, message: &Inbound, recheck: Recheck) -> Result<bool> {
+    let done = ports::follow_up(app, open, &message.text, &message.files).await;
+    if matches!(done, Ok(false)) {
+        return Ok(false);
+    }
+    let stored = Stored::new(message, recheck);
+    match done {
+        Ok(_) => routed(app, &stored, &open.handle),
         Err(e) => {
-            failed(app, &stored, &handle, "queued", e.code);
-            let payload = serde_json::to_string(&stored)?;
-            let now = util::now();
-            app.store.with(|c| {
-                let sql = "INSERT OR REPLACE INTO chat_outbox VALUES (?1,'inbound',?2,?3,?4)";
-                Ok(c.execute(sql, params![handle, payload, now, now + RETRY_S])?)
-            })?;
-            Ok(json!({"handle": handle, "queued": true}))
+            undelivered(app, &stored, &open.handle, FOLLOW_UP, &e)?;
         }
     }
+    Ok(true)
+}
+
+/// Records a failure and keeps the message for a retry. False when it may have arrived: the other side may have acted,
+/// and trying again could do the work twice.
+fn undelivered(app: &SharedApp, stored: &Stored, handle: &str, kind: &str, e: &Error) -> Result<bool> {
+    if e.code == "ambiguous" {
+        failed(app, stored, handle, "ambiguous", e.code);
+        return Ok(false);
+    }
+    failed(app, stored, handle, "queued", e.code);
+    let payload = serde_json::to_string(stored)?;
+    let now = util::now();
+    app.store.with(|c| {
+        let sql = "INSERT INTO chat_retries (handle, kind, payload, first_at, next_at) VALUES (?1,?2,?3,?4,?5)";
+        Ok(c.execute(sql, params![handle, kind, payload, now, now + RETRY_S])?)
+    })?;
+    Ok(true)
 }
 
 fn entry(stored: &Stored, handle: &str, outcome: &str, detail: &str) -> audit::Entry {
@@ -174,29 +208,53 @@ pub async fn retry(app: &SharedApp) -> Result<()> {
     Ok(())
 }
 
+struct Waiting {
+    id: i64,
+    handle: String,
+    kind: String,
+    payload: String,
+    first_at: f64,
+    next_at: f64,
+}
+
 pub(super) async fn retry_at(app: &SharedApp, now: f64) -> Result<()> {
-    let rows: Vec<(String, String, f64)> = app.store.with(|c| {
-        let mut q =
-            c.prepare("SELECT handle, payload, first_at FROM chat_outbox WHERE next_at<=?1 ORDER BY first_at")?;
-        Ok(q.query_map([now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?)
+    let rows: Vec<Waiting> = app.store.with(|c| {
+        let mut q = c.prepare("SELECT * FROM chat_retries ORDER BY first_at, id")?;
+        let read = |r: &rusqlite::Row| {
+            Ok(Waiting {
+                id: r.get("id")?,
+                handle: r.get("handle")?,
+                kind: r.get("kind")?,
+                payload: r.get("payload")?,
+                first_at: r.get("first_at")?,
+                next_at: r.get("next_at")?,
+            })
+        };
+        Ok(q.query_map([], read)?.collect::<rusqlite::Result<_>>()?)
     })?;
-    for (handle, payload, first_at) in rows {
-        let stored: Stored = serde_json::from_str(&payload)?;
+    let mut held = HashSet::new();
+    for row in rows {
+        // Messages of one conversation keep their order, so a later one waits for those before it.
+        if row.next_at > now || held.contains(&row.handle) {
+            held.insert(row.handle);
+            continue;
+        }
+        let mut stored: Stored = serde_json::from_str(&row.payload)?;
         let done = if !unchanged(app, &stored).await? {
             drop_with(app, &stored, reason::ROUTE_CHANGED)?;
             true
         } else {
-            match ports::inbound(app, stored.inbound(&handle)).await {
-                Ok(_) => {
+            match send_again(app, &mut stored, &row).await {
+                Ok(handle) => {
                     routed(app, &stored, &handle);
                     true
                 }
                 Err(e) if e.code == "ambiguous" => {
-                    failed(app, &stored, &handle, "ambiguous", e.code);
+                    failed(app, &stored, &row.handle, "ambiguous", e.code);
                     true
                 }
-                Err(e) if now - first_at >= GIVE_UP_S => {
-                    failed(app, &stored, &handle, "failed", e.code);
+                Err(e) if now - row.first_at >= GIVE_UP_S => {
+                    failed(app, &stored, &row.handle, "failed", e.code);
                     drop_with(app, &stored, reason::FAILED)?;
                     true
                 }
@@ -205,14 +263,43 @@ pub(super) async fn retry_at(app: &SharedApp, now: f64) -> Result<()> {
         };
         app.store.with(|c| {
             Ok(match done {
-                true => c.execute("DELETE FROM chat_outbox WHERE handle=?1", [&handle])?,
-                false => {
-                    c.execute("UPDATE chat_outbox SET next_at=?2 WHERE handle=?1", params![handle, now + RETRY_S])?
-                }
+                true => c.execute("DELETE FROM chat_retries WHERE id=?1", [row.id])?,
+                false => c.execute("UPDATE chat_retries SET next_at=?2 WHERE id=?1", params![row.id, now + RETRY_S])?,
             })
         })?;
+        if !done {
+            held.insert(row.handle);
+        }
     }
     Ok(())
+}
+
+/// Returns the conversation the message went to: its own, or a new one when the work it was meant for is over.
+async fn send_again(app: &SharedApp, stored: &mut Stored, row: &Waiting) -> Result<String> {
+    if row.kind == FOLLOW_UP {
+        let message = stored.inbound(&row.handle);
+        if let Some(open) = ports::conversation(app, &row.handle)?.filter(|c| !wakes::is_finished(&c.status))
+            && ports::follow_up(app, &open, &message.text, &message.files).await?
+        {
+            return Ok(row.handle.clone());
+        }
+        let handle = conversations::new_handle();
+        stored.origin["handle"] = handle.as_str().into();
+        ports::inbound(app, stored.inbound(&handle)).await?;
+        let at = |key: &str| text(&stored.origin, key);
+        ledger::note_handle(app, &handle, at("block"), at("space"), at("channel"), at("root"))?;
+        ledger::set_rolling(app, &route::rolling_key(&stored.origin, &stored.recheck.routed), &handle)?;
+        return Ok(handle);
+    }
+    // A limited wake that starts late is limited by the rules of now, and for its full time.
+    if stored.origin["mode"].is_string()
+        && let Some((agent, _)) = modes::restriction(app, &row.handle)?
+    {
+        let mode = Place::of(&stored.origin).mode(app, text(&stored.origin, "block"))?;
+        modes::restrict(app, &agent, &row.handle, &mode)?;
+    }
+    ports::inbound(app, stored.inbound(&row.handle)).await?;
+    Ok(row.handle.clone())
 }
 
 fn drop_with(app: &SharedApp, stored: &Stored, why: &str) -> Result<()> {
@@ -232,13 +319,23 @@ async fn unchanged(app: &SharedApp, stored: &Stored) -> Result<bool> {
     }
     let dir = Directory::load(app, &cfg).await?;
     let Some(target) = dir.lookup(&stored.to) else { return Ok(false) };
+    if super::destination(target) != stored.recheck.routed {
+        return Ok(false);
+    }
     let place = Place::of(origin);
     if !owner && !(place.visible(app, &sender)? && ports::allows(app, &sender, &super::target_resources(target, None))?)
     {
         return Ok(false);
     }
     if let Some(mode) = origin["mode"].as_str() {
-        return Ok(place.mode(app, &sender.block)?.mode == mode);
+        let now = place.mode(app, &sender.block)?;
+        if now.mode != mode || now.project.as_deref() != origin["project"].as_str() {
+            return Ok(false);
+        }
+        let channel = text(origin, "channel");
+        return Ok(stored.recheck.level == "explicit"
+            || route::mode_target(app, &dir, &now, [&sender.block, &sender.space, channel])?
+                .is_ok_and(|t| t.address == target.address));
     }
     let names: Vec<&str> = place.names.iter().map(String::as_str).collect();
     let project = super::mapped_project(&space, &names);

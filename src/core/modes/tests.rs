@@ -95,8 +95,19 @@ fn restricted_agents_need_their_conversation() {
     check_action(&app, &other, "github", "label", None).unwrap();
     check_action(&app, &Caller::system("x"), "github", "label", None).unwrap();
 
+    // Another handle does not stand in for the one of the limited wake.
+    for handle in ["h_0000000000000000", ""] {
+        let e = check_action(&app, &who, "slack", "comment", Some(handle)).unwrap_err();
+        assert!(e.message.contains("requires its conversation handle"), "{handle}");
+    }
+    // Answering other work goes on as usual.
+    check_answer(&app, &who, "reply", "h_0000000000000000").unwrap();
+    check_answer(&app, &who, "reply", "h_1").unwrap();
+    assert_eq!(check_answer(&app, &who, "notify_owner", "h_1").unwrap_err().status, 403);
+
     app.store.with(|c| Ok(c.execute("UPDATE mode_restrictions SET until=1", [])?)).unwrap();
     check_action(&app, &who, "slack", "comment", None).unwrap();
+    check_action(&app, &who, "slack", "comment", Some("h_0000000000000000")).unwrap();
 }
 
 #[tokio::test]
@@ -119,6 +130,8 @@ async fn space_mode_changes_one_member_at_a_time() {
     assert_eq!((&row["override_channel"], &row["problems"]), (&json!("C1"), &json!([])));
     assert_eq!(set(args(json!({}))).await.unwrap()["target"], "agent:codex");
     assert!(set(args(json!({"target": "nobody"}))).await.is_err());
+    assert_eq!(set(args(json!({"target": "capy:captain:typo"}))).await.unwrap_err().status, 404);
+    assert_eq!(save_main(&app, &owner, "slack", "acme", "", "capy:captain:typo").await.unwrap_err().status, 404);
     let row = set(args(json!({"target": ""}))).await.unwrap();
     assert_eq!((&row["target"], &row["problems"]), (&Value::Null, &json!(["assist needs a target"])));
 
@@ -242,4 +255,45 @@ fn direct_messages_go_to_the_owner_and_failures_wait() {
 async fn unknown_tools_are_refused() {
     let app = App::for_tests(crate::config::test_config(json!({})));
     assert!(call(&app, &Caller::system("test"), "mode_status", json!({})).await.is_err());
+}
+
+struct General;
+
+impl Places for General {
+    fn places(&self, _: &SharedApp) -> Result<Vec<Place>> {
+        let place = |channel: &str, name: &str| Place {
+            space: "acme".into(),
+            channel: channel.into(),
+            name: name.into(),
+            kind: "channel".into(),
+            ..Place::default()
+        };
+        Ok(vec![place("C1", "general"), place("C2", "other")])
+    }
+}
+
+#[tokio::test]
+async fn an_override_by_name_belongs_to_the_channel() {
+    let app = base(json!({}));
+    register_places(&app, "slack", Arc::new(General));
+    let owner = Caller::system("test");
+    let set = async |channel: &str, mode: &str| {
+        save(&app, &owner, json!({"block": "slack", "space": "acme", "channel": channel, "mode": mode})).await.unwrap()
+    };
+    let old = Rule { mode: Some("work".into()), ..Rule::default() };
+    store_override(&app, &owner, "slack", "acme", "#general", &old).unwrap();
+    assert_eq!(set("#General", "off").await["mode"], "off");
+    assert_eq!(overridden(&app, "slack", "acme").unwrap(), ["C1"]);
+    assert_eq!(get(&app, "C1", "#general").mode, "off");
+    assert_eq!(set("GENERAL", "inherit").await["override_channel"], Value::Null);
+    assert!(overridden(&app, "slack", "acme").unwrap().is_empty());
+
+    // A channel nobody listed keeps its id as typed; only names lose their case.
+    set("#New", "assist").await;
+    set("Cx", "assist").await;
+    assert_eq!(overridden(&app, "slack", "acme").unwrap(), ["#new", "Cx"]);
+    set("", "triage").await;
+    assert_eq!(get(&app, "C2", "#other").mode, "triage");
+    set("", "inherit").await;
+    assert_eq!(get(&app, "C2", "#other").mode, "watch");
 }

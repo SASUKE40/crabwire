@@ -121,6 +121,11 @@ fn sync_item(app: &SharedApp, who: &Caller, a: &SyncArgs, raw: &Value) -> Result
         tags: entry::clean_tags(&item.tags.unwrap_or_default()),
     };
     app.store.tx(|tx| match copy.earlier(tx, who)? {
+        // Its new place may be closed to this caller, so nothing about it is told.
+        Some(e) if e.scope != copy.scope.to_string() => Ok(json!({
+            "source_key": item.source_key, "action": "conflict",
+            "reason": "the entry was moved in crabwire since the last sync, so it was left as it is",
+        })),
         Some(e) if item.deleted => copy.remove(tx, who, e),
         Some(e) => copy.update(tx, who, e),
         None if item.deleted => Err(Error::invalid("there is no saved copy to delete")),

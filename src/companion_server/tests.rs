@@ -600,6 +600,78 @@ async fn a_restart_settles_interrupted_wakes() {
 }
 
 #[tokio::test]
+async fn an_overflow_posts_new_mail_once_and_no_old_mail() {
+    let app = app();
+    let push = |handle: &str| {
+        let item = inbox::NewItem {
+            owner: "bot".into(),
+            handle: handle.into(),
+            destination: "mailbox".into(),
+            kind: "message".into(),
+            ..Default::default()
+        };
+        inbox::push(&app, item).unwrap();
+    };
+    push("h_old");
+    let (_, key) = crate::core::pairing::issue(&app, "bot", None, None, "test").unwrap();
+    let mut device = Peer::pair(&app, json!([cap("webhook", &["wake"])])).await;
+    device.open().await;
+    let routes = json!({"routes": [{"agent": "bot", "key": key}]});
+    let routed =
+        device.post("emit", json!({"capability": "webhook", "kind": "webhook.routes", "payload": routes})).await;
+    assert_eq!(routed.0, 200);
+
+    start(&app).unwrap();
+    for _ in 0..3000 {
+        app.bus.emit(Event::Changed { topic: "test" });
+    }
+    push("h_1");
+    push("h_2");
+    let mut posted = vec![];
+    while let Ok(job) = tokio::time::timeout(Duration::from_millis(500), device.job()).await {
+        posted.push(job["args"]["handle"].as_str().unwrap().to_string());
+        device.post("results", json!({"job_id": job["job_id"], "ok": true, "result": {}})).await;
+    }
+    posted.sort();
+    assert_eq!(posted, ["h_1", "h_2"]);
+}
+
+#[tokio::test]
+async fn a_revoked_device_raises_no_problem() {
+    let app = app();
+    let mut device = codex_device(&app).await;
+    let running = {
+        let (app, request) = (app.clone(), wake(&device, "h_0000000000000001", "x"));
+        tokio::spawn(async move { prompts::wake(&app, &request).await })
+    };
+    device.job().await;
+    assert!(revoke(&app, &Caller::system("test"), &device.id).unwrap());
+    assert!(!running.await.unwrap().unwrap().woke);
+    assert!(crate::core::notices::open(&app).unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_answer_settled_elsewhere_clears_the_reply_problem() {
+    use crate::core::conversations::{self, Conversation};
+    let app = app();
+    let device = Peer::pair(&app, json!([])).await;
+    for (handle, status, age) in [("h_1", "answered", 0.0), ("h_2", "cancelled", 0.0), ("h_3", "sent", 1801.0)] {
+        let conversation = Conversation { handle: handle.into(), status: status.into(), ..Default::default() };
+        conversations::create(&app, conversation).unwrap();
+        app.store
+            .with(|c| {
+                let sql = "INSERT INTO local_wakes VALUES (?1,'r',?2,'codex','s1','codex','confirmed',NULL,?3,'Done')";
+                Ok(c.execute(sql, rusqlite::params![handle, device.id, util::now() - age])?)
+            })
+            .unwrap();
+        devices::raise(&app, &device.id, "local_reply", "").unwrap();
+        prompts::recover(&app).unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(overview(&app).unwrap()[0].get("problems").is_none(), "{status}");
+    }
+}
+
+#[tokio::test]
 async fn late_answers_are_refused() {
     let app = app();
     let device = codex_device(&app).await;

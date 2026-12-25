@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::visibility;
 use crate::http::login::tests::{Answer, BASE, app, call, sign_in};
 
 const OWNER_KEY: &str = "owner-key-0123456789-0123456789";
@@ -246,4 +247,57 @@ fn project_renames_and_grant_removal() {
     assert_eq!(remove_grant(&app, &owner(), &id, "project:new").unwrap(), Some((left.clone(), true)));
     assert_eq!(remove_grant(&app, &owner(), &id, "project:new").unwrap(), Some((left, false)));
     assert_eq!(remove_grant(&app, &owner(), "ak_no", "general").unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_renamed_agent_keeps_its_rules_and_choices() {
+    let app = app(json!({"visibility": {"resources": {"target:fixed": "private"}}}));
+    issue(&app, "helper", None, None, "owner").unwrap();
+    issue(&app, "fixed", None, None, "owner").unwrap();
+    let rename = async |old: &str, new: &str| tool(&app, "agent_rename", json!({"old": old, "new": new})).await;
+    assert_eq!(rename("fixed", "free").await.unwrap_err().status, 409);
+
+    for resource in ["target:helper", "target:agent:helper", "memory:agent:helper"] {
+        visibility::put(&app, resource, Some(json!("shared"))).unwrap();
+    }
+    let origin = r#"{"block":"chat","target_address":"agent:helper"}"#;
+    app.store
+        .with(|c| {
+            Ok(c.execute_batch(&format!(
+                r#"INSERT INTO mode_restrictions VALUES ('h_1','helper','assist','[]',NULL,9e9);
+                INSERT INTO mode_overrides VALUES ('chat','home','C1','assist',NULL,NULL,'agent:helper',0,'x');
+                INSERT INTO mode_events VALUES (1,'chat','home','C1',0,'helper','','{{}}',0,NULL);
+                INSERT INTO mode_digests VALUES ('chat','home',0,'helper','','h_2',1,'C1','[]');
+                INSERT INTO chat_mains VALUES ('chat','home','C1','agent:helper',0);
+                INSERT INTO chat_threads VALUES ('chat','home','C1','T1','agent:helper',NULL,0);
+                INSERT INTO chat_posts VALUES ('chat','home','C1','p1','T1','agent:helper',NULL,0);
+                INSERT INTO chat_rolling VALUES ('chat|home|C1||agent:helper','h_3',0), ('passive|chat|home|helper','h_4',0),
+                    ('chat|home|C1||agent:helper-x','h_5',0);
+                INSERT INTO conversations (handle, owner, destination, status, open, origin, sender, data, created_at,
+                    updated_at) VALUES ('h_3','helper','mailbox','delivered',1,'{origin}','{{}}','{{}}',0,0);
+                INSERT INTO delivery_log VALUES ('w1','message','helper','owner',NULL,'x',0);"#
+            ))?)
+        })
+        .unwrap();
+    rename("helper", "worker").await.unwrap();
+
+    let names: Vec<String> = visibility::overrides(&app).unwrap().into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["memory:agent:worker", "target:agent:worker", "target:worker"]);
+    for (sql, want) in [
+        ("SELECT agent FROM mode_restrictions", "worker"),
+        ("SELECT target FROM mode_overrides", "agent:worker"),
+        ("SELECT agent FROM mode_events", "worker"),
+        ("SELECT agent FROM mode_digests", "worker"),
+        ("SELECT target FROM chat_mains", "agent:worker"),
+        ("SELECT target FROM chat_threads", "agent:worker"),
+        ("SELECT target FROM chat_posts", "agent:worker"),
+        ("SELECT key FROM chat_rolling WHERE handle='h_3'", "chat|home|C1||agent:worker"),
+        ("SELECT key FROM chat_rolling WHERE handle='h_4'", "passive|chat|home|worker"),
+        ("SELECT key FROM chat_rolling WHERE handle='h_5'", "chat|home|C1||agent:helper-x"),
+        ("SELECT json_extract(origin, '$.target_address') FROM conversations", "agent:worker"),
+        ("SELECT agent FROM delivery_log", "worker"),
+    ] {
+        let got: String = app.store.with(|c| Ok(c.query_row(sql, [], |r| r.get(0))?)).unwrap();
+        assert_eq!(got, want, "{sql}");
+    }
 }

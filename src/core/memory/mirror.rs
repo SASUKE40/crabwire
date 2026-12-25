@@ -106,7 +106,8 @@ impl Job for Mirror {
     }
 }
 
-/// Runs `job` once at start and then after changes, until the application goes away or is reloaded.
+/// Runs `job` once at start and then after changes, until the application goes away. A reload that is refused leaves
+/// the application running, so `Event::Reload` alone does not end it.
 pub fn spawn(app: &SharedApp, job: impl Job) {
     let (weak, events) = (Arc::downgrade(app), app.bus.subscribe());
     tokio::spawn(watch(weak, events, job));
@@ -127,7 +128,7 @@ async fn watch(app: Weak<App>, mut events: Receiver<Event>, job: impl Job) {
                 // Renaming a project or an agent moves its entries.
                 Ok(Event::Changed { topic: "memory" | "projects" | "agents" | "tokens" } | Event::Access { .. })
                 | Err(RecvError::Lagged(_)) => true,
-                Ok(Event::Reload) | Err(RecvError::Closed) => return,
+                Err(RecvError::Closed) => return,
                 Ok(_) => continue,
             },
             () = timer => false,
@@ -142,5 +143,35 @@ async fn watch(app: Weak<App>, mut events: Receiver<Event>, job: impl Job) {
             first_change = None;
             due = job.run(app).await.map(|wait| Instant::now() + wait);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::test_config;
+    use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+
+    struct Count(UnboundedSender<()>);
+
+    impl Job for Count {
+        fn delays(&self, _: &SharedApp) -> (Duration, Duration) {
+            (Duration::ZERO, Duration::ZERO)
+        }
+        async fn run(&self, _: SharedApp) -> Option<Duration> {
+            let _ = self.0.send(());
+            None
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refused_reload_does_not_stop_a_job() {
+        let app = App::for_tests(test_config(serde_json::json!({})));
+        let (tx, mut runs) = unbounded_channel();
+        spawn(&app, Count(tx));
+        assert_eq!(runs.recv().await, Some(()));
+        app.bus.emit(Event::Reload);
+        app.bus.emit(Event::Changed { topic: "memory" });
+        assert_eq!(runs.recv().await, Some(()));
     }
 }

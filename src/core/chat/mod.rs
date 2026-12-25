@@ -34,8 +34,8 @@ pub use config::{
 };
 pub use directory::{Directory, Match, display, slug_of};
 pub use ledger::{
-    Post, active_chats, allow_post, count_drop, count_turn, drops, find_post, last_post, paused, record_post, resume,
-    speaker, thread_key, thread_target, within_rate,
+    Post, active_chats, allow_post, count_drop, count_turn, drops, find_post, last_post, paused, record_post,
+    rename_target, resume, speaker, thread_key, thread_target, within_rate,
 };
 pub use listing::{MainFilter, has_direct_messages, mains, places};
 pub use relay::{post, relay, reply_ref};
@@ -355,8 +355,10 @@ fn channel_resources(space: &str, channel: &str, parent: Option<&str>, name: Opt
 /// Visibility names of a target, the slug that was typed first.
 fn target_resources(target: &Target, typed: Option<&str>) -> Vec<String> {
     let slugs = typed.into_iter().map(str::to_lowercase).chain(target.slugs.iter().cloned());
+    // Where the address is one of the names the owner sees, a rule may be stored under it.
+    let address = (target.slugs.is_empty() || target.block == "project").then(|| target.address.to_lowercase());
     let mut out: Vec<String> = vec![];
-    for name in slugs.map(|s| format!("target:{s}")) {
+    for name in slugs.chain(address).map(|s| format!("target:{s}")) {
         if !out.contains(&name) {
             out.push(name);
         }
@@ -364,9 +366,14 @@ fn target_resources(target: &Target, typed: Option<&str>) -> Vec<String> {
     out
 }
 
+/// Where work for a target goes now: a project's route, or the target itself.
+fn destination(target: &Target) -> &str {
+    target.routed_to.as_deref().unwrap_or(&target.address)
+}
+
 /// Mailbox agent behind a target; none for targets that work elsewhere.
 fn agent_of(app: &SharedApp, target: &Target) -> Result<Option<String>> {
-    let address = target.routed_to.as_deref().unwrap_or(&target.address);
+    let address = destination(target);
     if let Some(name) = address.strip_prefix("agent:") {
         return Ok(Some(name.split(':').next().unwrap_or(name).to_string()));
     }

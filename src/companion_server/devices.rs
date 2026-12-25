@@ -225,18 +225,19 @@ pub fn audit_id(id: &str) -> &str {
 
 /// Kills the key and everything the device holds. False when it was gone already.
 pub fn revoke(app: &SharedApp, who: &Caller, id: &str) -> Result<bool> {
-    let open = problems(app, id)?;
-    let gone = app.store.tx(|tx| {
+    let open = app.store.tx(|tx| {
         let sql = "UPDATE companions SET revoked_at=?2 WHERE id=?1 AND revoked_at IS NULL";
         if tx.execute(sql, params![id, util::now()])? == 0 {
-            return Ok(false);
+            return Ok(None);
         }
+        let open = open_problems(tx, id)?;
         tx.execute("DELETE FROM companion_problems WHERE companion=?1", [id])?;
         sessions::release(tx, id)?;
         webhook::release(tx, id)?;
-        Ok(true)
+        Ok(Some(open))
     })?;
-    if gone {
+    let gone = open.is_some();
+    if let Some(open) = open {
         app.companion.hub.revoke(id);
         app.companion.hub.set_routes(id, &[]);
         super::apps::unbind_device(app, id)?;
@@ -258,15 +259,17 @@ pub fn notice_key(device: &str, problem: &str) -> String {
 
 /// Ids of the problems that are raised now, sorted.
 pub fn problems(app: &SharedApp, device: &str) -> Result<Vec<String>> {
-    app.store.with(|c| {
-        let mut q = c.prepare("SELECT problem FROM companion_problems WHERE companion=?1 AND open ORDER BY problem")?;
-        let rows = q.query_map([device], |r| r.get(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    })
+    app.store.with(|c| open_problems(c, device))
+}
+
+fn open_problems(c: &Connection, device: &str) -> Result<Vec<String>> {
+    let mut q = c.prepare("SELECT problem FROM companion_problems WHERE companion=?1 AND open ORDER BY problem")?;
+    let rows = q.query_map([device], |r| r.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 /// Opens the owner notice. `about` names the agent and conversation when known. `data.notify` is false when the
-/// owner heard of the same problem less than 30 minutes ago.
+/// owner heard of the same problem less than 30 minutes ago. A revoked device has no problems any more.
 pub fn raise(app: &SharedApp, device: &str, problem: &str, about: &str) -> Result<()> {
     let what = match problem {
         "capability_loop" => "stopped watching one of its local programs and keeps retrying",
@@ -280,6 +283,10 @@ pub fn raise(app: &SharedApp, device: &str, problem: &str, about: &str) -> Resul
     };
     let now = util::now();
     let notify = app.store.tx(|tx| {
+        let sql = "SELECT 1 FROM companions WHERE id=?1 AND revoked_at IS NULL";
+        if tx.query_row(sql, [device], |_| Ok(())).optional()?.is_none() {
+            return Ok(None);
+        }
         let sql = "SELECT notified_at FROM companion_problems WHERE companion=?1 AND problem=?2";
         let last: Option<f64> = tx.query_row(sql, [device, problem], |r| r.get(0)).optional()?;
         let notify = last.is_none_or(|t| now - t >= NOTICE_COOLDOWN_S);
@@ -288,8 +295,9 @@ pub fn raise(app: &SharedApp, device: &str, problem: &str, about: &str) -> Resul
              ON CONFLICT DO UPDATE SET open=1, notified_at=CASE WHEN ?4 THEN excluded.notified_at ELSE notified_at END",
             params![device, problem, now, notify],
         )?;
-        Ok(notify)
+        Ok(Some(notify))
     })?;
+    let Some(notify) = notify else { return Ok(()) };
     let about = if about.is_empty() { String::new() } else { format!(" ({about})") };
     let text = format!("Companion {device} {what}{about}.");
     notices::raise(

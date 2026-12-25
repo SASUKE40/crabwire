@@ -75,8 +75,8 @@ fn is_listening(c: &Conversation) -> bool {
 async fn to_mailbox(app: &SharedApp, who: &Caller, c: Conversation, a: ReplyArgs) -> Result<Value> {
     check_recipient(who, &c)?;
     let assist = c.origin["mode"] == "assist" || is_listening(&c);
-    if let Some(block) = c.origin_block() {
-        modes::check_action(app, who, block, "reply", Some(&c.handle))?;
+    if c.origin_block().is_some() {
+        modes::check_answer(app, who, "reply", &c.handle)?;
     }
     let to = c.sender().map_or_else(|| c.ref_.clone().unwrap_or_default(), |s| format!("agent:{s}"));
     let undelivered = |status: &str| {
@@ -232,8 +232,8 @@ async fn note_for_owner(app: &SharedApp, who: &Caller, c: Conversation, a: Reply
     if c.status == "cancelled" {
         return Ok(short(false, Some("cancelled")));
     }
-    if let Some(block) = c.origin_block().filter(|_| triage) {
-        modes::check_action(app, who, block, "notify_owner", Some(&c.handle))?;
+    if triage && c.origin_block().is_some() {
+        modes::check_answer(app, who, "notify_owner", &c.handle)?;
     }
     turns::count_turn(app, turn_key(&c))?;
 

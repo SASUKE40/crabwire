@@ -292,6 +292,13 @@ pub fn rename_agent(tx: &Transaction, old: &str, new: &str) -> Result<()> {
     tx.execute("UPDATE conversations SET target='agent:'||?2 WHERE target='agent:'||?1", [old, new])?;
     Ok(())
 }
+/// Follows a target that got another address, for work that came from a chat.
+pub(super) fn rename_target(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    let sql = "UPDATE conversations SET origin=json_set(origin, '$.target_address', ?2)
+               WHERE json_extract(origin, '$.target_address')=?1";
+    tx.execute(sql, [from, to])?;
+    Ok(())
+}
 /// Moves conversations when a project gets a new slug. Runs inside the caller's transaction.
 pub fn rename_project(tx: &Transaction, old: &str, new: &str) -> Result<()> {
     tx.execute("UPDATE conversations SET project=?2 WHERE project=?1", [old, new])?;

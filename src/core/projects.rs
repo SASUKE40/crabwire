@@ -329,6 +329,7 @@ fn rename(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     memory::rename_scope(tx, &format!("project:{from}"), &format!("project:{to}"))?;
     visibility::rename_project(tx, from, to)?;
     targets::rename_project(tx, from, to)?;
+    super::modes::rename_project(tx, from, to)?;
     for table in project_tables(tx)? {
         tx.execute(&format!("UPDATE \"{table}\" SET project=?2 WHERE project=?1"), [from, to])?;
     }

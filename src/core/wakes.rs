@@ -5,7 +5,7 @@
 //! row that moves `pending` -> `fired | failed | ambiguous`, or waits as `queued` or `skipped`. Whoever holds the row's
 //! lease may call the provider; `called` tells whether it did, which decides what an expired lease means.
 
-use super::{audit, conversations, notices};
+use super::{audit, conversations, modes, notices};
 use crate::{Error, Result, app::SharedApp, bus::Event, types::*, util};
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -43,6 +43,7 @@ const CAPS_NS: &str = "fire_caps";
 pub const EXPIRED: &str = "expired in-flight lease";
 pub const CANCELLED: &str = "attempt cancelled";
 pub const OUT_OF_SCOPE: &str = "wake out of scope";
+pub const FINISHED: &str = "conversation is finished";
 
 #[derive(Default)]
 pub struct State {
@@ -247,11 +248,23 @@ pub fn skip(app: &SharedApp, wake: &Wake, reason: &str) -> Result<Value> {
     Ok(answer(&wake.routine, "skipped", Some(reason), Value::Null))
 }
 
-/// Wakes again for a handle whose wake failed or was skipped. Fired, queued and unclear wakes are only reported.
+/// Wakes again for a handle whose wake failed or was skipped, with the newest message. Fired, queued and unclear wakes
+/// are only reported, and finished work is left alone unless a message came after it had begun.
 pub async fn retry(app: &SharedApp, handle: &str) -> Result<Value> {
-    let row = app.store.with(|c| load(c, handle))?;
+    let (row, noted) = app.store.with(|c| Ok((load(c, handle)?, noted(c, handle)?)))?;
     let row = row.ok_or_else(|| Error::not_found("No routine was woken for this conversation."))?;
-    wake(app, Wake::from_payload(row.routine, handle, &row.payload)?).await
+    if !matches!(row.status.as_str(), "failed" | "skipped") {
+        return wake(app, Wake::from_payload(row.routine, handle, &row.payload)?).await;
+    }
+    let status = conversations::get(app, handle)?.map(|c| c.status).unwrap_or_default();
+    if status == "cancelled" || (is_finished(&status) && noted.is_none()) {
+        app.store.with(|c| {
+            let sql = "UPDATE wakes SET status='skipped', reason=?2, follow_up=NULL, updated_at=?3 WHERE handle=?1";
+            Ok(c.execute(sql, params![handle, FINISHED, util::now()])?)
+        })?;
+        return Ok(answer(&row.routine, "skipped", Some(FINISHED), Value::Null));
+    }
+    wake(app, Wake::from_payload(row.routine, handle, noted.as_deref().unwrap_or(&row.payload))?).await
 }
 
 /// Handles whose last wake failed, oldest first.
@@ -308,6 +321,12 @@ fn load(c: &Connection, handle: &str) -> Result<Option<Record>> {
         })
     };
     Ok(c.query_row("SELECT * FROM wakes WHERE handle=?1", [handle], read).optional()?)
+}
+
+/// The newest message that arrived while the wake for an earlier one was open.
+fn noted(c: &Connection, handle: &str) -> Result<Option<String>> {
+    let sql = "SELECT follow_up FROM wakes WHERE handle=?1";
+    Ok(c.query_row(sql, [handle], |r| r.get(0)).optional()?.flatten())
 }
 
 fn strings(c: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<Vec<String>> {
@@ -416,9 +435,10 @@ fn claim(app: &SharedApp, c: &Connection, wake: &Wake, finished: bool, now: f64)
     if let Some(row) = load(c, &wake.handle)? {
         let newer = wake.cursor > row.cursor;
         let old = |outcome: &str, extra| answer(&row.routine, outcome, row.reason.as_deref(), extra);
+        let note = || c.execute("UPDATE wakes SET follow_up=?2 WHERE handle=?1", params![wake.handle, wake.payload()]);
         match row.status.as_str() {
             "fired" | "ambiguous" if newer && !finished && now < row.updated_at + OPEN_S => {
-                c.execute("UPDATE wakes SET follow_up=?2 WHERE handle=?1", params![wake.handle, wake.payload()])?;
+                note()?;
                 return told(old(
                     &row.status,
                     json!({"fired": false, "already_fired": true,
@@ -432,8 +452,16 @@ fn claim(app: &SharedApp, c: &Connection, wake: &Wake, finished: bool, now: f64)
             }
             "ambiguous" if !newer => return told(old("ambiguous", Value::Null)),
             "queued" => return told(old("queued", Value::Null)),
-            "pending" if row.lease_until > now => return told(old("superseded", Value::Null)),
+            "pending" if row.lease_until > now => {
+                if newer {
+                    note()?;
+                }
+                return told(old("superseded", Value::Null));
+            }
             "pending" if row.called => {
+                if newer {
+                    note()?;
+                }
                 c.execute(
                     "UPDATE wakes SET status='ambiguous', reason=?2, lease=NULL, updated_at=?3 WHERE handle=?1",
                     params![wake.handle, EXPIRED, now],
@@ -555,8 +583,13 @@ fn settle(app: &SharedApp, routine: &Routine, token: &str, fired: &Fired) -> Res
         Fired::Failed { reason, .. } => ("failed", Some(reason), None),
         Fired::Ambiguous { reason } => ("ambiguous", Some(reason), None),
     };
-    app.store.tx(|tx| {
-        if status == "failed" {
+    let noted = app.store.tx(|tx| {
+        let noted = strings(tx, "SELECT handle FROM wakes WHERE lease=?1 AND follow_up IS NOT NULL", [token])?;
+        if status != "failed" {
+            for handle in strings(tx, "SELECT handle FROM wakes WHERE lease=?1", [token])? {
+                modes::renew(tx, &handle)?;
+            }
+        } else {
             tx.execute("DELETE FROM wake_fires WHERE token=?1", [token])?;
             tx.execute(
                 "UPDATE wakes SET status='queued', lease=NULL, lease_until=?2, called=0, digest=0
@@ -569,8 +602,12 @@ fn settle(app: &SharedApp, routine: &Routine, token: &str, fired: &Fired) -> Res
              WHERE lease=?1",
             params![token, status, reason, result, now],
         )?;
-        Ok(())
+        Ok(noted)
     })?;
+    // The final answer may have come before this, when a noted message could not wake anybody yet.
+    for handle in noted {
+        app.bus.emit(Event::Conversation { handle });
+    }
     if status == "fired" {
         notices::clear(app, &failure_key(&routine.address()));
     }
@@ -824,9 +861,10 @@ fn report_failures(app: &SharedApp, now: f64) -> Result<()> {
 }
 
 async fn conversation_changed(app: &SharedApp, handle: &str) -> Result<()> {
-    let sql = "SELECT 1 FROM wakes WHERE handle=?1 AND follow_up IS NOT NULL";
-    let noted = app.store.with(|c| Ok(c.query_row(sql, [handle], |_| Ok(())).optional()?.is_some()))?;
-    if noted && conversations::get(app, handle)?.is_some_and(|c| is_finished(&c.status) && c.status != "cancelled") {
+    let noted = app.store.with(|c| noted(c, handle))?;
+    if noted.is_some()
+        && conversations::get(app, handle)?.is_some_and(|c| is_finished(&c.status) && c.status != "cancelled")
+    {
         follow_up(app, handle).await?;
     }
     Ok(())
@@ -835,15 +873,14 @@ async fn conversation_changed(app: &SharedApp, handle: &str) -> Result<()> {
 /// Wakes the routine for the newest message that arrived while it was working.
 async fn follow_up(app: &SharedApp, handle: &str) -> Result<()> {
     let next = app.store.tx(|tx| {
-        let row = load(tx, handle)?;
-        let sql = "SELECT follow_up FROM wakes WHERE handle=?1";
-        let payload: Option<String> = tx.query_row(sql, [handle], |r| r.get(0)).optional()?.flatten();
+        let (row, payload) = (load(tx, handle)?, noted(tx, handle)?);
         // Ageing the row ends its open period, so the claim below is allowed.
         let sql = "UPDATE wakes SET follow_up=NULL, updated_at=MIN(updated_at, ?2) WHERE handle=?1";
         tx.execute(sql, params![handle, util::now() - OPEN_S])?;
         Ok(row.zip(payload))
     })?;
-    if let Some((row, payload)) = next {
+    let cancelled = conversations::get(app, handle)?.is_some_and(|c| c.status == "cancelled");
+    if let Some((row, payload)) = next.filter(|_| !cancelled) {
         wake(app, Wake::from_payload(row.routine, handle, &payload)?).await?;
     }
     Ok(())
@@ -1042,6 +1079,127 @@ mod tests {
         assert_eq!(status(&app, "h_after"), "ambiguous");
         assert_eq!(record_for(&app, "h_after").unwrap().unwrap()["reason"], EXPIRED);
         assert_eq!(fake.seen.lock().unwrap().len(), 1);
+    }
+
+    fn conversation(app: &SharedApp, handle: &str, status: &str) {
+        let c = conversations::Conversation {
+            handle: handle.into(),
+            owner: "claude".into(),
+            destination: "mailbox".into(),
+            status: status.into(),
+            ..Default::default()
+        };
+        conversations::create(app, c).unwrap();
+    }
+
+    fn answered(app: &SharedApp, handle: &str) {
+        conversations::update(app, handle, |c| c.status = "answered".into()).unwrap();
+    }
+
+    fn cursors(fake: &Fake) -> Vec<i64> {
+        fake.seen.lock().unwrap().iter().map(|w| w.cursor).collect()
+    }
+
+    #[tokio::test]
+    async fn a_message_during_the_provider_call_gets_its_own_wake() {
+        let (app, fake) = setup(json!({}), vec![], 50);
+        conversation(&app, "h_1", "delivered");
+        let (_, second) =
+            tokio::join!(wake(&app, message("h_1", 1, Trust::Owner)), wake(&app, message("h_1", 2, Trust::Owner)));
+        assert_eq!(second.unwrap()["outcome"], "superseded");
+        answered(&app, "h_1");
+        conversation_changed(&app, "h_1").await.unwrap();
+        assert_eq!(cursors(&fake), [1, 2]);
+
+        // The same when the lease had run out during the call.
+        conversation(&app, "h_2", "delivered");
+        let first = message("h_2", 1, Trust::Owner);
+        app.store
+            .tx(|tx| {
+                store_row(tx, &first, "pending", None, Some("lost"), util::now() - 400.0)?;
+                Ok(tx.execute("UPDATE wakes SET called=1 WHERE handle='h_2'", [])?)
+            })
+            .unwrap();
+        assert_eq!(wake(&app, message("h_2", 2, Trust::Owner)).await.unwrap()["outcome"], "ambiguous");
+        answered(&app, "h_2");
+        conversation_changed(&app, "h_2").await.unwrap();
+        assert_eq!(cursors(&fake), [1, 2, 2]);
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_outruns_the_provider_still_lets_the_next_message_wake() {
+        let (app, fake) = setup(json!({}), vec![], 100);
+        start(&app);
+        conversation(&app, "h_1", "delivered");
+        let first = tokio::spawn({
+            let app = app.clone();
+            async move { wake(&app, message("h_1", 1, Trust::Owner)).await }
+        });
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        wake(&app, message("h_1", 2, Trust::Owner)).await.unwrap();
+        answered(&app, "h_1");
+        first.await.unwrap().unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(cursors(&fake), [1, 2]);
+    }
+
+    #[tokio::test]
+    async fn a_retry_sends_the_newest_message() {
+        let (app, fake) = setup(json!({}), vec![failed("http_refused", None, true)], 50);
+        conversation(&app, "h_1", "delivered");
+        let (first, _) =
+            tokio::join!(wake(&app, message("h_1", 1, Trust::Owner)), wake(&app, message("h_1", 2, Trust::Owner)));
+        assert_eq!(first.unwrap()["outcome"], "failed");
+        assert_eq!(retry(&app, "h_1").await.unwrap()["outcome"], "fired");
+        assert_eq!(cursors(&fake), [1, 2]);
+    }
+
+    #[tokio::test]
+    async fn finished_work_is_not_woken_again() {
+        for status in ["answered", "cancelled"] {
+            let (app, fake) = setup(json!({}), vec![failed("http_refused", None, true)], 0);
+            conversation(&app, "h_1", "delivered");
+            wake(&app, message("h_1", 1, Trust::Owner)).await.unwrap();
+            conversations::update(&app, "h_1", |c| c.status = status.into()).unwrap();
+            assert_eq!(retry(&app, "h_1").await.unwrap()["outcome"], "skipped", "{status}");
+            assert_eq!(cursors(&fake), [1]);
+            assert!(failed_handles(&app).unwrap().is_empty());
+        }
+
+        // A message noted for later is dropped with a cancelled conversation.
+        let (app, fake) = setup(json!({}), vec![], 0);
+        conversation(&app, "h_1", "delivered");
+        for cursor in [1, 2] {
+            wake(&app, message("h_1", cursor, Trust::Owner)).await.unwrap();
+        }
+        conversations::update(&app, "h_1", |c| c.status = "cancelled".into()).unwrap();
+        app.store.with(|c| Ok(c.execute("UPDATE wakes SET updated_at=updated_at-1000", [])?)).unwrap();
+        tick(&app).await.unwrap();
+        assert_eq!(cursors(&fake), [1]);
+        let noted = "SELECT count(*) FROM wakes WHERE follow_up IS NOT NULL";
+        assert_eq!(app.store.with(|c| Ok(c.query_row(noted, [], |r| r.get::<_, i64>(0))?)).unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_late_wake_starts_with_its_full_restriction() {
+        let (app, _) = setup(json!({}), vec![failed("http_refused", None, true)], 0);
+        let mode = modes::Mode { mode: "assist".into(), ..Default::default() };
+        modes::restrict(&app, "claude", "h_1", &mode).unwrap();
+        let until = |set: Option<f64>| {
+            app.store
+                .with(|c| {
+                    if let Some(at) = set {
+                        c.execute("UPDATE mode_restrictions SET until=?1", [at])?;
+                    }
+                    Ok(c.query_row("SELECT until FROM mode_restrictions", [], |r| r.get::<_, f64>(0))?)
+                })
+                .unwrap()
+        };
+        until(Some(1.0));
+        wake(&app, message("h_1", 1, Trust::OwnerAgent)).await.unwrap();
+        assert_eq!(until(None), 1.0);
+        assert_eq!(retry(&app, "h_1").await.unwrap()["outcome"], "fired");
+        assert!(until(None) > util::now() + 3000.0);
     }
 
     #[tokio::test]

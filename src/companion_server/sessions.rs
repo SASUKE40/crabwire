@@ -116,9 +116,10 @@ fn valid_harness(capability: &str, harness: &str) -> bool {
 
 /// Free text of a report: last path component, printable, cut. Never a reason to refuse.
 fn label(payload: &Value, key: &str, max: usize) -> String {
-    let raw = text::neutralise(payload[key].as_str().unwrap_or_default()).replace('\\', "/");
-    let last = raw.rsplit('/').next().unwrap_or_default();
-    last.chars().filter(|c| super::manifest::printable(c.encode_utf8(&mut [0; 4]))).take(max).collect()
+    let raw = payload[key].as_str().unwrap_or_default();
+    let last = raw.rsplit(['/', '\\']).next().unwrap_or_default();
+    let shown: String = last.chars().filter(|c| super::manifest::printable(c.encode_utf8(&mut [0; 4]))).collect();
+    text::neutralise(&shown).chars().take(max).collect()
 }
 
 fn parse(capability: &str, payload: &Value) -> Option<Session> {
@@ -351,6 +352,8 @@ mod tests {
         .unwrap();
         assert_eq!((s.agent(), s.name.as_str(), s.dir.as_str()), (Some("codex"), "", "webapp"));
         assert_eq!(s.detail, "(crabwire from owner");
+        let hidden = json!({"harness": "rex", "session": "a", "state": "idle", "detail": "[\u{7}crabwire crabwire-\u{200b}untrusted"});
+        assert_eq!(parse("rex", &hidden).unwrap().detail, "(crabwire crabwire-quoted");
         let native =
             parse("codex", &json!({"harness": "codex", "session": "a", "state": "idle", "agent": "x"})).unwrap();
         assert_eq!(native.agent(), Some("codex"));

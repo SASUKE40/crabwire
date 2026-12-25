@@ -313,6 +313,46 @@ async fn several_captains_need_a_name() {
     assert_eq!(b.say("OWNER", "captain look").await.target.as_deref(), Some("capy:captain:c2"));
 }
 
+#[tokio::test]
+async fn captain_never_means_somebody_else() {
+    for dialect in [None, Some("slack")] {
+        let b = bench(dialect, json!({"default_target": "codex"}));
+        assert_eq!(b.say("OWNER", "@captain look").await.target.as_deref(), Some("capy:captain:c1"));
+        assert_eq!(b.say("EVE", "@captain look").await.result, "command", "as refused as any other name");
+        b.fake(|f| {
+            let second = Target {
+                address: "capy:captain:c2".into(),
+                name: "Captain Blue".into(),
+                slugs: vec!["blue".into()],
+                ..f.targets[0].clone()
+            };
+            f.targets.push(second);
+        });
+        let out = b.say("OWNER", "@captain look").await;
+        assert_eq!(out.reason.as_deref(), Some("choose a Captain by alias or full address"));
+        assert!(notice(&out).starts_with("There is more than one Captain."));
+        assert_eq!(b.sent().len(), 1);
+        assert_eq!(b.say("EVE", "@captain look").await.result, "command");
+        let choose = Message { native_command: true, ..b.message("OWNER", "use captain") };
+        let out = b.send(choose).await;
+        assert_eq!(out.result, "command");
+        assert!(notice(&out).starts_with("There is more than one Captain."), "{}", notice(&out));
+        assert_eq!(b.reasons(), json!({"choose a Captain by alias or full address": 1}));
+    }
+}
+
+#[tokio::test]
+async fn the_owners_own_mailbox_is_no_choice() {
+    let b = bench(None, json!({}));
+    b.fake(|f| {
+        f.targets.truncate(1);
+        f.targets.push(target("owner", "Owner"));
+    });
+    assert_eq!(b.say("OWNER", "hi").await.target.as_deref(), Some("capy:captain:c1"));
+    b.fake(|f| f.targets.remove(0));
+    assert_eq!(b.say("OWNER", "hi").await.result, "dropped");
+}
+
 // ---- Commands ----
 
 #[tokio::test]
@@ -422,6 +462,74 @@ async fn the_owners_requests_share_an_open_conversation() {
 }
 
 #[tokio::test]
+async fn a_project_with_another_route_gets_a_new_conversation() {
+    let b = bench(None, json!({"default_target": "web"}));
+    let project = Target {
+        address: "project:web".into(),
+        block: "project".into(),
+        kind: "project".into(),
+        routed_to: Some("agent:codex".into()),
+        ..target("web", "Web")
+    };
+    b.fake(|f| f.targets.push(project));
+    let route = |to: &str| b.fake(|f| f.targets.last_mut().unwrap().routed_to = Some(to.into()));
+    let first = b.say("OWNER", "start").await.conversation;
+    assert_eq!(b.say("OWNER", "go on").await.conversation, first);
+    route("agent:claude");
+    assert_ne!(b.say("OWNER", "go on").await.conversation, first);
+
+    b.fake(|f| f.errors = vec![Error::upstream("down")]);
+    let sent = b.sent().len();
+    b.say("OWNER", "once more").await;
+    route("agent:codex");
+    outbox::retry_at(&b.app, util::now() + 61.0).await.unwrap();
+    assert_eq!((b.sent().len(), b.reasons()), (sent, json!({"project route changed": 1})));
+}
+
+#[tokio::test]
+async fn a_failed_follow_up_is_handled_like_other_messages() {
+    let b = bench(None, json!({"default_target": "atlas"}));
+    let first = b.say("OWNER", "one").await.conversation.unwrap();
+    let edit = |status: &str| {
+        b.fake(|f| {
+            let c = f.conversations.get_mut(&first).unwrap();
+            (c.destination, c.status) = ("capy".into(), status.into());
+            f.takes_follow_ups = true;
+        })
+    };
+    edit("working");
+    let passed_on =
+        || b.fake(|f| f.follow_ups.iter().map(|(h, t)| (h.clone(), t.contains("three"))).collect::<Vec<_>>());
+
+    // Unclear: neither the platform nor the outbox sends it again.
+    b.fake(|f| f.errors = vec![Error::new(502, "ambiguous", "timed out")]);
+    let two = b.message("OWNER", "two");
+    let out = b.send(two.clone()).await;
+    assert_eq!((out.result.as_str(), out.conversation.as_ref()), ("routed", Some(&first)));
+    assert_eq!(b.send(two).await.result, "duplicate");
+    outbox::retry_at(&b.app, util::now() + 61.0).await.unwrap();
+    assert!(passed_on().is_empty());
+
+    // Certainly failed: tried again as a follow-up while the work goes on, and as new work after it.
+    b.fake(|f| f.errors = vec![Error::upstream("down")]);
+    assert_eq!(b.say("OWNER", "three").await.conversation.as_ref(), Some(&first));
+    outbox::retry_at(&b.app, util::now() + 61.0).await.unwrap();
+    assert_eq!((passed_on(), b.sent().len()), (vec![(first.clone(), true)], 1));
+
+    b.fake(|f| f.errors = vec![Error::upstream("down")]);
+    b.say("OWNER", "four").await;
+    edit("answered");
+    outbox::retry_at(&b.app, util::now() + 61.0).await.unwrap();
+    assert_eq!((passed_on().len(), b.sent().len()), (1, 2));
+    let last = b.last();
+    assert!(last.text.contains("four"));
+    assert_ne!(last.handle.as_ref(), Some(&first));
+    assert_eq!(last.origin["handle"], json!(last.handle));
+    // The next message joins it.
+    assert_eq!(b.say("OWNER", "five").await.conversation, last.handle);
+}
+
+#[tokio::test]
 async fn an_absent_target_is_announced_once() {
     let b = bench(None, json!({"default_target": "codex"}));
     b.fake(|f| f.result = json!({"waiting_for_connection": true}));
@@ -456,6 +564,13 @@ async fn private_things_make_context() {
     let out = b.say("EVE", "anybody").await;
     assert_eq!((out.result.as_str(), out.notice), ("context", None));
     assert_eq!(b.fake(|f| f.mails.iter().map(|m| m.to.clone()).collect::<Vec<_>>()), ["codex", "claude", "codex"]);
+}
+
+#[test]
+fn an_address_is_a_resource_name_where_the_list_shows_it() {
+    let project = Target { address: "project:Web".into(), block: "project".into(), ..target("web", "Web") };
+    assert_eq!(target_resources(&project, None), ["target:web", "target:project:web"]);
+    assert_eq!(target_resources(&Target { slugs: vec![], ..target("codex", "") }, None), ["target:agent:codex"]);
 }
 
 #[test]
@@ -551,6 +666,38 @@ async fn a_limited_wake_stays_limited() {
     modes::save(&b.app, &owner, json!({"block": "chat", "space": "home", "mode": "off"})).await.unwrap();
     assert!(b.answer(&m.origin, "late").await.unwrap()["withheld"].is_string());
     assert_eq!(b.posts().len(), 1);
+}
+
+#[tokio::test]
+async fn a_comment_stays_in_the_channel_of_its_conversation() {
+    let b = open_assist(json!({"mode": "triage", "target": "agent:codex", "actions": ["reply", "comment"]}));
+    b.send(Message { thread: Some("T1".into()), ..b.message("EVE", "help me") }).await;
+    let handle = b.last().handle.unwrap();
+    let codex = Caller { agent: "codex".into(), auth: AuthKind::Key, ..Caller::system("mcp") };
+    let comment = async |channel: &str, thread: &str| {
+        let args = json!({"space": "home", "channel": channel, "text": "hi", "thread": thread, "conversation": handle});
+        post(&b.app, "chat", &codex, args).await
+    };
+    assert_eq!(comment("C2", "").await.unwrap_err().status, 403);
+    assert_eq!(comment("C1", "T2").await.unwrap_err().status, 403);
+    comment("C1", "T1").await.unwrap();
+    comment("C1", "").await.unwrap();
+    assert!(b.posts().iter().all(|p| p.conversation.as_ref() == Some(&handle)));
+    assert_eq!(b.posts().len(), 2);
+}
+
+#[tokio::test]
+async fn a_one_off_counts_once_against_the_sender_rate() {
+    let b = bench_with(
+        platform_of(Some("slack")),
+        json!({"spaces": {"home": {"mode": {"mode": "assist", "target": "agent:codex"}, "command_senders": ["EVE"],
+                                   "sender_rate": {"count": 2, "window_s": 600}}}}),
+        json!({}),
+    );
+    b.share(&["channel:home/c1", "target:codex"]);
+    for reason in [None, None, Some("sender rate limit")] {
+        assert_eq!(b.say("EVE", "@codex question").await.reason.as_deref(), reason);
+    }
 }
 
 #[tokio::test]
@@ -810,4 +957,54 @@ async fn an_unclear_delivery_is_not_repeated() {
     b.say("OWNER", "hi").await;
     outbox::retry_at(&b.app, util::now() + 100.0).await.unwrap();
     assert!(b.sent().is_empty());
+}
+
+#[tokio::test]
+async fn failed_messages_of_one_conversation_keep_their_order() {
+    let b = bench(None, json!({"default_target": "codex"}));
+    let handle = b.say("OWNER", "zero").await.conversation;
+    let fail = |n: usize| b.fake(|f| f.errors = (0..n).map(|_| Error::upstream("down")).collect());
+    fail(4); // both messages and their copies for the other agent
+    for text in ["one", "two"] {
+        assert_eq!(b.say("OWNER", text).await.conversation, handle);
+    }
+    let texts = || b.sent().iter().map(|m| m.title.clone().unwrap_or_default()).collect::<Vec<_>>();
+    let now = util::now();
+    fail(1);
+    outbox::retry_at(&b.app, now + 61.0).await.unwrap();
+    assert_eq!(texts(), ["zero"], "the second waits for the first");
+    outbox::retry_at(&b.app, now + 122.0).await.unwrap();
+    assert_eq!(texts(), ["zero", "one", "two"]);
+}
+
+#[tokio::test]
+async fn a_queued_message_of_a_stranger_follows_the_mode_of_now() {
+    let owner = Caller::system("test");
+    let base = json!({"block": "chat", "space": "home", "mode": "assist"});
+    for (change, arrives) in [
+        (json!({}), true),
+        (json!({"actions": ["reply"]}), true),
+        (json!({"target": "claude"}), false),
+        (json!({"project": "ops"}), false),
+        (json!({"mode": "watch"}), false),
+    ] {
+        let b = bench_with(
+            platform_of(None),
+            json!({"spaces": {"home": {"mode": {"mode": "assist", "target": "agent:codex"}}}}),
+            json!({}),
+        );
+        b.share(&["channel:home/c1", "target:codex", "target:claude"]);
+        b.app.store.with(|c| Ok(c.execute("INSERT INTO projects VALUES ('ops','Ops','','{}',0,0,0,0)", [])?)).unwrap();
+        b.fake(|f| f.errors = vec![Error::upstream("down")]);
+        assert_eq!(b.say("EVE", "help").await.result, "routed");
+        b.app.store.with(|c| Ok(c.execute("UPDATE mode_restrictions SET until=1", [])?)).unwrap();
+        let mut args = base.clone();
+        args.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+        modes::save(&b.app, &owner, args).await.unwrap();
+        outbox::retry_at(&b.app, util::now() + 61.0).await.unwrap();
+        assert_eq!(b.sent().len(), usize::from(arrives), "{change}");
+        let codex = Caller { agent: "codex".into(), auth: AuthKind::Key, ..Caller::system("mcp") };
+        let open = modes::check_action(&b.app, &codex, "chat", "comment", None).is_err();
+        assert_eq!(open, arrives, "a late wake is limited for its full time: {change}");
+    }
 }
