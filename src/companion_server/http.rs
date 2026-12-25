@@ -108,18 +108,18 @@ fn object(bytes: &[u8]) -> Result<Value> {
     parsed.ok_or_else(|| Error::invalid("Send a JSON object."))
 }
 
-/// Device authentication. While an address is blocked even valid keys are refused.
+/// Device authentication. A valid key works even from an address with too many wrong ones, because devices can share it.
 fn authenticate(app: &SharedApp, ip: &str, headers: &HeaderMap) -> Result<Row, Response> {
-    let failures = &app.companion.key_failures;
-    if let Some(wait) = failures.blocked(ip) {
-        refusal(app, ip, "rate_limited");
-        let text = "Too many requests with an invalid companion key. Try again later.";
-        return Err(retry_after(json(429, &json!({"error": "slow_down", "error_description": text})), wait));
-    }
     let value = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).unwrap_or_default();
     let key = value.split_once(' ').filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer")).map(|(_, k)| k.trim());
     let found = key.map_or(Ok(None), |key| devices::by_key(app, key)).map_err(sentence)?;
     found.ok_or_else(|| {
+        let failures = &app.companion.key_failures;
+        if let Some(wait) = failures.blocked(ip) {
+            refusal(app, ip, "rate_limited");
+            let text = "Too many requests with an invalid companion key. Try again later.";
+            return retry_after(json(429, &json!({"error": "slow_down", "error_description": text})), wait);
+        }
         failures.hit(ip);
         refusal(app, ip, "auth_failure");
         json(401, &json!({"error": "invalid_token", "error_description": "Use a valid companion key."}))

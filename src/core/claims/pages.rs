@@ -161,12 +161,11 @@ fn read_fields(headers: &HeaderMap, body: &[u8]) -> Fields {
 /// Checks that the owner sent this. Returns their label for the audit log and how a form shown again proves it.
 async fn authorize(app: &SharedApp, client: &Client, fields: &Fields) -> Result<(String, Proof)> {
     let check_key = |given: &str| {
-        guard::attempt_allowed(app, KEY_FAILURE, client.ip)
-            .map_err(|_| Error::new(429, "slow_down", "Too many wrong keys. Try again in ten minutes."))?;
         if is_owner_key(app, given)? {
             return Ok(("key:owner".to_string(), Proof::OwnerKey));
         }
-        guard::attempt_failed(app, KEY_FAILURE, client.ip);
+        guard::wrong_credential(app, KEY_FAILURE, client.ip)
+            .map_err(|_| Error::new(429, "slow_down", "Too many wrong keys. Try again in ten minutes."))?;
         Err(wrong_key())
     };
     // Other schemes belong to a proxy in front of crabwire.

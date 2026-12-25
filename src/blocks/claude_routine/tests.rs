@@ -661,6 +661,10 @@ async fn a_script_uses_the_owner_key() {
     let (owner, claude) = ("Bearer owner-key-0123456789-0123456789", "Bearer claude-key-0123456789-0123456789");
     let refused = post(claude, format!("token={TOKEN}")).await;
     assert_eq!((refused.0, &refused.1["error"]), (403, &json!("claim_owner_key")));
+    for _ in 1..20 {
+        assert_eq!(post(claude, String::new()).await.0, 403);
+    }
+    assert_eq!(post(claude, String::new()).await.0, 429);
     let wrong = post(owner, "token=x".into()).await;
     assert_eq!((wrong.0, &wrong.1["error"]), (400, &json!("claim_input")));
     assert_eq!(post(owner, format!("token={TOKEN}")).await, (200, json!({"ok": true, "message": "Routine saved."})));

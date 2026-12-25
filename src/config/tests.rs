@@ -84,6 +84,22 @@ fn files_are_found_in_order() {
 }
 
 #[test]
+fn a_tunnel_makes_loopback_a_trusted_proxy() {
+    let trusted = |case: Case, tunnel: bool| {
+        let mut cfg = case.load();
+        if tunnel {
+            cfg.trust_tunnel();
+        }
+        cfg.root.get("trusted_proxies").cloned()
+    };
+    assert_eq!(trusted(Case::new("version: 2\n"), false), None);
+    assert_eq!(trusted(Case::new("version: 2\n"), true), Some(json!(["127.0.0.1/32", "::1/128"])));
+    assert_eq!(trusted(Case::new("trusted_proxies: []\n"), true), Some(json!([])));
+    let own = Case::new("version: 2\n").var("CRABWIRE_TRUSTED_PROXIES", "10.0.0.0/8");
+    assert_eq!(trusted(own, true), Some(json!(["10.0.0.0/8"])));
+}
+
+#[test]
 fn public_url_rules() {
     let url = |yaml: &str, env: &str| Case::new(yaml).var("CRABWIRE_PUBLIC_URL", env).load().public_url();
     let set = |s: &str| Some(s.to_string());

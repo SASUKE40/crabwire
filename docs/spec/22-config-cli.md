@@ -250,7 +250,7 @@ Runs the server in the foreground.
 - **First run** means no config file and no database. Then create the files of `init`, but keep the lines of an existing `.env` and reuse a `CRABWIRE_KEY_OWNER` from the environment. Save the public URL only when the user gave one; a tunnel address is not saved.
 - Print `MCP URL: <base>/mcp`. On first run, after the server accepts requests, also print the sign-in link `<base>/login#t=<token>`. Hold back start-up logs until then so the link is easy to see.
 - A bind address beyond loopback needs a public URL, else an error.
-- `--tunnel`: bind the port first, then start `cloudflared tunnel --url` or `tailscale funnel`, and wait up to 30 s for its address. A missing program gives an install command. Say that a Cloudflare quick tunnel address is temporary. Pass only basic variables to the child, never keys. Stop the child on exit.
+- `--tunnel`: bind the port first, then start `cloudflared tunnel --url` or `tailscale funnel`, and wait up to 30 s for its address. A missing program gives an install command. Say that a Cloudflare quick tunnel address is temporary. Pass only basic variables to the child, never keys. Stop the child on exit. The tunnel program connects over loopback and names the client in `X-Forwarded-For`, so `127.0.0.1` and `::1` are trusted proxies for as long as it runs, unless `trusted_proxies` or `CRABWIRE_TRUSTED_PROXIES` is set. A plain `up` never trusts them.
 - `--tunnel runta` (an addition of crabwire): sets the server up in a Runta runtime with the built-in `runta.sh` and exits. `--dir`, `--host` and `--public-url` are usage errors with it.
 - Port in use → an error that says to choose another `PORT`.
 - Ctrl-C and SIGTERM stop cleanly, exit 0. Open requests get 5 s.
@@ -317,8 +317,8 @@ With no steps, the last line is `  None.`. When `/mcp` answers 404 and `/healthz
 
 | Command | Behaviour |
 | --- | --- |
-| `crabwire backup [--out FILE] [--include-env]` | section 10; prints `Backup saved at <path>.` |
-| `crabwire restore FILE [--force]` | section 10; prints `Backup restored to <path>.` |
+| `crabwire backup [--out FILE] [--include-env]` | section 10; prints `Backup saved at <path>.`; without `--include-env` it adds that the configuration and `.env` are not in the file |
+| `crabwire restore FILE [--force]` | section 10; prints `Backup restored to <path>.`; without an owner key it adds how to get one: `init` when there is no configuration and no `.env`, else `CRABWIRE_KEY_OWNER` in `.env`; then `up` and `login-link` |
 | `crabwire config migrate [FILE]` | section 6.6 |
 | `crabwire blocks list` | columns name, type, kind, out, in, `online` or `offline` |
 | `crabwire blocks show NAME`, `crabwire blocks check [NAME]` | details; `check` prints what a block still requires or that it is ready |

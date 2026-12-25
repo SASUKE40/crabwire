@@ -17,7 +17,7 @@ Functional specification. Tool behaviour and result fields are in `10-core.md`. 
 | Bad, expired or revoked token **(observed)** | 401 | `{"error":"invalid_token","error_description":"…"}` |
 | Companion device key | 401 | `invalid_token` |
 | Inbox-only key | 403 | `{"error":"insufficient_scope",…}` |
-| 20 bad tokens in 600 s from one IP | 429 | `{"error":"slow_down",…}` + `Retry-After` |
+| another bad token after 20 in 600 s from one IP; valid tokens still work | 429 | `{"error":"slow_down",…}` + `Retry-After` |
 | Body over 16 MiB | 413 | `{"error":"request_too_large",…}` |
 
 401 responses carry

@@ -6,7 +6,7 @@
 use super::Dir;
 use crate::{
     Error, Result,
-    config::{Config, DATABASE},
+    config::{Address, Config, DATABASE, Options},
     util,
 };
 use archive::{Source, TREES};
@@ -37,13 +37,40 @@ pub async fn backup(dir: Dir, out: Option<PathBuf>, include_env: bool) -> Result
     let config = if include_env { config_files(&root, cfg.file.as_deref()) } else { vec![] };
     archive::write(&Source { data: &data, trees: &TREES, config }, &out)?;
     println!("Backup saved at {}.", out.display());
+    if !include_env {
+        println!("The configuration and .env are not in it. Use --include-env to add them.");
+    }
     Ok(0)
 }
 
 pub async fn restore(dir: Dir, file: PathBuf, force: bool) -> Result<i32> {
     let data = restore::run(&root_of(&dir)?, dir.dir.is_some(), &file, force)?;
     println!("Backup restored to {}.", data.display());
+    if let Some(text) = missing_key(&dir) {
+        println!("{text}");
+    }
     Ok(0)
+}
+
+/// What to do when the restored instance has no owner key, without which nobody can sign in.
+fn missing_key(dir: &Dir) -> Option<String> {
+    let options = Options { dir: dir.dir.clone(), address: Address::Pending, ..Default::default() };
+    let cfg = Config::load_with(&options).ok()?;
+    // Hosted deployments make a key when they start.
+    if cfg.env("CRABWIRE_KEY_OWNER").or(cfg.env("CRABWIRE_DEPLOY_PLATFORM")).is_some() {
+        return None;
+    }
+    let (root, at) = (root_of(dir).ok()?, dir.option());
+    // `init` does not touch files that are there.
+    let first = if [archive::CONFIG, archive::ENV].iter().any(|name| root.join(name).exists()) {
+        format!("add CRABWIRE_KEY_OWNER with at least 24 characters to {}", root.join(archive::ENV).display())
+    } else {
+        format!("run crabwire init{at}")
+    };
+    Some(format!(
+        "There is no owner key, so nobody can sign in yet. First {first}. Then run crabwire up{at} and, while it runs, \
+         crabwire login-link{at}."
+    ))
 }
 
 /// A configuration problem is a plain failure for these commands, not a usage error.

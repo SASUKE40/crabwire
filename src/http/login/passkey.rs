@@ -1,10 +1,10 @@
 //! Passkeys: WebAuthn registration (attestation `none`) and assertion checks for ES256 and RS256 keys.
 
 use super::{
-    AuthError, AuthResult, Client, Owner, PASSKEY_FAILURE, PASSKEY_OPTIONS, check_attempts, csrf_key, open_session,
+    AuthError, AuthResult, Client, Owner, PASSKEY_FAILURE, PASSKEY_OPTIONS, count_attempt, csrf_key, open_session,
     record_refusal, set_cookie, signed_in_response,
 };
-use crate::{Result, app::SharedApp, http::guard, util};
+use crate::{Result, app::SharedApp, util};
 use axum::{
     Json,
     body::Bytes,
@@ -135,8 +135,7 @@ fn take_challenge(app: &SharedApp, client: &Client, session: &str) -> Result<Opt
 
 pub async fn login_options(AppState(app): AppState<SharedApp>, client: Client) -> AuthResult {
     client.require_same_origin(&app)?;
-    check_attempts(&app, PASSKEY_OPTIONS, client.ip)?;
-    guard::attempt_failed(&app, PASSKEY_OPTIONS, client.ip);
+    count_attempt(&app, PASSKEY_OPTIONS, client.ip)?;
     offer(&app, &client, "", |c| {
         json!({
             "challenge": c.value,
@@ -202,11 +201,10 @@ pub async fn register_verify(
 
 pub async fn login_verify(AppState(app): AppState<SharedApp>, client: Client, body: Bytes) -> AuthResult {
     client.require_same_origin(&app)?;
-    check_attempts(&app, PASSKEY_FAILURE, client.ip)?;
     match login(&app, &client, &body)? {
         Some(token) => Ok(signed_in_response(&token, Some(CHALLENGE_COOKIE))),
         None => {
-            guard::attempt_failed(&app, PASSKEY_FAILURE, client.ip);
+            count_attempt(&app, PASSKEY_FAILURE, client.ip)?;
             Err(failed(&app, &client, "passkey_login"))
         }
     }

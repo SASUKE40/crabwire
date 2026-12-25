@@ -73,8 +73,8 @@ pub(super) fn announce(app: &SharedApp, owner: &str, kind: &str, handle: &str, c
     app.bus.emit(Event::Item { owner: owner.into(), cursor, handle, kind: kind.into() });
 }
 
-/// Replaces members of the newest item on `handle` while its mailbox has not read it. False when it was read or is
-/// gone. Watch digests use it to merge later events.
+/// Replaces members of the newest item on `handle` while neither its mailbox nor the owner in the console has read it.
+/// False when it was read or is gone. Watch digests use it to merge later events.
 pub fn amend_unread(app: &SharedApp, handle: &str, members: serde_json::Map<String, Value>) -> Result<bool> {
     app.store.tx(|tx| items::amend_unread(tx, handle, members))
 }
@@ -117,12 +117,12 @@ pub fn items_of(app: &SharedApp, handles: &[String], after: i64, limit: u32) -> 
 pub fn unread(app: &SharedApp, agent: &str) -> Result<u64> {
     items::count_unread(app, agent)
 }
-/// True while the mailbox that got an item of this handle has not read it.
+/// Whether the console shows a handle as unread: neither its mailbox nor the owner has read all of it.
 pub fn is_unread(app: &SharedApp, handle: &str) -> Result<bool> {
     items::is_unread(app, handle)
 }
-/// Marks a handle's items read for their mailboxes, up to `cursor` or all of them. A digest is marked only while it
-/// still has `count` events. True when something changed.
+/// Marks a handle's items read in the console, up to `cursor` or all of them. Their agents still get them. A digest is
+/// marked only while it still has `count` events. True when something changed.
 pub fn mark_read(app: &SharedApp, handle: &str, cursor: Option<i64>, count: Option<u64>) -> Result<bool> {
     items::mark_read(app, handle, cursor, count)
 }

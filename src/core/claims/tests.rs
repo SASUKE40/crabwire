@@ -98,8 +98,12 @@ async fn a_proxy_header_does_not_hide_the_session() {
     }
     assert_eq!(call(&app, "POST", &path, &headers, &format!("token=abc&csrf={csrf}")).await.status, 200);
     let path = token_link(&app, "TOKEN_B");
-    let wrong = script(&app, &path, "wrong", "token=abc").await;
-    assert_eq!((wrong.status, &wrong.json()["error"]), (403, &json!("claim_owner_key")));
+    for _ in 0..20 {
+        let wrong = script(&app, &path, "wrong", "token=abc").await;
+        assert_eq!((wrong.status, &wrong.json()["error"]), (403, &json!("claim_owner_key")));
+    }
+    assert_eq!(script(&app, &path, "wrong", "token=abc").await.status, 429);
+    assert_eq!(script(&app, &path, OWNER_KEY, "token=abc").await.status, 200, "the right key still works");
 }
 
 #[tokio::test]

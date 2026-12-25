@@ -24,6 +24,17 @@ const WRITES = ["label", "comment", "open_issue", "link_duplicate"];
 
 const idOf = (row) => [row.block, row.space, row.channel ?? ""].join("\n");
 
+const plain = (name) => name?.replace(/^#/, "").toLowerCase();
+
+/** Whether the override of a row is for this very place, not for its parent channel or the whole space. */
+function ownsOverride(row, rows) {
+  const at = row.override_channel ?? null;
+  if (at === null) return false;
+  if (at !== "") return at === row.channel || plain(at) === plain(row.name);
+  // A space with a single place, such as a repository, is that place.
+  return !row.channel || rows.filter((r) => r.block === row.block && r.space === row.space).length === 1;
+}
+
 const targetOptions = (targets) => targets.filter((x) => x.kind !== "project").map((x) => [x.address, x.name]);
 
 /** Options with the bound agent first when it is no longer in the list. */
@@ -36,15 +47,16 @@ export function modeTable(page, wanted) {
   const drafts = new Map();
   const failures = new Map();
   const marked = new Set();
+  let owners = new Set();
 
   const edit = (row, change) => {
     const id = idOf(row);
     const draft = { ...drafts.get(id), ...change };
-    if (draft.mode === row.mode && row.override_channel !== null) delete draft.mode;
+    if (draft.mode === row.mode && owners.has(id)) delete draft.mode;
     if (draft.target === (row.target ?? "")) delete draft.target;
     if (draft.actions && String(draft.actions) === String(row.triage_actions ?? [])) delete draft.actions;
     // Without an override there is nothing to give up.
-    if (draft.mode === "inherit" && row.override_channel === null) {
+    if (draft.mode === "inherit" && !owners.has(id)) {
       drafts.delete(id);
     } else if (Object.keys(draft).length) drafts.set(id, draft);
     else drafts.delete(id);
@@ -57,7 +69,7 @@ export function modeTable(page, wanted) {
     await Promise.all(waiting.map(async (row) => {
       const id = idOf(row);
       const draft = drafts.get(id);
-      const channel = row.override_channel ?? row.channel ?? "";
+      const channel = (owners.has(id) ? row.override_channel : row.channel) ?? "";
       try {
         await post("/api/modes", { block: row.block, space: row.space, channel, mode: row.mode, ...draft });
         drafts.delete(id);
@@ -127,6 +139,7 @@ export function modeTable(page, wanted) {
     page.read("/api/modes", { shape: MODES, stale: 15_000 }), page.read("/api/targets", { shape: TARGETS, stale: 60_000 }),
   ], (data, { targets }) => {
     const rows = data.spaces.filter(wanted);
+    owners = new Set(rows.filter((row) => ownsOverride(row, data.spaces)).map(idOf));
     if (!rows.length) return empty(t("modes.none"));
     const options = targetOptions(targets);
     const changes = rows.filter((row) => drafts.has(idOf(row))).length;

@@ -269,6 +269,14 @@ impl Config {
         self.root["public_url_aliases"] = json!([format!("http://{literal}:{port}")]);
     }
 
+    /// For a tunnel program on this machine, which connects over loopback and names the client in `X-Forwarded-For`.
+    /// The configuration's own `trusted_proxies` stays, even when it is empty.
+    pub fn trust_tunnel(&mut self) {
+        if self.root.get("trusted_proxies").is_none() {
+            self.root["trusted_proxies"] = json!(["127.0.0.1/32", "::1/128"]);
+        }
+    }
+
     /// Port of `up` and of the default URL of client commands.
     pub fn port(&self) -> Result<u16> {
         self.port_from(&["PORT", "CRABWIRE_PORT"], 8870)

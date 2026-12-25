@@ -26,7 +26,7 @@ pub async fn init(dir: Dir, public_url: Option<String>, force: bool) -> Result<i
         return Err(Error::conflict(format!("{} already exists; use --force to replace it.", path.display())));
     }
     files.create(public_url.as_deref(), port)?;
-    let at = dir.dir.map(|d| format!(" --dir {}", shell_word(&d))).unwrap_or_default();
+    let at = dir.option();
     println!("Configuration: {}", files.config.display());
     println!("Owner key: CRABWIRE_KEY_OWNER in {}", files.env.display());
     println!("Next: crabwire up{at}");
@@ -78,7 +78,13 @@ pub async fn up(dir: Dir, host: Option<String>, public_url: Option<String>, tunn
         instance::Files::new(&root).complete(public_url.as_deref(), port, before.env("CRABWIRE_KEY_OWNER"))?;
     }
 
-    let configure = move || ready_config(&options, &host, port);
+    let configure = move || {
+        let mut cfg = ready_config(&options, &host, port)?;
+        if tunnel.is_some() {
+            cfg.trust_tunnel();
+        }
+        Ok(cfg)
+    };
     let mut logs = Some(logs);
     let started = move |app: &SharedApp| {
         let base = app.cfg.public_url().unwrap_or_default();
@@ -155,9 +161,4 @@ fn bind(host: &str, port: u16) -> Result<TcpListener> {
     })?;
     listener.set_nonblocking(true)?;
     Ok(listener)
-}
-
-fn shell_word(path: &std::path::Path) -> String {
-    let text = path.to_string_lossy();
-    shlex::try_quote(&text).map_or_else(|_| text.to_string(), |q| q.into_owned())
 }

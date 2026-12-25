@@ -31,7 +31,7 @@ Unhandled errors: paths under `/api` and `/mcp` return 500 `{"error":"internal_s
 
 ## 2. Client IP
 
-Input: TCP peer address, `trusted_proxies` (list of CIDR networks, see doc 22), `X-Forwarded-For`, `CF-Connecting-IP`.
+Input: TCP peer address, `trusted_proxies` (list of CIDR networks, see doc 22), `X-Forwarded-For`, `CF-Connecting-IP`. While `up` runs a tunnel, loopback is trusted unless `trusted_proxies` is set (doc 22 section 9.3).
 
 | Situation | Result |
 | --- | --- |
@@ -88,6 +88,8 @@ In memory, sliding window, monotonic clock. Each bucket holds at most 5000 keys 
 | sign-in refusal audit | 1 / 60 | path and reason | limits audit rows for some `/auth/*` refusals, not requests |
 | hook state | 300 / 600 | agent | |
 | hook failure | 10 / 600 | IP | |
+
+A full failure bucket stops only wrong credentials. A valid bearer token, owner key, device key, hook address, sign-in link or passkey works even from an address that has used up its failures, because behind a proxy or container network many clients can share one address. These credentials have too much entropy for a guesser to gain from it. The short codes of `/connect` and `/companion/pair` are different: a full bucket refuses every code.
 
 Refusal: 429 `{"error":"slow_down","error_description":"…"}` with `Retry-After: <whole seconds, rounded up, minimum 1>`, plus audit `rate_limited` with detail `<bucket> rate limit`.
 Exceptions: the 429 of `POST /connect` and `POST /connect/register` has no `Retry-After` header. The 429 of `/auth/*` has only the `error` field.
@@ -271,7 +273,7 @@ Protected paths: `/mcp` and below, `/inbox/poll`, `/inbox/events`, and `/compani
   - no credential: `{"error":"unauthorized","error_description":"…"}`
   - wrong credential: `{"error":"invalid_token","error_description":"…"}`
 - Challenge header: `Bearer resource_metadata="<base>/.well-known/oauth-protected-resource", scope="switchboard"`, plus `, error="invalid_token"` for a wrong credential. With no public URL it is just `Bearer`.
-- Only wrong credentials count toward the lockout. Over the limit → 429 `slow_down`, also for a valid credential from that IP during the window.
+- Only wrong credentials count toward the lockout. Over the limit → 429 `slow_down`, but only for another wrong one; a valid credential from that IP still works (section 4).
 - Audit: a missing credential is `auth_missing`, at most once per IP per 600 s. A wrong one is `auth_failure`. Its detail describes only the **shape** of the token (length, whitespace, quotes, doubled "Bearer", `NAME=value` form) and the first 80 characters of the user agent. Never record the token.
 - An inbox-only key on `/mcp` → 403 `insufficient_scope`.
 
@@ -437,7 +439,7 @@ Signed out: `via` and `csrf` are null. `methods.oidc` is null when not configure
 - Minted by an unrestricted owner credential (the `login_link` tool, `crabwire login-link`, or first `crabwire up`). URL `<base>/login#t=<b64url(32)>`. The fragment never reaches the server logs.
 - TTL 300 s, single use. Exactly one of several concurrent attempts wins.
 - `POST /auth/link` with `{"token":"…"}` → 204 and a session cookie. Origin rule applies; CSRF does not.
-- Errors: 401 `link_invalid`, `link_used` or `link_expired`. A used link reports `link_used` until its original expiry and `link_expired` after. After 10 failures per IP → 429.
+- Errors: 401 `link_invalid`, `link_used` or `link_expired`. A used link reports `link_used` until its original expiry and `link_expired` after. After 10 failures per IP → 429 for further wrong links; a valid link still works.
 - Restricted keys can neither see nor call the minting tool.
 - Audit `login_link_minted`, `login_link_used`.
 
@@ -680,7 +682,7 @@ OAuth
 
 Keys and pairing
 - `Authorization: <key>` without a scheme works; `Bearer Bearer <key>` fails and the audit detail says so without the key.
-- Missing token never locks out; 21 wrong tokens do.
+- Missing token never locks out. The 21st wrong token gets 429; a valid token from the same address still works.
 - `cwd_` key on `/mcp`; inbox-only key on `/mcp`.
 - Pairing code entered in lowercase, with spaces, without the dash; second use; concurrent use.
 - Poll: approved code is returned once, then `used`; wrong poll token is 404, not 401.

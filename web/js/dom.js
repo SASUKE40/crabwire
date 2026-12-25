@@ -53,6 +53,8 @@ export function patch(host, children) {
       settled(node);
       continue;
     }
+    // A second node with the same key is a new element.
+    keyed.delete(node.$key);
     if (old === at) at = at.nextSibling;
     else host.insertBefore(old, at);
     sync(old, node);

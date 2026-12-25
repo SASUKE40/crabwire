@@ -294,6 +294,11 @@ async fn an_override_by_name_belongs_to_the_channel() {
     assert_eq!(overridden(&app, "slack", "acme").unwrap(), ["#new", "Cx"]);
     set("", "triage").await;
     assert_eq!(get(&app, "C2", "#other").mode, "triage");
+    // The row of a channel names the wider override, but a change under its own id stays there.
+    let row = |app: &SharedApp, n: usize| status(app, &owner).unwrap()["spaces"][n].clone();
+    assert_eq!(row(&app, 0)["override_channel"], "");
+    set("C1", "off").await;
+    assert_eq!((&row(&app, 0)["mode"], &row(&app, 1)["mode"]), (&json!("off"), &json!("triage")));
     set("", "inherit").await;
     assert_eq!(get(&app, "C2", "#other").mode, "watch");
 }

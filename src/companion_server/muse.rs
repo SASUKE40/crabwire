@@ -183,14 +183,14 @@ pub async fn poll(State(app): State<SharedApp>, Path(token): Path<String>, req: 
 
 fn answer(app: &SharedApp, token: &str, ip: &str, known: Option<&HeaderValue>) -> Result<Response> {
     let slow = |wait| http::retry_after(http::json(429, &json!({"error": "slow_down"})), wait);
-    if let Some(wait) = app.companion.hook_failures.blocked(ip) {
-        return Ok(slow(wait));
-    }
     let well_formed = token
         .strip_prefix("cwh_")
         .is_some_and(|t| t.len() == 43 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
     let hook = if well_formed { find(app, "token_hash", &util::sha256_hex(token))? } else { None };
     let Some(hook) = hook else {
+        if let Some(wait) = app.companion.hook_failures.blocked(ip) {
+            return Ok(slow(wait));
+        }
         app.companion.hook_failures.hit(ip);
         return Err(Error::not_found("not_found"));
     };

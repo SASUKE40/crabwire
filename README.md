@@ -71,7 +71,7 @@ In these apps you add the server yourself, once:
 <tr><td><b>Gemini</b></td><td>Connected Apps → add a custom app</td></tr>
 </table>
 
-Personal agents live in the cloud, so crabwire needs a public address. On Runta it has one. Anywhere else, use `crabwire up --tunnel cloudflare`, or `crabwire up --public-url https://agents.example.com` behind your own proxy.
+Personal agents live in the cloud, so crabwire needs a public address. On Runta it has one. Anywhere else, use `crabwire up --tunnel cloudflare`, or `crabwire up --public-url https://agents.example.com` behind your own proxy. Then also list the proxy's addresses under `trusted_proxies` in `crabwire.yaml`, so that crabwire sees who is calling.
 
 Tell Muse:
 

@@ -88,9 +88,17 @@ pub fn attempt_allowed(app: &SharedApp, bucket: &str, ip: IpAddr) -> Result<()> 
         }
     }
 }
-/// Counts one failed credential attempt from an address.
+/// Counts one failed attempt from an address. For short codes, after [`attempt_allowed`].
 pub fn attempt_failed(app: &SharedApp, bucket: &str, ip: IpAddr) {
     app.guard.limiter.add(bucket, &label(ip));
+}
+/// Counts a wrong key, token or link. `Err` is the 429 for an address that has used up its attempts. Call it only once
+/// the credential proved wrong: many clients can share an address, and none may lock out the others.
+pub fn wrong_credential(app: &SharedApp, bucket: &str, ip: IpAddr) -> Result<()> {
+    hit(app, bucket, &label(ip)).map_err(|wait| {
+        audit_limit(app, bucket, ip, "");
+        too_many(wait)
+    })
 }
 /// Seconds until a locked-out address may try again, for the `Retry-After` header.
 pub fn retry_after(app: &SharedApp, bucket: &str, ip: IpAddr) -> Option<u64> {

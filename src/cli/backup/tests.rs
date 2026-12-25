@@ -63,6 +63,27 @@ fn tree(root: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
 }
 
 #[tokio::test]
+async fn a_restore_without_an_owner_key_says_how_to_get_one() {
+    let old = instance();
+    let new = tempfile::tempdir().unwrap();
+    let root = new.path();
+    let file = saved(old.path(), false).await;
+    assert_eq!(restore(dir(root), file, false).await.unwrap(), 0);
+    let hint = missing_key(&dir(root)).unwrap();
+    let at = format!("--dir {}", root.display());
+    for command in ["init", "up", "login-link"] {
+        assert!(hint.contains(&format!("crabwire {command} {at}")), "{hint}");
+    }
+    // `init` refuses to touch a configuration that is there.
+    fs::create_dir_all(root.join("config")).unwrap();
+    fs::write(root.join(archive::CONFIG), "version: 2\n").unwrap();
+    let hint = missing_key(&dir(root)).unwrap();
+    assert!(hint.contains("CRABWIRE_KEY_OWNER") && !hint.contains("crabwire init"), "{hint}");
+    fs::write(root.join(archive::ENV), "CRABWIRE_KEY_OWNER=owner-key-0123456789-0123456789\n").unwrap();
+    assert_eq!(missing_key(&dir(root)), None);
+}
+
+#[tokio::test]
 async fn moves_an_instance_to_an_empty_place() {
     let old = instance();
     let file = saved(old.path(), true).await;

@@ -343,17 +343,15 @@ async fn marking_read() {
         assert_eq!(act(body.clone()).await, (400, error("invalid_request")), "{body}");
     }
     let old = inbox::latest(&app, "codex").unwrap();
-    let mut body = serde_json::Map::new();
-    body.insert("text".into(), "two".into());
-    let newer = inbox::NewItem {
+    let item = |text: &str| inbox::NewItem {
         owner: "codex".into(),
         handle: handle.clone(),
         destination: "mailbox".into(),
         kind: "message".into(),
         project: None,
-        body,
+        body: serde_json::Map::from_iter([("text".into(), text.into())]),
     };
-    inbox::push(&app, newer).unwrap();
+    inbox::push(&app, item("two")).unwrap();
     let read = |cursor: Value| json!({"action": "read", "handles": [handle, handle], "cursor": cursor});
     assert_eq!(act(read(json!(old))).await, (200, json!({"updated": [handle]})));
     let unread = |body: Value| body["conversations"][0]["unread"].clone();
@@ -362,6 +360,21 @@ async fn marking_read() {
     assert_eq!(act(both.clone()).await, (200, json!({"updated": [handle]})));
     assert_eq!(unread(console.get("/inbox").await.1), false);
     assert_eq!(act(both).await, (200, json!({"updated": []})));
+
+    // The agent still gets what the owner has looked at.
+    assert_eq!(inbox::unread(&app, "codex").unwrap(), 2);
+    let got = crate::core::call(&app, &agent(&app, "codex"), "inbox", json!({})).await.unwrap().structured;
+    assert_eq!(got["items"].as_array().unwrap().len(), 2, "{got}");
+    let late = mail(&app, "claude", "codex", "three").await;
+    crate::core::call(&app, &agent(&app, "codex"), "inbox", json!({})).await.unwrap();
+    assert!(!inbox::is_unread(&app, &late).unwrap(), "read by its agent, so nothing waits for the owner");
+
+    // Reading the owner's own mail is the owner's to do.
+    let mut mine = item("three");
+    (mine.owner, mine.handle) = ("owner".into(), late.clone());
+    inbox::push(&app, mine).unwrap();
+    assert_eq!(act(json!({"action": "read", "handles": [late]})).await.0, 200);
+    assert_eq!(inbox::unread(&app, "owner").unwrap(), 0);
 }
 
 #[tokio::test]

@@ -121,6 +121,24 @@ async fn a_link_works_once() {
 }
 
 #[tokio::test]
+async fn failures_of_others_do_not_stop_the_owner() {
+    let app = app(json!({}));
+    let (cookie, csrf) = sign_in(&app).await;
+    let device = Authenticator::ec();
+    assert_eq!(device.register(&app, &cookie, &csrf, 0).await.status, 201);
+    for path in ["/auth/link", "/auth/passkey/login/verify"] {
+        for _ in 0..10 {
+            assert_eq!(call(&app, "POST", path, &[], "{}").await.status, 401);
+        }
+        let full = call(&app, "POST", path, &[], "{}").await;
+        assert_eq!((full.status, full.json()), (429, json!({"error": "slow_down"})));
+        assert!(full.header("retry-after").parse::<u64>().unwrap() >= 1);
+    }
+    sign_in(&app).await;
+    assert_eq!(device.login(&app, 0).await.status, 204);
+}
+
+#[tokio::test]
 async fn sessions_expire_and_end() {
     let app = app(json!({}));
     let (cookie, csrf) = sign_in(&app).await;

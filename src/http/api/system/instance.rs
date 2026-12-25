@@ -1,10 +1,10 @@
-//! Health, settings, build information and setup prompts.
+//! Health, settings, build information and prompts.
 
 use super::kit::{Answer, Body, Failure};
 use crate::{
     Result,
     app::SharedApp,
-    core::{connect, notices, status},
+    core::{connect, guide, notices, status},
     http::{guard, login::Owner},
     util,
 };
@@ -183,9 +183,10 @@ fn is_date(text: &str) -> bool {
 
 // ---- Prompts ----
 
-/// Name and text of the setup prompts, sorted.
+/// Name and text of the coordinator prompt and the setup prompts, sorted.
 fn guides(app: &SharedApp) -> Vec<(String, String)> {
     let mut all: Vec<_> = connect::guides(app).into_iter().map(|(name, _, text)| (name, text)).collect();
+    all.push(("coordinator".into(), guide::coordinator_prompt(app)));
     all.sort();
     all
 }
@@ -310,5 +311,9 @@ mod tests {
         assert!(got.headers["content-type"].to_str().unwrap().starts_with("text/markdown"));
         assert_eq!(got.headers["cache-control"], "no-store");
         assert_eq!(console.get("/prompts/setup-x").await, (404, error("prompt not found")));
+        assert!(names.contains(&"coordinator".to_string()));
+        let got = console.send(console.request("GET", "/prompts/coordinator").body(Default::default()).unwrap()).await;
+        assert_eq!(got.status, 200);
+        assert!(got.text.contains("https://crabwire.example.com/mcp") && got.text.contains("`send`"), "{}", got.text);
     }
 }

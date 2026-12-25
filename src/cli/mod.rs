@@ -24,6 +24,14 @@ pub struct Dir {
     pub dir: Option<PathBuf>,
 }
 
+impl Dir {
+    /// ` --dir <directory>` for a command to copy; empty without one.
+    fn option(&self) -> String {
+        let quoted = |text: &str| shlex::try_quote(text).map_or_else(|_| text.to_string(), |q| q.into_owned());
+        self.dir.as_ref().map(|d| format!(" --dir {}", quoted(&d.to_string_lossy()))).unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Clone, Default, Args)]
 pub struct Remote {
     #[command(flatten)]

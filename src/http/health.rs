@@ -41,16 +41,14 @@ fn answer(app: &SharedApp, owner: bool) -> crate::Result<Response> {
     Ok(reply(200, json!({"status": full["status"].as_str().unwrap_or("ok"), "version": version})))
 }
 
-/// Wrong keys count as failed sign-ins, so this path is no way around the lockout.
+/// Wrong keys count as failed sign-ins here too.
 fn key_is_owner(app: &SharedApp, ip: IpAddr, parts: &Parts) -> bool {
     let Credential::Token(token) = guard::credential(&parts.headers) else { return false };
-    if guard::attempt_allowed(app, "bearer", ip).is_err() {
-        return false;
-    }
     match access::authenticate(app, &token) {
         Ok(Some(who)) => who.owner,
         Ok(None) => {
-            guard::attempt_failed(app, "bearer", ip);
+            // Over the limit or not, the answer is the one for everybody.
+            let _ = guard::wrong_credential(app, "bearer", ip);
             false
         }
         Err(e) => {

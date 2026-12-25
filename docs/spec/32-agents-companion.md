@@ -133,7 +133,7 @@ The server does not validate job arguments against the action schema; the device
 Every path below `/companion/` except `/companion/pair` needs `Authorization: Bearer cwd_...`. Header scheme must be Bearer.
 
 - Missing, malformed, unknown or revoked key: 401 `{"error":"invalid_token","error_description":"Use a valid companion key."}`.
-- More than 20 such failures in 600 s from one IP: 429 `{"error":"slow_down","error_description":"..."}` with `Retry-After`. While blocked, all companion requests from that IP are refused before the key is examined, valid keys included.
+- More than 20 such failures in 600 s from one IP: 429 `{"error":"slow_down","error_description":"..."}` with `Retry-After`. A valid key still works from that IP, because devices can share an address.
 - A device key on any non-companion path (for example `/mcp`, `/inbox/...`, `/api/companions`, `/claim/...`, `/healthz`) is refused: 401 `invalid_token`, `WWW-Authenticate: Bearer error="invalid_token"`, no-store. On `/mcp` and `/inbox` the endpoint's ordinary bearer challenge and ordinary failure limiter apply.
 - An agent key or OAuth token on `/companion/*` is refused with the 401 above.
 
@@ -550,7 +550,7 @@ A reply through the MCP reply tool settles the same record, so the later device 
 
 For a Muse automation that can poll a URL but hold no secret header.
 
-`GET /hooks/muse/{token}/state`, token `cwh_` + 43 URL-safe characters, returns `{"pending":n,"cursor":n}` with `ETag: "<cursor>.<pending>"`; `If-None-Match` gives 304. Unknown token: 404 `{"error":"not_found"}`. Limits: 300 requests per 600 s per agent, 10 failures per 600 s per IP, then 429 `{"error":"slow_down"}`. Headers: no-store, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Tools `muse_hook_setup` and `muse_hook_revoke` manage it. Poll interval 5 to 30 s, default 5.
+`GET /hooks/muse/{token}/state`, token `cwh_` + 43 URL-safe characters, returns `{"pending":n,"cursor":n}` with `ETag: "<cursor>.<pending>"`; `If-None-Match` gives 304. Unknown token: 404 `{"error":"not_found"}`. Limits: 300 requests per 600 s per agent, 10 failures per 600 s per IP, then 429 `{"error":"slow_down"}` for further unknown tokens. Headers: no-store, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Tools `muse_hook_setup` and `muse_hook_revoke` manage it. Poll interval 5 to 30 s, default 5.
 
 ---
 
@@ -887,7 +887,7 @@ Pairing and authentication
 4. Companion code at `/connect`, and agent code at `/companion/pair`: both refused.
 5. Device key on `/mcp`, `/api/companions` and `/healthz`: 401. Agent key on `/companion/events`: 401.
 6. The device key appears nowhere in the database, logs or audit rows.
-7. A valid key is also refused while its IP is blocked for bad keys. A forged `X-Forwarded-For` from an untrusted peer changes nothing.
+7. A valid key still works while its IP is blocked for bad keys. A forged `X-Forwarded-For` from an untrusted peer changes nothing.
 
 Hello and grants
 

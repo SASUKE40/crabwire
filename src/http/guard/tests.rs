@@ -144,12 +144,15 @@ async fn bearer_gate() {
         assert!(status == 401 && body.contains("invalid_token"), "{status} {body}");
         assert!(headers["www-authenticate"].to_str().unwrap().ends_with(", error=\"invalid_token\""));
     }
-    let good = "bearer claude-key-0123456789-0123456789";
-    let (status, headers, body) = send(&r, from("1.1.1.1", good)).await;
+    let (status, headers, body) = send(&r, from("1.1.1.1", "wrong")).await;
     assert!(status == 429 && body.contains("slow_down"));
     assert!(headers["retry-after"].to_str().unwrap().parse::<u64>().unwrap() >= 1);
-    // Another client behind the same proxy is not affected.
-    assert_ne!(send(&r, from("2.2.2.2", good)).await.0, 429);
+    // Many clients can share the address, so a valid key still works there.
+    let good = "bearer claude-key-0123456789-0123456789";
+    assert!(![401, 429].contains(&send(&r, from("1.1.1.1", good)).await.0.as_u16()));
+    assert_eq!(send(&r, from("1.1.1.1", "")).await.0, 401);
+    // Another client behind the same proxy has a count of its own.
+    assert_eq!(send(&r, from("2.2.2.2", "wrong")).await.0, 401);
     assert_ne!(send(&r, from("2.2.2.2", good.strip_prefix("bearer ").unwrap())).await.0, 401);
 }
 
@@ -296,4 +299,9 @@ async fn health_shows_details_only_to_the_owner() {
     let owner = [("authorization", "Bearer owner-key-0123456789-0123456789")];
     let (status, headers, body) = send(&r, get("/healthz", &owner)).await;
     assert!(status == 200 && body.contains("version") && headers["cache-control"] == "no-store");
+    for _ in 0..25 {
+        assert_eq!(send(&r, get("/healthz", &[("authorization", "Bearer wrong")])).await.2, minimal);
+    }
+    assert_ne!(send(&r, get("/healthz", &owner)).await.2, minimal);
+    assert_eq!(send(&r, get("/mcp", &[("authorization", "Bearer wrong")])).await.0, 429);
 }

@@ -114,10 +114,9 @@ struct Poster {
 /// The unrestricted owner key of a script, else the signed-in owner. `None` when the browser has to sign in first.
 async fn poster(app: &SharedApp, client: &Client, fields: &BTreeMap<String, String>) -> Result<Option<Poster>> {
     if let Some(value) = client.headers.get(header::AUTHORIZATION) {
-        guard::attempt_allowed(app, KEY_FAILURE, client.ip)?;
         let (scheme, key) = value.to_str().unwrap_or_default().split_once(' ').unwrap_or_default();
         if !scheme.eq_ignore_ascii_case("bearer") || !claims::is_owner_key(app, key.trim())? {
-            guard::attempt_failed(app, KEY_FAILURE, client.ip);
+            guard::wrong_credential(app, KEY_FAILURE, client.ip)?;
             return Err(Error::new(403, "claim_owner_key", "That is not the unrestricted owner key."));
         }
         let who = Caller { client_id: "key:owner".into(), ..access::owner_session("owner") };

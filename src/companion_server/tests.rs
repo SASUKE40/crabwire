@@ -127,7 +127,7 @@ async fn failed_pairings_lock_an_address_out() {
 }
 
 #[tokio::test]
-async fn wrong_keys_block_valid_ones_too() {
+async fn wrong_keys_never_block_valid_ones() {
     let app = app();
     let device = Peer::pair(&app, json!([])).await;
     assert_eq!(device.hello(json!([])).await.0, 200);
@@ -135,8 +135,9 @@ async fn wrong_keys_block_valid_ones_too() {
         let (status, body) = read(send(&app, "POST", "/companion/hello", *key, "{}").await).await;
         assert_eq!((status, &body["error"]), (401, &json!("invalid_token")));
     }
-    let (status, body) = device.hello(json!([])).await;
+    let (status, body) = read(send(&app, "POST", "/companion/hello", Some("cwd_x"), "{}").await).await;
     assert_eq!((status, &body["error"]), (429, &json!("slow_down")));
+    assert_eq!(device.hello(json!([])).await.0, 200);
 }
 
 #[tokio::test]
@@ -753,11 +754,11 @@ async fn the_muse_hook_polls_without_a_header() {
     let req = Request::get(path).header(header::IF_NONE_MATCH, etag).body(Body::empty()).unwrap();
     assert_eq!(routes().with_state(app.clone()).oneshot(req).await.unwrap().status(), 304);
     assert_eq!(run("muse_hook_status").await.unwrap()["last_check_age_s"], 0);
-    assert_eq!(run("muse_hook_revoke").await.unwrap(), json!({"revoked": true}));
-    assert_eq!(read(send(&app, "GET", path, None, Body::empty()).await).await, (404, json!({"error": "not_found"})));
-    for _ in 0..9 {
-        send(&app, "GET", "/hooks/muse/cwh_x/state", None, Body::empty()).await;
+    for _ in 0..10 {
+        assert_eq!(send(&app, "GET", "/hooks/muse/cwh_x/state", None, Body::empty()).await.status(), 404);
     }
+    assert_eq!(send(&app, "GET", path, None, Body::empty()).await.status(), 200, "wrong ones do not block it");
+    assert_eq!(run("muse_hook_revoke").await.unwrap(), json!({"revoked": true}));
     assert_eq!(read(send(&app, "GET", path, None, Body::empty()).await).await, (429, json!({"error": "slow_down"})));
 }
 

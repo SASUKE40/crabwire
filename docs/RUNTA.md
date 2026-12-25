@@ -42,6 +42,8 @@ curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.s
 
 For your own domain, set `public_url` in `/var/lib/crabwire/config/crabwire.yaml`.
 
+All callers can seem to come from one address, because Runta's proxy is in front of crabwire. Wrong keys from that address are blocked for a while; valid keys always work. If you know the addresses of the proxy, list them under `trusted_proxies` in the same file.
+
 ## Update
 
 Run `crabwire up --tunnel runta` again, with the same `RUNTA_NAME`. Data, keys and address stay.
@@ -50,8 +52,11 @@ Run `crabwire up --tunnel runta` again, with the same `RUNTA_NAME`. Data, keys a
 
 ```sh
 runta checkpoint create crabwire crabwire-backup --wait
+runta shutdown crabwire
 runta checkpoint restore crabwire-backup crabwire-2 --publish 8870/https --wait
 ```
+
+Shut the old runtime down before you restore, and never run both. They share the same chat accounts and queued work, so messages could be answered and jobs run twice.
 
 A checkpoint holds the keys too. A restored runtime has a new address: run the script with `RUNTA_NAME=crabwire-2` to set it.
 

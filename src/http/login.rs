@@ -114,9 +114,9 @@ impl AuthError {
     }
 }
 
-/// Refuses while the address is locked out.
-fn check_attempts(app: &SharedApp, bucket: &str, ip: IpAddr) -> AuthResult<()> {
-    guard::attempt_allowed(app, bucket, ip)
+/// Counts an attempt, or refuses it when the address has used up its number. For credentials, only the wrong ones.
+fn count_attempt(app: &SharedApp, bucket: &str, ip: IpAddr) -> AuthResult<()> {
+    guard::wrong_credential(app, bucket, ip)
         .map_err(|error| AuthError { error, retry_after: guard::retry_after(app, bucket, ip) })
 }
 
@@ -531,7 +531,6 @@ pub fn create_link(app: &SharedApp) -> Result<(String, u64)> {
 
 async fn use_link(AppState(app): AppState<SharedApp>, client: Client, body: Bytes) -> AuthResult {
     client.require_same_origin(&app)?;
-    check_attempts(&app, LINK_FAILURE, client.ip)?;
     let id = util::sha256_hex(body_field(&body, "token"));
     let now = util::now();
     let opened = app.store.tx(|tx| {
@@ -554,7 +553,7 @@ async fn use_link(AppState(app): AppState<SharedApp>, client: Client, body: Byte
             Ok(signed_in_response(&token, None))
         }
         Err(code) => {
-            guard::attempt_failed(&app, LINK_FAILURE, client.ip);
+            count_attempt(&app, LINK_FAILURE, client.ip)?;
             record_refusal(&app, &client, "login_link_used", code);
             Err(AuthError::new(401, code))
         }
@@ -591,8 +590,7 @@ async fn use_setup_code(AppState(app): AppState<SharedApp>, client: Client, body
         // Only wrong codes are limited: the right one works even from an address under attack.
         let everyone = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
         for (bucket, ip) in [(SETUP_FAILURE, client.peer), (SETUP_FAILURE_ALL, everyone)] {
-            check_attempts(&app, bucket, ip)?;
-            guard::attempt_failed(&app, bucket, ip);
+            count_attempt(&app, bucket, ip)?;
         }
         record_refusal(&app, &client, "owner_setup", "setup_failed");
         return Err(AuthError::new(401, "setup_failed"));

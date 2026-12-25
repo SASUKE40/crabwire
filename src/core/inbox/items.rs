@@ -272,13 +272,13 @@ pub(in crate::core) fn insert(tx: &Transaction, mut new: NewItem) -> Result<(Str
     Ok((new.handle, cursor))
 }
 
-/// Adds events to the latest unread digest of the same channel. `None` when there is none.
+/// Adds events to the latest digest of the same channel that nobody has seen. `None` when there is none.
 fn merge_digest(tx: &Transaction, new: &NewItem) -> Result<Option<(String, i64)>> {
     const KEY: [&str; 4] = ["block", "space", "channel", "dm"];
     let unread = tx
         .prepare_cached(&format!(
             "SELECT {COLUMNS} FROM inbox_items i WHERE i.owner=?1 AND i.kind='{DIGEST}' AND i.project IS ?2
-                 AND {UNREAD} ORDER BY i.cursor DESC"
+                 AND {UNSEEN} ORDER BY i.cursor DESC"
         ))?
         .query_map(params![new.owner, new.project], row)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -302,6 +302,11 @@ fn merge_digest(tx: &Transaction, new: &NewItem) -> Result<Option<(String, i64)>
 /// The mailbox's own agent has not reached item `i` by its global or item position.
 const UNREAD: &str = "NOT EXISTS (SELECT 1 FROM inbox_positions p WHERE p.reader=i.owner AND p.cursor>=i.cursor
     AND (p.kind='global' OR (p.kind='item' AND p.handle=i.handle)))";
+/// Reader of what the owner opens in the console. It has item positions only.
+const CONSOLE: &str = "owner#console";
+/// Neither the mailbox's own agent nor the owner in the console has read item `i`.
+const UNSEEN: &str = "NOT EXISTS (SELECT 1 FROM inbox_positions p WHERE p.reader IN (i.owner, 'owner#console')
+    AND p.cursor>=i.cursor AND (p.kind='global' OR (p.kind='item' AND p.handle=i.handle)))";
 
 pub(super) fn count_unread(app: &SharedApp, agent: &str) -> Result<u64> {
     app.store.with(|c| {
@@ -354,12 +359,13 @@ pub(in crate::core) fn answers(app: &SharedApp, handle: &str) -> Result<Vec<Item
     })
 }
 
-/// Moves the item positions of a handle's mailboxes up to `cursor`, or to its newest item. `count` must match a
-/// digest, which grows in place. True when a position moved.
+/// Moves the item positions of a handle's items for the console up to `cursor`, or to its newest item. The agents' own
+/// positions stay, except in the owner's mailbox. `count` must match a digest, which grows in place. True when a position
+/// moved.
 pub(super) fn mark_read(app: &SharedApp, handle: &str, cursor: Option<i64>, count: Option<u64>) -> Result<bool> {
     app.store.tx(|tx| {
         let mut q = tx.prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM inbox_items i WHERE i.handle=?1 AND (?2 IS NULL OR i.cursor<=?2) AND {UNREAD}
+            "SELECT {COLUMNS} FROM inbox_items i WHERE i.handle=?1 AND (?2 IS NULL OR i.cursor<=?2) AND {UNSEEN}
              ORDER BY i.cursor"
         ))?;
         let items = q.query_map(params![handle, cursor], row)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -367,7 +373,8 @@ pub(super) fn mark_read(app: &SharedApp, handle: &str, cursor: Option<i64>, coun
         for i in items {
             let grown = i.kind == DIGEST && count.is_some_and(|n| i.body.get("count") != Some(&n.into()));
             if !grown {
-                advance(tx, &i.owner, "item", handle, i.cursor)?;
+                let reader = if i.owner == "owner" { "owner" } else { CONSOLE };
+                advance(tx, reader, "item", handle, i.cursor)?;
                 moved = true;
             }
         }
@@ -377,16 +384,16 @@ pub(super) fn mark_read(app: &SharedApp, handle: &str, cursor: Option<i64>, coun
 
 pub(super) fn is_unread(app: &SharedApp, handle: &str) -> Result<bool> {
     app.store.with(|c| {
-        let sql = format!("SELECT EXISTS (SELECT 1 FROM inbox_items i WHERE i.handle=?1 AND {UNREAD})");
+        let sql = format!("SELECT EXISTS (SELECT 1 FROM inbox_items i WHERE i.handle=?1 AND {UNSEEN})");
         Ok(c.prepare_cached(&sql)?.query_row([handle], |r| r.get(0))?)
     })
 }
 
-/// Replaces members of the newest item of a handle while it is unread.
+/// Replaces members of the newest item of a handle while nobody has seen it.
 pub(super) fn amend_unread(tx: &Transaction, handle: &str, members: Map<String, Value>) -> Result<bool> {
     let sql = format!(
         "SELECT i.cursor, i.body FROM inbox_items i
-         WHERE i.cursor=(SELECT MAX(cursor) FROM inbox_items WHERE handle=?1) AND {UNREAD}"
+         WHERE i.cursor=(SELECT MAX(cursor) FROM inbox_items WHERE handle=?1) AND {UNSEEN}"
     );
     let found: Option<(i64, String)> =
         tx.prepare_cached(&sql)?.query_row([handle], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;

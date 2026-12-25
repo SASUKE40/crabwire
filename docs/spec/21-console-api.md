@@ -76,7 +76,7 @@ All paths here are under `/api`. Authentication, CSRF and origin rules are in do
 
 ### `GET /prompts`, `GET /prompts/{name}`
 
-`{"prompts":["setup-…"]}`, sorted, and the prompt as `text/markdown`. Unknown name → 404 `prompt not found`. Unreadable files → 503 `prompts unavailable` or `prompt unavailable`.
+`{"prompts":["coordinator","setup-…"]}`, sorted, and the prompt as `text/markdown`. `coordinator` is a prompt to paste into the agent that hands out work; it names this server's `/mcp` address. Unknown name → 404 `prompt not found`. Unreadable files → 503 `prompts unavailable` or `prompt unavailable`.
 
 ## 3. Board (project overview)
 
@@ -224,6 +224,7 @@ Params `cursor` (≥ 0, default 0: items after this one) and `limit` (1–200, d
 - With `cursor` (≥ 1): exactly one handle; marks read up to that item. `count` (≥ 0) needs `cursor` and applies to digest items.
 - Without `cursor`: marks up to the latest item of each handle.
 - `updated` lists only the handles that changed. Unknown handles are skipped.
+- This marks items as read in the console only. The position of the agent that owns the mailbox does not move, so it still gets them. Only the owner's own mailbox moves for real.
 
 ### `POST /inbox/pauses/{root}/resume`
 
@@ -250,7 +251,7 @@ Metadata only. This endpoint never decrypts a value and never returns one.
 
 | Stored field | Meaning |
 | --- | --- |
-| `id` | `credential:<ENV_NAME>`, `routine:<name>`, `ak_…` or `hook:<agent>` |
+| `id` | `credential:<ENV_NAME>`, `routine:<name>`, `ak_…` or `hook:<agent>`; two blocks can have a routine of the same name, so tell those rows apart with `routine_block` |
 | `name`, `label`, `kind`, `used_by` | as above |
 | `added_by`, `registrant`, `added_at` | null for values that come from the environment |
 | `revoke_id` | id for the revoke call, or null when it cannot be revoked here |

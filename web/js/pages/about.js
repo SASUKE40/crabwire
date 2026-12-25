@@ -55,7 +55,7 @@ export default (page) => {
       loaded(about, (a) => [
         section(t("build"), facts([[t("version"), a.version], [t("commit"), known(a.commit) && h("code", {}, a.commit.slice(0, 12))],
           [t("built"), date(known(a.build_date)) && time(a.build_date, { full: true })]])),
-        section(t("blocks"), a.blocks.length > 0 && table([t("name"), t("kind"), t("version")], a.blocks.map((b) => ({ key: b.id, cells: [h("b", {}, b.name), b.id, b.version] })))),
+        section(t("blocks"), a.blocks.length > 0 && table([t("name"), t("kind"), t("version")], a.blocks.map((b) => ({ key: b.name, cells: [h("b", {}, b.name), b.id, b.version] })))),
       ]),
     ];
   };

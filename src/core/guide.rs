@@ -159,6 +159,18 @@ fn project(app: &SharedApp, who: &Caller) -> Option<String> {
     projects::get(app, only).ok().flatten().map(|_| only.to_string())
 }
 
+/// A prompt for the owner to paste into the agent that is to split up and hand out work.
+pub fn coordinator_prompt(app: &SharedApp) -> String {
+    let base = app.cfg.public_url().unwrap_or_else(|| "<public_url>".into());
+    let base = base.trim_end_matches('/');
+    let role = include_str!("guide/captain.md").trim();
+    format!(
+        "You coordinate the owner's agents through crabwire, the MCP server at `{base}/mcp`. If you have no crabwire \
+         tools, ask the owner to connect you to that address.\n\n\
+         Call `crabwire_guide` first and work by it. The role below replaces the one it gives you.\n\n{role}\n"
+    )
+}
+
 /// The prompt is matched by clients and pasted by people, so its three lines are fixed.
 pub fn routine_prompt(agent: &str, project: Option<&str>) -> String {
     let project = project.unwrap_or("<project>");

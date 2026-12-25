@@ -278,7 +278,7 @@ Response: `{pending_writes[], turn_cap|null, pauses[], conversations[], next_cur
 
 - Approve or reject a queued Slack write: `POST /api/slack/requests/{id}/approve` or `/reject` -> `{id, status}`. `status:"failed"` after approve means approved but not delivered, and is reported as such.
 - Resume a conversation paused by the turn cap: `POST /api/inbox/pauses/{root}/resume` -> `{root, resumed:true}`.
-- Mark read: `POST /api/inbox/actions {"action":"read","handles":[1..50],"cursor"?,"count"?}` -> `{updated:[handles]}`. From the list, the request is held for 6 s with an Undo option. Multi-select covers unread rows only, maximum 50.
+- Mark read: `POST /api/inbox/actions {"action":"read","handles":[1..50],"cursor"?,"count"?}` -> `{updated:[handles]}`. It never takes an item away from its agent. From the list, the request is held for 6 s with an Undo option. Multi-select covers unread rows only, maximum 50.
 - `?notice=` with `approved`, `rejected`, `send-failed` or `decide-refused` shows a matching result message.
 - Back navigation restores loaded pages and scroll position. On wide screens the list stays beside the conversation. Filters survive opening a conversation.
 
@@ -398,7 +398,7 @@ Platform actions:
 
 `kind`: `channel, thread, forum, group, topic, repo, dm`. `source`: `override, channel, space, project, default, legacy`.
 
-- Save: `POST /api/modes {"block","space","channel","mode","target"?,"actions"?}` -> `{space:<row>}`. `channel` is `override_channel` when set, else `channel`. `mode:"inherit"` removes an override. `target:""` inherits the target; omission leaves it unchanged.
+- Save: `POST /api/modes {"block","space","channel","mode","target"?,"actions"?}` -> `{space:<row>}`. `channel` is the row's own `channel`, or `override_channel` when that override belongs to this row: it is the row's id or name, or it is empty and the row is the whole space or its only place. An override of the parent channel or the space is inherited; a change on the row must not overwrite it. `mode:"inherit"` removes an override. `target:""` inherits the target; omission leaves it unchanged.
 - Edits are staged. Multi-select stages one mode or target for many rows. Save sends one request per changed row concurrently; rows that fail stay staged with an inline error (`csrf`, `mode_not_saved`). Choosing inherit on a row without an override just clears its draft.
 - Actions can be edited only in `triage`. Actions that write issues need GitHub `issues: write`; without it the switch is disabled and links to the affected installation's `permissions_url`.
 - `problems[]` are shown on the row. `digest` shows pending events and the next digest time.

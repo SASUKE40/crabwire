@@ -38,7 +38,7 @@ const waiting = (rows) => table([t("name"), t("tokens.for"), t("tokens.asked"), 
 })));
 
 const stored = (rows) => table([t("name"), t("tokens.for"), t("tokens.added"), t("tokens.scopes"), ""], rows.map((row) => ({
-  key: row.id, cells: [
+  key: `${row.id}\n${row.routine_block ?? ""}`, cells: [
     label(row), row.used_by.join(", "), [who(row.added_by, row), " ", time(row.added_at)],
     row.revoke_id && (row.memory_scopes ?? []).map((scope) =>
       h("span", { class: "chip", key: scope }, scope, h("button", {

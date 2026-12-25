@@ -61,9 +61,6 @@ pub fn gate(app: &SharedApp, parts: &Parts) -> Result<Caller, Response> {
     let path = if is_mcp(parts.uri.path()) { "/mcp" } else { parts.uri.path() };
     let ip = parts.extensions.get::<ClientIp>().map_or(super::NO_PEER, |c| c.0);
     let origin = parts.extensions.get::<Origin>();
-    if let Some(wait) = app.guard.limiter.full(BUCKET, &label(ip)) {
-        return Err(slow_down(app, BUCKET, ip, path, wait));
-    }
     let text = match credential(&parts.headers) {
         Credential::Missing => {
             if app.guard.limiter.hit("missing bearer audit", &label(ip)).is_ok() {
@@ -84,7 +81,8 @@ pub fn gate(app: &SharedApp, parts: &Parts) -> Result<Caller, Response> {
             }
         }
     };
-    app.guard.limiter.add(BUCKET, &label(ip));
+    // Only now: clients that share an address must not lock each other out.
+    app.guard.limiter.hit(BUCKET, &label(ip)).map_err(|wait| slow_down(app, BUCKET, ip, path, wait))?;
     let action = if text.starts_with("cwd_") { "companion_refused" } else { "auth_failure" };
     audit_refusal(app, ip, action, path, &shape(&text, &parts.headers));
     Err(refuse(
