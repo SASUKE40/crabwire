@@ -80,7 +80,7 @@ fn block_rows() {
 #[test]
 fn setup_lists_missing_variables() {
     let mut cfg = test_config(json!({"blocks": {
-        "slack": {"workspaces": {"w": {"identities": {"bot": {"token_env": "MY_TOKEN"}}}}}, "github": {},
+        "slack": {"workspaces": {"w": {"team_id": "T0001", "identities": {"bot": {"token_env": "MY_TOKEN"}}}}}, "github": {},
     }}));
     cfg.missing_env.insert("grok-routine".into(), vec!["GROK_ROUTINE_URL".into()]);
     cfg.env.insert("GITHUB_WEBHOOK_SECRET".into(), "s".into());
