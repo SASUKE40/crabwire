@@ -1,0 +1,27 @@
+{
+  "name": "orca",
+  "linux_executable": "orca-ide",
+  "caller_env": "ORCA_TERMINAL_HANDLE",
+  "caller_error": "Start the companion in a terminal of Orca.",
+  "environment": ["ORCA_ENVIRONMENT"],
+  "available": {"argv": ["orca", "status", "--json"], "expect": {"ok": true}},
+  "list": {
+    "argv": ["orca", "terminal", "list", "--json"],
+    "expect": {"ok": true},
+    "sessions": "result.terminals", "id": "handle", "name": "title", "dir": "worktreePath"
+  },
+  "send": {
+    "argv": [
+      "orca", "orchestration", "send", "--to", "{session}", "--subject", "Message from crabwire", "--body-file", "-", "--json"
+    ],
+    "stdin": "text", "expect": {"ok": true}, "receipt": "result.message.id", "timeout": 10
+  },
+  "read": {
+    "argv": ["orca", "orchestration", "inbox", "--full", "--json"],
+    "expect": {"ok": true}, "timeout": 5,
+    "reply": {
+      "items": "result.messages", "text": "body",
+      "match": {"thread_id": "{receipt}", "from_handle": "{session}"}
+    }
+  }
+}

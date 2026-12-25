@@ -1,0 +1,30 @@
+{
+  "name": "paseo",
+  "caller_env": "PASEO_AGENT_ID",
+  "environment": ["PASEO_HOME", "PASEO_HOST"],
+  "available": {"argv": ["paseo", "--version"]},
+  "list": {
+    "argv": ["paseo", "ls", "--global", "--json"],
+    "id": "id", "name": "name", "dir": "cwd", "state": "status",
+    "states": {"idle": "idle", "initializing": "working", "running": "working", "error": "unknown", "closed": "ended"}
+  },
+  "send": {
+    "argv": ["paseo", "send", "--behavior", "queue", "--no-wait", "--", "{session}", "{text}"],
+    "timeout": 10
+  },
+  "without_caller": {
+    "send": {"argv": ["paseo", "send", "--no-wait", "--", "{session}", "{text}"], "timeout": 10}
+  },
+  "wait": {
+    "argv": ["paseo", "wait", "{session}", "--timeout", "3", "--json"],
+    "expect": {"status": "idle"}, "timeout": 5
+  },
+  "read": {
+    "argv": ["paseo", "logs", "{session}", "--tail", "200", "--json"],
+    "timeout": 5,
+    "reply": {
+      "items": "items", "text": "text", "match": {"type": "assistant_message"},
+      "after": {"type": "user_message", "text": "{text}"}, "until": {"type": "user_message"}
+    }
+  }
+}

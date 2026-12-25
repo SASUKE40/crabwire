@@ -1,0 +1,19 @@
+{
+  "name": "traycer",
+  "caller_env": "TRAYCER_AGENT_ID",
+  "caller_error": "Start the companion from an agent of Traycer.",
+  "environment": ["TRAYCER_EPIC_ID"],
+  "available": {"argv": ["traycer", "--version"]},
+  "list": {
+    "argv": ["traycer", "agent", "list", "--live", "--json", "--no-progress"],
+    "expect": {"status": "ok"},
+    "sessions": "data.agents", "id": "id", "name": "name"
+  },
+  "send": {
+    "argv": [
+      "traycer", "agent", "send", {"option": "--to", "value": "{session}"}, {"option": "--message", "value": "{text}"},
+      "--json", "--no-progress"
+    ],
+    "expect": {"status": "ok"}, "timeout": 10
+  }
+}

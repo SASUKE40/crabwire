@@ -1,0 +1,12 @@
+{
+  "name": "cmux",
+  "caller_env": "CMUX_SURFACE_ID",
+  "caller_error": "Start the companion in a terminal of cmux, or approve its API.",
+  "environment": ["CMUX_SOCKET_PATH", "CMUX_SOCKET_PASSWORD", "CMUX_WORKSPACE_ID"],
+  "available": {"argv": ["cmux", "ping"]},
+  "list": {
+    "argv": ["cmux", "--id-format", "uuids", "list-panels", "--json"],
+    "sessions": "surfaces", "id": "id", "name": "title", "where": {"type": "terminal"}
+  },
+  "send": {"argv": ["cmux", "paste", "--surface", "{session}", "--submit"], "stdin": "text", "timeout": 10}
+}

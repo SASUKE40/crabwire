@@ -1,0 +1,23 @@
+{
+  "name": "maestro",
+  "available": {"argv": ["maestro-cli", "--version"]},
+  "list": {
+    "argv": ["maestro-cli", "session", "list", "--json"],
+    "expect": {"success": true},
+    "sessions": "sessions", "id": "tabId", "name": "name", "state": "state",
+    "states": {"idle": "idle", "busy": "working"},
+    "bind": {"agent": "agentId"}
+  },
+  "send": {
+    "argv": ["maestro-cli", "dispatch", "--tab", "{session}", "--queue", "--", "{agent}", "{text}"],
+    "expect": {"success": true}, "timeout": 10
+  },
+  "read": {
+    "argv": ["maestro-cli", "session", "show", "--tail", "50", "--json", "{session}"],
+    "expect": {"success": true}, "timeout": 5,
+    "reply": {
+      "items": "messages", "text": "content", "match": {"role": "assistant"},
+      "after": {"role": "user", "content": "{text}"}, "until": {"role": "user"}
+    }
+  }
+}

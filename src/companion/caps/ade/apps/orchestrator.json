@@ -1,0 +1,26 @@
+{
+  "name": "orchestrator",
+  "caller_env": "AO_SESSION_ID",
+  "available": {"argv": ["ao", "--version"]},
+  "list": {
+    "argv": ["ao", "session", "ls", "--json"],
+    "sessions": "sessions", "id": "id", "name": "displayName", "state": "activity.state",
+    "states": {
+      "idle": "idle", "active": "working", "working": "working", "waiting_input": "blocked", "blocked": "blocked",
+      "exited": "ended"
+    }
+  },
+  "send": {
+    "argv": ["ao", "send", {"option": "--session", "value": "{session}"}, {"option": "--message", "value": "{text}"}],
+    "timeout": 10
+  },
+  "wait": {"argv": ["ao", "session", "wait", "{session}"], "timeout": 5},
+  "read": {
+    "argv": ["ao", "session", "get", "{session}", "--transcript", "200", "--json"],
+    "timeout": 5,
+    "reply": {
+      "items": "transcript", "text": "text", "match": {"role": "assistant"},
+      "after": {"role": "user", "text": "{text}"}, "until": {"role": "user"}
+    }
+  }
+}

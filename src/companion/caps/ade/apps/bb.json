@@ -1,0 +1,12 @@
+{
+  "name": "bb",
+  "caller_env": "BB_TERMINAL_SESSION_ID",
+  "caller_error": "Start the companion in a terminal of bb.",
+  "available": {"argv": ["bb", "--version"]},
+  "list": {
+    "argv": ["bb", "thread", "list", "--json"],
+    "sessions": "threads", "id": "id", "name": "title", "dir": "path", "state": "status",
+    "states": {"idle": "idle", "running": "working", "waiting": "blocked", "done": "done"}
+  },
+  "send": {"argv": ["bb", "thread", "tell", "--mode", "queue", "{session}"], "stdin": "text", "timeout": 10}
+}

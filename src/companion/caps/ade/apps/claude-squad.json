@@ -1,0 +1,24 @@
+{
+  "name": "claude-squad",
+  "environment": ["TMUX_TMPDIR"],
+  "available": {"argv": ["tmux", "list-sessions"]},
+  "list": {
+    "argv": [
+      "tmux", "list-panes", "-a", "-f", "#{&&:#{m:claudesquad_*,#{session_name}},#{pane_active}}", "-F",
+      "{\"id\":\"#{session_name}\",\"pane\":\"#{pane_id}\",\"dir\":\"#{pane_current_path}\"}"
+    ],
+    "output": "lines", "id": "id", "name": "id", "dir": "dir", "bind": {"pane": "pane"}
+  },
+  "check": {
+    "argv": ["tmux", "display-message", "-p", "-t", "{pane}", "{\"dead\":\"#{pane_dead}\",\"mode\":\"#{pane_in_mode}\"}"],
+    "expect": {"dead": "0", "mode": "0"}
+  },
+  "send": {
+    "argv": [
+      "tmux", "load-buffer", "-b", "crabwire-claude-squad", "-", ";",
+      "paste-buffer", "-d", "-p", "-b", "crabwire-claude-squad", "-t", "{session}", ";",
+      "send-keys", "-t", "{pane}", "Enter"
+    ],
+    "stdin": "text"
+  }
+}

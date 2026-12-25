@@ -66,6 +66,7 @@ shlex = "1"
 unicode-normalization = "0.1"
 
 [dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
 tempfile = "3"
 
 [profile.dev]
