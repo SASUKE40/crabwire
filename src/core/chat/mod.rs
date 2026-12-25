@@ -34,8 +34,8 @@ pub use config::{
 };
 pub use directory::{Directory, Match, display, slug_of};
 pub use ledger::{
-    Post, active_chats, allow_post, count_drop, count_turn, drops, find_post, last_post, paused, record_post,
-    rename_target, resume, speaker, thread_key, thread_target, within_rate,
+    Post, active_chats, allow_post, count_drop, count_turn, drops, find_post, last_post, record_post, rename_target,
+    speaker, thread_key, thread_target, turn_key, within_rate,
 };
 pub use listing::{MainFilter, has_direct_messages, mains, places};
 pub use relay::{post, relay, reply_ref};

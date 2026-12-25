@@ -101,6 +101,8 @@ pub(in crate::core) struct View {
     pub handles: Option<Vec<String>>,
     pub project: Option<String>,
     pub block: Option<String>,
+    /// Without context and Watch digests.
+    pub news: bool,
     /// `None` when unlimited.
     pub scopes: Option<Vec<String>>,
     pub since: Option<i64>,
@@ -148,6 +150,7 @@ fn select(c: &Connection, v: &View) -> Result<Vec<Item>> {
              AND (?8 IS NULL OR coalesce('project:'||i.project, 'general') IN (SELECT value FROM json_each(?8)))
              AND (?9 OR i.cursor > coalesce((SELECT p.cursor FROM inbox_positions p
                   WHERE p.reader=?10 AND p.kind='item' AND p.handle=i.handle), 0))
+             AND (NOT ?12 OR i.kind NOT IN ('context', '{DIGEST}'))
              AND {NOT_ARCHIVED}
          ORDER BY i.cursor LIMIT ?11"
     ))?;
@@ -164,6 +167,7 @@ fn select(c: &Connection, v: &View) -> Result<Vec<Item>> {
             v.since.is_some(),
             v.reader(),
             v.limit,
+            v.news,
         ],
         row,
     )?;
@@ -306,13 +310,14 @@ pub(super) fn count_unread(app: &SharedApp, agent: &str) -> Result<u64> {
     })
 }
 
-/// Mailbox messages their agent has neither read nor been handed since `before`.
+/// Mailbox messages their agent has neither read, been handed nor answered since `before`.
 pub(in crate::core) fn not_picked_up(app: &SharedApp, before: f64) -> Result<Vec<Item>> {
     app.store.with(|c| {
         let mut q = c.prepare_cached(&format!(
             "SELECT {COLUMNS} FROM inbox_items i JOIN conversations v ON v.handle=i.handle
              WHERE i.kind='message' AND i.destination='mailbox' AND i.at<?1 AND i.owner<>'owner'
-                 AND i.owner NOT LIKE 'block:%' AND v.status='delivered' AND v.archived=0 AND {UNREAD}
+                 AND i.owner NOT LIKE 'block:%' AND v.status IN ('delivered', 'working') AND v.archived=0 AND {UNREAD}
+                 AND NOT EXISTS (SELECT 1 FROM inbox_items a WHERE a.in_reply_to=i.handle AND a.cursor>i.cursor)
                  AND NOT EXISTS (SELECT 1 FROM inbox_receipts r WHERE r.cursor=i.cursor)
              ORDER BY i.cursor"
         ))?;

@@ -611,21 +611,31 @@ fn window_text(app: &SharedApp, agent: &str) -> String {
 
 // ---- Activity ----
 
+/// Seconds after its last call for which an agent counts as active.
+pub const ACTIVE_S: f64 = 1800.0;
+
 /// Notes a successful call by an agent holding an owner-trusted credential (`agent:owner` resolution uses it).
+/// An agent that was silent for a while may now take messages that wait for the owner.
 pub fn note_active(app: &SharedApp, who: &Caller) {
     let trusted = who.agent != "owner" && holds_owner_access(app, who).unwrap_or(false);
     if !trusted {
         return;
     }
-    let saved = app.store.with(|c| {
-        Ok(c.execute(
+    let now = util::now();
+    let saved = app.store.tx(|c| {
+        let recent = "SELECT EXISTS (SELECT 1 FROM agent_activity WHERE agent=?1 AND at>=?2)";
+        let was_active: bool = c.query_row(recent, params![who.agent, now - ACTIVE_S], |r| r.get(0))?;
+        c.execute(
             "INSERT INTO agent_activity VALUES (?1,?2,?3,?4) ON CONFLICT(agent) DO UPDATE SET
                auth=excluded.auth, client_id=excluded.client_id, at=excluded.at",
-            params![who.agent, who.auth.as_str(), who.client_id, util::now()],
-        )?)
+            params![who.agent, who.auth.as_str(), who.client_id, now],
+        )?;
+        Ok(was_active)
     });
-    if let Err(e) = saved {
-        tracing::error!(agent = who.agent, "could not note activity: {e}");
+    match saved {
+        Ok(true) => {}
+        Ok(false) => app.bus.emit(Event::Changed { topic: "connections" }),
+        Err(e) => tracing::error!(agent = who.agent, "could not note activity: {e}"),
     }
 }
 

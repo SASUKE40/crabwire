@@ -393,7 +393,7 @@ pub(super) fn mail(
     out: &Outgoing,
     project: Option<String>,
 ) -> Result<messaging::Mail> {
-    let text = unframed(&out.text);
+    let (text, extra) = messaging::unpack(out);
     let first = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
     Ok(messaging::Mail {
         to: agent.into(),
@@ -406,8 +406,8 @@ pub(super) fn mail(
         sender: who.agent.clone(),
         origin: conversations::get(app, &out.handle)?.map(|c| c.origin).unwrap_or_default(),
         handle: Some(out.handle.clone()),
-        files: out.files.clone(),
-        extra: Default::default(),
+        files: vec![],
+        extra,
     })
 }
 
@@ -443,16 +443,6 @@ fn provenance(app: &SharedApp, who: &Caller, handle: &str) -> Result<Provenance>
             from,
         },
     ))
-}
-
-/// The mailbox frames text when it is read, so the frame of a direct prompt comes off; a file note after it stays.
-pub(super) fn unframed(message: &str) -> String {
-    let body = text::unframe(message);
-    if body.len() == message.len() {
-        return message.into();
-    }
-    let rest = message.rsplit_once(text::FOOTER).map_or("", |(_, rest)| rest);
-    format!("{body}{rest}")
 }
 
 async fn wake(app: &SharedApp, wake: Wake) -> Value {

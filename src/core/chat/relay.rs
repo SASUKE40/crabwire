@@ -154,7 +154,9 @@ impl Relay<'_> {
             let name = out.persona.as_ref().map(|p| p.name.clone()).unwrap_or_default();
             out.text = format!("Reply from {name} to a message in a shared channel\n\n{}", out.text);
             out = Outbound { channel: direct, thread: None, root: None, reply_to: None, data: Value::Null, ..out };
-        } else if !ledger::count_turn(self.app, &[self.block, space, channel, root].join(":"))? {
+        } else if !self.is_counted(from)?
+            && !ledger::count_turn(self.app, &ledger::turn_key([self.block, space, channel, root]))?
+        {
             return Err(ledger::paused_error(self.handle().as_deref().unwrap_or("This thread")));
         }
         let sent = publish(self.app, self.transport, &settings, out).await?;
@@ -165,6 +167,13 @@ impl Relay<'_> {
             audit::record(self.app, audit::Entry { conversation: self.handle(), ..entry });
         }
         Ok(sent)
+    }
+
+    /// Messaging counts what the recipient of a mailbox message answers, but not the answers of blocks, nor those that
+    /// come back from where the message was handed on.
+    fn is_counted(&self, from: &Value) -> Result<bool> {
+        let c = ports::conversation(self.app, self.at("handle"))?;
+        Ok(c.is_some_and(|c| c.is_mailbox() && from["agent"] == c.owner))
     }
 
     /// The target the conversation was sent to; for one that is gone, the agent that answered.
@@ -288,7 +297,7 @@ pub async fn post(app: &SharedApp, block: &str, who: &Caller, args: Value) -> Re
         return Err(Error::rate_limited(format!("{block} reached its daily_cap of {cap} posts.")));
     }
     if let Some(root) = &thread
-        && !ledger::count_turn(app, &[block, space, channel, root].join(":"))?
+        && !ledger::count_turn(app, &ledger::turn_key([block, space, channel, root]))?
     {
         return Err(ledger::paused_error("This thread"));
     }

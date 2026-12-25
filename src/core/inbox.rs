@@ -83,16 +83,18 @@ pub fn after(app: &SharedApp, who: &Caller, after: i64, limit: u32) -> Result<Ve
     let view = View { since: Some(after), digests: false, ..View::mailbox(who, limit) };
     Ok(items::list(app, &view)?.iter().map(Item::view).collect())
 }
-/// As `after`, for one conversation and everything linked to it, or for the whole mailbox.
+/// As `after`, for one conversation and everything linked to it, or for the whole mailbox. `news` leaves out context
+/// and Watch digests; it is what a stream sends.
 pub(crate) fn push_view(
     app: &SharedApp,
     who: &Caller,
     after: i64,
     limit: u32,
     conversation: Option<&str>,
+    news: bool,
 ) -> Result<Vec<Value>> {
     let handles = conversation.map(|h| conversations::linked(app, h)).transpose()?;
-    let view = View { since: Some(after), digests: false, handles, ..View::mailbox(who, limit) };
+    let view = View { since: Some(after), digests: false, handles, news, ..View::mailbox(who, limit) };
     Ok(hand_over(app, who, &items::list(app, &view)?))
 }
 /// Newest cursor in a mailbox, 0 when empty.
@@ -191,6 +193,8 @@ struct Filter {
     conversation: Option<Conversation>,
     project: Option<String>,
     block: Option<String>,
+    /// Only the conversation itself and its answers, not what is linked to it.
+    alone: bool,
 }
 
 impl Filter {
@@ -209,7 +213,7 @@ impl Filter {
             return Err(Error::forbidden("This key has no access to that project."));
         }
         let block = block.map(|b| if b == "agent" { conversations::MAILBOX.to_string() } else { b });
-        Ok(Self { conversation, project, block })
+        Ok(Self { conversation, project, block, alone: false })
     }
 
     fn view(&self, app: &SharedApp, who: &Caller, limit: u32) -> Result<View> {
@@ -219,7 +223,10 @@ impl Filter {
         if let Some(c) = &self.conversation {
             view.oversight = !c.is_participant(&who.agent);
             view.digests = false;
-            view.handles = Some(conversations::linked(app, &c.handle)?);
+            view.handles = Some(match self.alone {
+                true => vec![c.handle.clone()],
+                false => conversations::linked(app, &c.handle)?,
+            });
             view.conversation = Some(c.handle.clone());
         }
         Ok(view)
@@ -294,9 +301,9 @@ async fn long_poll(app: &SharedApp, who: &Caller, filter: &Filter, timeout_s: f6
     }
 }
 
-/// Long poll shared by `wait` and `send(wait_s)`.
-pub async fn wait_for(app: &SharedApp, who: &Caller, conversation: Option<&str>, timeout_s: f64) -> Result<Value> {
-    let filter = Filter::new(app, who, conversation, None, None)?;
+/// Waits for the first answer in a conversation, for `send(wait_s)`. A forwarded original is linked to it but no answer.
+pub async fn wait_for(app: &SharedApp, who: &Caller, conversation: &str, timeout_s: f64) -> Result<Value> {
+    let filter = Filter { alone: true, ..Filter::new(app, who, Some(conversation), None, None)? };
     Ok(long_poll(app, who, &filter, timeout_s).await?.json(app, who))
 }
 

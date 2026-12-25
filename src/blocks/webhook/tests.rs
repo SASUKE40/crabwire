@@ -342,6 +342,10 @@ async fn a_bearer_event_wakes_its_target() {
     assert!(text.contains(r#"{"type":"build.failed","n":1}"#) && text.contains("Webhook ci delivery d_"), "{text}");
     assert_eq!(text.matches("<<<crabwire-untrusted").count(), 1, "{text}");
     assert_ne!(woken["handle"], notes[0]["handle"]);
+    let reply = json!({"conversation": woken["handle"], "text": "fixed", "final": true});
+    messaging::call(&app, &agent("claude"), "reply", reply).await.unwrap();
+    let c = conversations::get(&app, woken["handle"].as_str().unwrap()).unwrap().unwrap();
+    assert_eq!(c.status, "answered");
 
     let seen = hook(&app, "ci");
     assert_eq!((seen.events, seen.refused, seen.last_event_at.is_some()), (2, 0, true));

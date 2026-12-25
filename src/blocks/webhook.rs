@@ -1,7 +1,7 @@
 //! Named webhooks of the owner (docs/spec/30-webhooks-github-routines.md section C): providers call incoming ones and
 //! their events reach an agent; agents send signed messages through outgoing ones.
 
-use super::{Block, Level, Manifest, Outgoing};
+use super::{Block, Level, Manifest, Outgoing, Reply};
 use crate::{Error, Result, app::SharedApp, config::BlockCfg, core::conversations, types::*};
 use axum::{Extension, Router, routing::post};
 use serde_json::{Value, json};
@@ -178,6 +178,10 @@ impl Block for Webhook {
             c.status = if result["ok"] == true { "delivered" } else { "failed" }.into();
         })?;
         Ok(result)
+    }
+
+    async fn relay(&self, _app: &SharedApp, _origin: &Value, _reply: Reply, _from: &Value) -> Result<Value> {
+        Ok(json!({"skipped": "a webhook takes no answers"}))
     }
 
     async fn call_tool(&self, app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<ToolOutput> {

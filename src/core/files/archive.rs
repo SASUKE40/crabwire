@@ -37,15 +37,20 @@ pub fn pack_tar(files: Vec<(String, SealedFile)>, out: SealedFile) -> io::Result
 }
 
 /// Hands every regular file to `store` with its checked path. The first problem ends the whole archive.
-pub fn unpack(mut file: SealedFile, store: impl FnMut(String, &mut dyn Read) -> Result<()>) -> Result<()> {
+/// `max_entries` counts folders too.
+pub fn unpack(
+    mut file: SealedFile,
+    max_entries: u64,
+    store: impl FnMut(String, &mut dyn Read) -> Result<()>,
+) -> Result<()> {
     let mut magic = [0; 4];
     file.rewind()?;
     let known = file.read_exact(&mut magic).is_ok();
     file.rewind()?;
     if known && [b"PK\x03\x04", b"PK\x05\x06"].contains(&&magic) {
-        unpack_zip(file, store)
+        unpack_zip(file, max_entries, store)
     } else {
-        unpack_tar(file, store)
+        unpack_tar(file, max_entries, store)
     }
 }
 
@@ -65,7 +70,17 @@ fn check_path(seen: &mut HashSet<String>, raw: &str) -> Result<String> {
     Ok(path)
 }
 
-fn unpack_zip(mut file: SealedFile, mut store: impl FnMut(String, &mut dyn Read) -> Result<()>) -> Result<()> {
+fn too_many(max_entries: u64) -> Error {
+    Error::new(413, "too_large", format!("The archive has over {max_entries} entries. Nothing was unpacked."))
+}
+
+fn unpack_zip(
+    mut file: SealedFile,
+    max_entries: u64,
+    mut store: impl FnMut(String, &mut dyn Read) -> Result<()>,
+) -> Result<()> {
+    check_zip64(&mut file, max_entries.max(u16::MAX.into()))?;
+    file.rewind()?;
     let directory = ZipArchive::new(&mut file).map_err(unreadable)?.central_directory_start();
     let listed = count_entries(&mut file, directory)?;
     file.rewind()?;
@@ -73,6 +88,9 @@ fn unpack_zip(mut file: SealedFile, mut store: impl FnMut(String, &mut dyn Read)
     // The reader keeps only one of several entries with the same name.
     if listed != zip.len() {
         return Err(Error::invalid("The archive lists a file twice. Nothing was unpacked."));
+    }
+    if zip.len() as u64 > max_entries {
+        return Err(too_many(max_entries));
     }
     let mut seen = HashSet::new();
     for i in 0..zip.len() {
@@ -94,6 +112,28 @@ fn unpack_zip(mut file: SealedFile, mut store: impl FnMut(String, &mut dyn Read)
     Ok(())
 }
 
+/// Refuses a zip64 end record that announces over `max` entries: the reader takes memory for all of them at once. It may
+/// fall back to an earlier end record, so every one in the file counts. Other archives end at 65535 entries.
+fn check_zip64(file: &mut SealedFile, max: u64) -> Result<()> {
+    const RECORD: usize = 40;
+    let number = |bytes: &[u8]| bytes.iter().rev().fold(0, |n, b| n << 8 | u64::from(*b));
+    let mut window = vec![];
+    let mut start = 0;
+    while file.take(1 << 20).read_to_end(&mut window)? > 0 {
+        for (i, record) in window.windows(RECORD).enumerate().filter(|(_, w)| w.starts_with(b"PK\x06\x06")) {
+            // A record that does not fit is no record, but compressed data that looks like its first bytes.
+            let end = number(&record[4..12]).saturating_add(start + i as u64 + 12);
+            if end <= file.len() && number(&record[32..40]) > max {
+                return Err(too_many(max));
+            }
+        }
+        let done = window.len().saturating_sub(RECORD - 1);
+        window.drain(..done);
+        start += done as u64;
+    }
+    Ok(())
+}
+
 /// Number of headers in the central directory.
 fn count_entries(file: &mut SealedFile, start: u64) -> io::Result<usize> {
     file.seek(SeekFrom::Start(start))?;
@@ -108,11 +148,18 @@ fn count_entries(file: &mut SealedFile, start: u64) -> io::Result<usize> {
     Ok(count)
 }
 
-fn unpack_tar(file: SealedFile, mut store: impl FnMut(String, &mut dyn Read) -> Result<()>) -> Result<()> {
+fn unpack_tar(
+    file: SealedFile,
+    max_entries: u64,
+    mut store: impl FnMut(String, &mut dyn Read) -> Result<()>,
+) -> Result<()> {
     let mut tar = tar::Archive::new(file);
     let mut seen = HashSet::new();
-    for entry in tar.entries().map_err(unreadable)? {
+    for (entry, before) in tar.entries().map_err(unreadable)?.zip(0..) {
         let mut entry = entry.map_err(unreadable)?;
+        if before >= max_entries {
+            return Err(too_many(max_entries));
+        }
         let kind = entry.header().entry_type();
         if kind.is_pax_global_extensions() {
             continue;

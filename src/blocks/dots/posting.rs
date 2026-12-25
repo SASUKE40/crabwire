@@ -8,7 +8,7 @@ use crate::{
     Error, Result,
     app::SharedApp,
     blocks::Outgoing,
-    core::{agents, audit, chat, conversations},
+    core::{agents, audit, chat, conversations, messaging},
     types::*,
     util,
 };
@@ -71,7 +71,7 @@ impl Dots {
                 Trust::OwnerAgent => s.agents_as_owner,
                 _ => false,
             };
-        let raw = neutral(&routines::unframed(&out.text));
+        let raw = neutral(&messaging::unpack(&out).0);
         let text = match author.trust {
             Trust::Owner => without_name(&raw, dot).to_string(),
             Trust::OwnerAgent if as_owner => format!("[via crabwire from {}] {raw}", crate::text::field(&author.agent)),

@@ -12,8 +12,8 @@ use crate::{
     app::SharedApp,
     config::BlockCfg,
     core::{
-        audit, conversations,
-        messaging::{Inbound, Mail},
+        audit, conversations, inbox,
+        messaging::{Inbound, MAX_TEXT, Mail},
         modes::{self, Mode},
         wakes,
     },
@@ -322,7 +322,7 @@ impl<'a> Turn<'a> {
     }
 
     fn counts_turn(&self) -> Result<bool> {
-        ledger::count_turn(self.app, &self.thread_id().join(":"))
+        ledger::count_turn(self.app, &ledger::turn_key(self.thread_id()))
     }
 
     // ---- People other than the owner ----
@@ -773,7 +773,8 @@ impl<'a> Turn<'a> {
 
     fn framed(&self, body: &str) -> String {
         let s = &self.sender;
-        text::frame(s.trust, &s.name, &s.id, &s.place, "", body)
+        let body: String = body.chars().take(MAX_TEXT).collect();
+        text::frame(s.trust, &s.name, &s.id, &s.place, "", &body)
     }
 
     fn subject(&self, body: &str) -> String {
@@ -835,14 +836,15 @@ impl<'a> Turn<'a> {
         event
     }
 
-    fn mail(&self, to: &str, kind: &str, body: &str, extra: Map<String, Value>, handle: Option<String>) -> Mail {
+    fn mail(&self, to: &str, kind: &str, body: &str, mut extra: Map<String, Value>, handle: Option<String>) -> Mail {
         let s = &self.sender;
+        extra.insert(inbox::FRAMED.into(), true.into());
         let hop = Provenance::hop(&s.id, &s.name, &s.block, s.trust);
         Mail {
             to: to.into(),
             subject: Some(self.subject(body)),
             title: compose::title(body),
-            text: body.into(),
+            text: self.framed(body),
             project: self.project.clone(),
             kind: kind.into(),
             provenance: Provenance { from: self.from(), trust: s.trust, requester: hop.clone(), chain: vec![hop] },
@@ -869,7 +871,7 @@ impl<'a> Turn<'a> {
             "actions": mode.map(|m| &m.actions), "project": project,
             "target": choice.typed.clone().unwrap_or_else(|| slug_of(&choice.target)),
             "target_address": choice.target.address, "target_name": super::persona_of(dir, &choice.target).name,
-            "scope": self.scope, "data": data,
+            "scope": self.scope, "data": data, "turn_key": ledger::turn_key(self.thread_id()),
         })
     }
 

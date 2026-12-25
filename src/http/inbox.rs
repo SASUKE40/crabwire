@@ -26,7 +26,10 @@ use futures::{Stream, stream};
 use serde_json::{Value, json};
 use std::{collections::HashMap, collections::VecDeque, convert::Infallible, time::Duration};
 use tokio::{
-    sync::broadcast::{Receiver, error::RecvError},
+    sync::broadcast::{
+        Receiver,
+        error::{RecvError, TryRecvError},
+    },
     time::Instant,
 };
 
@@ -104,7 +107,7 @@ async fn long_poll(app: &SharedApp, who: Caller, params: &Params, headers: &Head
         {
             return Ok(json!({"items": [], "cursor": after, "timed_out": false, "handle_status": "cancelled"}));
         }
-        let items = inbox::push_view(app, &who, after, POLL_ITEMS, conversation)?;
+        let items = inbox::push_view(app, &who, after, POLL_ITEMS, conversation, false)?;
         if let Some(last) = items.last().and_then(|i| i["cursor"].as_i64()) {
             for c in items.iter().filter_map(|i| i["cursor"].as_i64()) {
                 inbox::receipt(app, c, "poll");
@@ -133,6 +136,8 @@ struct Feed {
     token: Option<String>,
     news: Receiver<Bus>,
     cursor: i64,
+    /// Cursor of the last item that went out.
+    sent: i64,
     /// Items read from the store and not sent yet.
     ready: VecDeque<Value>,
     greeted: bool,
@@ -160,8 +165,10 @@ impl Feed {
         if leased {
             limit_to_project(&mut who);
         }
+        let cursor = start(app, &who, params, headers)?;
         Ok(Self {
-            cursor: start(app, &who, params, headers)?,
+            cursor,
+            sent: cursor,
             _reading: Presence::reading(app, &who.agent),
             app: app.clone(),
             who,
@@ -188,8 +195,18 @@ impl Feed {
             return Some(Event::default().retry(Duration::from_secs(3)).event("ready").data(data.to_string()));
         }
         loop {
+            // A revoked key must not get what was read before, so news comes first.
+            loop {
+                match self.news.try_recv() {
+                    Ok(news) => self.heed(Ok(news))?,
+                    Err(TryRecvError::Lagged(n)) => self.heed(Err(RecvError::Lagged(n)))?,
+                    Err(TryRecvError::Closed) => return None,
+                    Err(TryRecvError::Empty) => break,
+                }
+            }
             if let Some(item) = self.ready.pop_front() {
                 let cursor = item["cursor"].as_i64()?;
+                self.sent = cursor;
                 inbox::receipt(&self.app, cursor, "sse");
                 self.beat = Instant::now() + self.pause;
                 return Some(Event::default().id(cursor.to_string()).event("item").data(item.to_string()));
@@ -199,14 +216,7 @@ impl Feed {
                 continue;
             }
             match tokio::time::timeout_at(self.beat, self.news.recv()).await {
-                Ok(Ok(Bus::Item { owner, .. })) => self.stale = owner == self.who.agent,
-                Ok(Ok(Bus::Access { agent })) if agent == self.who.agent => self.recheck()?,
-                Ok(Err(RecvError::Lagged(_))) => {
-                    self.recheck()?;
-                    self.stale = true;
-                }
-                Ok(Ok(Bus::Reload)) | Ok(Err(RecvError::Closed)) => return None,
-                Ok(Ok(_)) => {}
+                Ok(news) => self.heed(news)?,
                 Err(_) => {
                     self.recheck()?;
                     self.beat = Instant::now() + self.pause;
@@ -216,13 +226,28 @@ impl Feed {
         }
     }
 
+    /// `None` when the stream must end.
+    fn heed(&mut self, news: std::result::Result<Bus, RecvError>) -> Option<()> {
+        match news {
+            Ok(Bus::Item { owner, .. }) => self.stale |= owner == self.who.agent,
+            Ok(Bus::Access { agent }) if agent == self.who.agent => self.recheck()?,
+            Err(RecvError::Lagged(_)) => {
+                self.recheck()?;
+                self.stale = true;
+            }
+            Ok(Bus::Reload) | Err(RecvError::Closed) => return None,
+            Ok(_) => {}
+        }
+        Some(())
+    }
+
     fn read(&mut self) -> Result<()> {
-        let items = inbox::push_view(&self.app, &self.who, self.cursor, POLL_ITEMS, None)?;
+        let items = inbox::push_view(&self.app, &self.who, self.cursor, POLL_ITEMS, None, true)?;
         self.stale = items.len() == POLL_ITEMS as usize;
         if let Some(last) = items.last().and_then(|i| i["cursor"].as_i64()) {
             self.cursor = last;
         }
-        self.ready = items.into_iter().filter(|i| i["kind"] != "context" && i["kind"] != "watch_digest").collect();
+        self.ready = items.into();
         Ok(())
     }
 
@@ -238,12 +263,19 @@ impl Feed {
         };
         let own = HashMap::from([("agent".to_string(), self.who.agent.clone())]);
         let project = self.who.project.take();
+        let scopes = self.who.limits.scopes.take();
         self.who = reader(now, &own).ok()?;
         if self.channel.is_some() {
             if self.who.project != project {
                 return None;
             }
             limit_to_project(&mut self.who);
+        }
+        if self.who.limits.scopes != scopes {
+            // What was read under the old scopes is chosen again.
+            self.ready.clear();
+            self.cursor = self.sent;
+            self.stale = true;
         }
         Some(())
     }
@@ -257,7 +289,11 @@ fn limit_to_project(who: &mut Caller) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{app::App, config::test_config, core::inbox::NewItem};
+    use crate::{
+        app::App,
+        config::test_config,
+        core::{inbox::NewItem, projects},
+    };
     use futures::StreamExt;
 
     fn app() -> SharedApp {
@@ -355,6 +391,49 @@ mod tests {
         frame(&mut revoked).await;
         app.bus.emit(Bus::Access { agent: "codex".into() });
         assert!(revoked.next().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_backlog_ends_with_the_access() {
+        let app = app();
+        push(&app, "codex", "message", None);
+        let feed = Feed::open(&app, caller("codex"), &params(&[("after", "0")]), &HeaderMap::new(), None).unwrap();
+        let mut s = Box::pin(Feed { token: Some("crabwire_gone".into()), ..feed }.stream());
+        frame(&mut s).await;
+        app.bus.emit(Bus::Access { agent: "codex".into() });
+        assert!(s.next().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn narrower_scopes_apply_to_what_was_read_already() {
+        let app = app();
+        push(&app, "codex", "message", None);
+        push(&app, "codex", "message", None);
+        let atlas = push(&app, "codex", "message", Some("atlas"));
+        let feed = Feed::open(&app, caller("codex"), &params(&[("after", "0")]), &HeaderMap::new(), None).unwrap();
+        let mut s = Box::pin(Feed { token: Some("codex-key-0123456789-0123456789".into()), ..feed }.stream());
+        frame(&mut s).await;
+        assert!(frame(&mut s).await.starts_with("id: 1\n"));
+        projects::create(&app, &Caller::system("console"), "atlas", "Atlas", "", json!({}), false).unwrap();
+        let scopes = json!({"scopes": ["project:atlas"]});
+        access::change(&app, &Caller::system("console"), "codex", scopes.as_object().unwrap()).unwrap();
+        assert!(frame(&mut s).await.starts_with(&format!("id: {atlas}\n")));
+    }
+
+    #[tokio::test]
+    async fn what_a_stream_leaves_out_does_not_count_as_read() {
+        let app = app();
+        for _ in 0..=POLL_ITEMS {
+            let body = json!({"text": "hi", "trust": "external"}).as_object().cloned().unwrap();
+            let (owner, kind) = ("codex".into(), "context".into());
+            inbox::push(&app, NewItem { owner, kind, body, ..Default::default() }).unwrap();
+        }
+        let cursor = push(&app, "codex", "message", None);
+        let feed = Feed::open(&app, caller("codex"), &params(&[("after", "0")]), &HeaderMap::new(), None);
+        let mut s = Box::pin(feed.unwrap().stream());
+        frame(&mut s).await;
+        assert!(frame(&mut s).await.starts_with(&format!("id: {cursor}\n")));
+        assert!(!access::in_third_party_window(&app, "codex"));
     }
 
     #[tokio::test]

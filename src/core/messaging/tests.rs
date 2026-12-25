@@ -4,10 +4,15 @@ use super::{
 };
 use crate::{
     app::App,
-    config::test_config,
-    core::{audit, inbox, targets::Address},
+    blocks::{Block, Manifest, Outgoing},
+    config::{BlockCfg, test_config},
+    core::{access, audit, files, inbox, projects, routes, targets::Address},
 };
 use serde_json::json;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
 fn app_with(cfg: Value) -> SharedApp {
     App::for_tests(test_config(cfg))
@@ -128,7 +133,7 @@ async fn a_message_and_its_answers() {
     let tail = run(&app, "claude", "result", json!({"conversation": h, "tail": 1})).await.unwrap();
     assert_eq!((&tail["final"]["text"], &tail["replies"][0]["text"]), (&json!("done"), &json!("one more thing")));
 
-    let waited = inbox::wait_for(&app, &agent("claude"), Some(h), 0.0).await.unwrap();
+    let waited = inbox::wait_for(&app, &agent("claude"), h, 0.0).await.unwrap();
     let got = &waited["items"][1];
     assert_eq!((&got["in_reply_to"], &got["final"]), (&json!(h), &json!(true)));
     assert_eq!((&got["requester"]["id"], got["chain"].as_array().unwrap().len()), (&json!("claude"), 2));
@@ -492,4 +497,301 @@ fn deliver_keeps_extras_and_reuses_handles() {
     assert_eq!((items.len(), &items[1]["subject"], &items[1]["note"]), (2, &json!("Build"), &json!("n")));
     let other = Mail { to: "grok".into(), ..m("c", Some(handle)) };
     assert!(deliver(&app, other).is_err(), "a handle belongs to one mailbox");
+}
+
+/// Keeps the text of the last answer, and puts work into a mailbox as the routine blocks do.
+struct Desk(BlockCfg, Mutex<String>);
+
+#[async_trait::async_trait]
+impl Block for Desk {
+    fn cfg(&self) -> &BlockCfg {
+        &self.0
+    }
+    fn manifest(&self) -> Manifest {
+        Manifest::default()
+    }
+    async fn send(&self, app: &SharedApp, who: &Caller, out: Outgoing) -> Result<Value> {
+        if out.kind != "mail" {
+            return Ok(json!({"delivered": true}));
+        }
+        let (text, extra) = unpack(&out);
+        let mail = Mail {
+            to: "grok".into(),
+            subject: None,
+            title: None,
+            text,
+            project: None,
+            kind: "message".into(),
+            provenance: Provenance::of(who),
+            sender: who.agent.clone(),
+            origin: Value::Null,
+            handle: Some(out.handle.clone()),
+            files: vec![],
+            extra,
+        };
+        deliver(app, mail)
+    }
+    async fn reply(&self, _: &SharedApp, _: &Caller, _: &str, reply: crate::blocks::Reply) -> Result<Value> {
+        *self.1.lock().unwrap() = reply.text;
+        Ok(json!({"delivered": true}))
+    }
+}
+
+fn app_with_desk() -> (SharedApp, Arc<Desk>) {
+    let cfg = BlockCfg { name: "desk".into(), kind: "desk".into(), raw: json!({}) };
+    let desk = Arc::new(Desk(cfg, Mutex::default()));
+    (App::with_only(test_config(json!({})), BTreeMap::from([("desk".into(), desk.clone() as Arc<dyn Block>)])), desk)
+}
+fn desk(kind: &str) -> Destination {
+    Destination::explicit(Address::Block { block: "desk".into(), kind: kind.into(), id: "d1".into() })
+}
+fn turns_of(app: &SharedApp, root: &str) -> i64 {
+    let sql = "SELECT coalesce(max(turns), 0) FROM turn_counts WHERE root=?1";
+    app.store.with(|c| Ok(c.query_row(sql, [root], |r| r.get(0))?)).unwrap()
+}
+fn limit(app: &SharedApp, name: &str, patch: Value) {
+    access::change(app, &Caller::system("console"), name, patch.as_object().unwrap()).unwrap();
+}
+async fn to_owner(app: &SharedApp, from: &str, text: &str) -> Sent {
+    let who = agent(from);
+    sending::dispatch(app, &who, Destination::explicit(Address::Owner), draft(app, &who, text)).await.unwrap()
+}
+
+#[tokio::test]
+async fn limits_set_in_the_console_decide_who_gets_mail() {
+    let app = app();
+    routes::set(&app, &Caller::system("console"), json!({"target": "agent:codex", "agent": "owner"})).unwrap();
+    assert_eq!(to_owner(&app, "claude", "one").await.result["to"], "agent:codex");
+    projects::create(&app, &Caller::system("console"), "atlas", "Atlas", "", json!({}), false).unwrap();
+    limit(&app, "codex", json!({"scopes": ["project:atlas"]}));
+    assert_eq!(to_owner(&app, "claude", "two").await.result["status"], mail::PENDING);
+    limit(&app, "codex", json!({"scopes": null, "tools": ["send"]}));
+    assert_eq!(to_owner(&app, "claude", "three").await.result["status"], mail::PENDING);
+    let e = run(&app, "claude", "send", json!({"task": "x", "to": "codex"})).await.unwrap_err();
+    assert!(e.message.contains("can only send"), "{}", e.message);
+}
+
+#[tokio::test]
+async fn a_copied_answer_keeps_its_foreign_author() {
+    let app = app();
+    let first = post(&app, "claude", "codex", "x").await.handle;
+    let block = Conversation {
+        owner: "codex".into(),
+        destination: "capy".into(),
+        status: "working".into(),
+        root: Some(first.clone()),
+        forward_of: Some(first.clone()),
+        from: conversations::get(&app, &first).unwrap().unwrap().from,
+        ..Default::default()
+    };
+    let handle = conversations::create(&app, block).unwrap().handle;
+    let from = json!({"kind": "capy_thread", "title": "Fix retry"});
+    let trust = Some(Trust::External);
+    block_reply(&app, BlockReply { handle, text: "done".into(), final_: true, from, trust, ..Default::default() })
+        .await
+        .unwrap();
+    // Found without reading it, which would open the window for third-party text and refuse the forward by itself.
+    let sql = "SELECT handle FROM conversations WHERE in_reply_to=?1";
+    let copy: String = app.store.with(|c| Ok(c.query_row(sql, [&first], |r| r.get(0))?)).unwrap();
+    let from = conversations::get(&app, &copy).unwrap().unwrap().from;
+    assert_eq!(from["requester"]["id"], "claude");
+    assert_eq!(from["chain"].as_array().unwrap().last().unwrap()["trust"], "external", "{from}");
+    let e = run(&app, "claude", "send", json!({"task": "x", "to": "grok", "forward": copy})).await.unwrap_err();
+    assert!(e.message.contains("can only forward an owner-trust conversation"), "{}", e.message);
+}
+
+#[tokio::test]
+async fn work_that_a_block_puts_into_a_mailbox_counts_as_a_turn() {
+    let (app, _) = app_with_desk();
+    let who = agent("claude");
+    let first = sending::dispatch(&app, &who, desk("mail"), draft(&app, &who, "x")).await.unwrap().handle;
+    assert_eq!(turns_of(&app, &first), 1);
+    let direct = sending::dispatch(&app, &who, desk("thread"), draft(&app, &who, "x")).await.unwrap().handle;
+    assert_eq!(turns_of(&app, &direct), 0);
+
+    let mine = post(&app, "claude", "codex", "x").await.handle;
+    let codex = agent("codex");
+    let original = conversations::get(&app, &mine).unwrap();
+    let d = Draft { forwarded: original, ..draft(&app, &codex, "take over") };
+    sending::dispatch(&app, &codex, desk("thread"), d).await.unwrap();
+    assert_eq!(turns_of(&app, &mine), 2);
+}
+
+#[tokio::test]
+async fn files_of_block_work_are_noted_once_below_the_frame() {
+    let (app, _) = app_with_desk();
+    let who = agent("claude");
+    let files = files::prepare(&app, &who, &[json!({"name": "a.txt", "text": "hi"})]).unwrap();
+    let h = sending::dispatch(&app, &who, desk("mail"), Draft { files, ..draft(&app, &who, "look") }).await.unwrap();
+    let item = &inbox::after(&app, &agent("grok"), 0, 9).unwrap()[0];
+    let text = item["text"].as_str().unwrap();
+    assert!(text.starts_with("look\n\n[crabwire files: 1 attached") && text.contains(&h.handle), "{text}");
+    assert_eq!((text.matches("crabwire files:").count(), item["files"].is_null()), (1, false));
+}
+
+#[tokio::test]
+async fn answers_to_a_block_are_framed_and_carry_the_file_note() {
+    let (app, block) = app_with_desk();
+    let who = agent("claude");
+    let stranger = Provenance::hop("U1", "Eve", "slack", Trust::External);
+    let d = Draft { provenance: mail::authored(&app, &who, &[stranger]), ..draft(&app, &who, "x") };
+    let h = sending::dispatch(&app, &who, desk("thread"), d).await.unwrap().handle;
+    let input = json!({"conversation": h, "text": "y".repeat(20_001), "files": [{"name": "a.txt", "text": "hi"}]});
+    run(&app, "claude", "reply", input).await.unwrap();
+    let text = block.1.lock().unwrap().clone();
+    assert!(text.starts_with("[crabwire from "), "{}", crate::util::clip(&text, 80));
+    let longest = text.split(|c| c != 'y').map(str::len).max();
+    assert_eq!(longest, Some(20_000));
+    assert!(text.rsplit_once("\n\n").unwrap().1.starts_with("[crabwire files: 1 attached"));
+}
+
+#[tokio::test]
+async fn messages_that_start_alike_are_different_messages() {
+    let app = app();
+    let say = |to: &str, text: &str| {
+        let handle = format!("h_{to}");
+        Inbound { text: text.into(), ..chat(json!({"block": "slack"}), Trust::Owner, to, Some(&handle)) }
+    };
+    for text in ["help me", "help", "help"] {
+        inbound(&app, say("codex", text)).await.unwrap();
+    }
+    assert_eq!(texts(&app, "codex"), ["help me", "help"]);
+
+    let owner = async |text: &str| {
+        let d = sending::inbound_draft(say("owner", text), None);
+        sending::dispatch(&app, &agent("block:slack"), Destination::explicit(Address::Owner), d).await.unwrap();
+    };
+    owner("help me").await;
+    owner("help").await;
+    let again = inbound(&app, say("owner", "help")).await.unwrap();
+    assert_eq!((&again["delivered"], owner_pending(&app).unwrap()), (&json!(false), 2));
+    mail::flush_to(&app, |_| Ok(Some(("grok".into(), "project")))).unwrap();
+    assert_eq!(texts(&app, "grok"), ["help me", "help"]);
+    let items = inbox::after(&app, &agent("grok"), 0, 9).unwrap();
+    assert!(items.iter().all(|i| i["resolved_by"] == "project" && i.get("_inbound").is_none()));
+}
+
+#[tokio::test]
+async fn an_interim_answer_does_not_hide_the_next_message() {
+    let app = app_with(json!({"stuck_handle_s": 0.05}));
+    let say = |text: &str| {
+        let m = Inbound { text: text.into(), ..chat(json!({"block": "slack"}), Trust::Owner, "codex", Some("h_talk")) };
+        sending::inbound_draft(m, None)
+    };
+    let who = agent("block:slack");
+    sending::dispatch(&app, &who, to("codex"), say("one")).await.unwrap();
+    answer(&app, "codex", "h_talk", "on it", false).await;
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    stuck::check(&app).await.unwrap();
+    assert!(stuck_handles(&app).unwrap().is_empty(), "an answered message was picked up");
+    sending::dispatch(&app, &who, to("codex"), say("two")).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    stuck::check(&app).await.unwrap();
+    assert_eq!(stuck_handles(&app).unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn an_answer_and_the_state_of_its_conversation_change_together() {
+    let app = app();
+    let h = post(&app, "claude", "codex", "x").await.handle;
+    let place = |final_: bool, once: bool| {
+        let d = draft(&app, &agent("codex"), "late");
+        let mail = Mail {
+            to: "claude".into(),
+            subject: None,
+            title: None,
+            text: d.text,
+            project: None,
+            kind: "message".into(),
+            provenance: d.provenance,
+            sender: d.sender,
+            origin: Value::Null,
+            handle: None,
+            files: vec![],
+            extra: Default::default(),
+        };
+        let answers = Some(mail::Answers { handle: h.clone(), final_, once });
+        mail::place(&app, mail, mail::Links { answers, ..Default::default() }, false).map(|p| p.cursor)
+    };
+    let closed = |r: Result<i64>| r.map_err(|e| (e.code, e.message)).unwrap_err();
+    place(true, true).unwrap();
+    assert_eq!(status_of(&app, &h), "answered");
+    assert_eq!(closed(place(true, true)), (mail::CLOSED, "answered".into()));
+    place(true, false).unwrap();
+    conversations::update(&app, &h, |c| c.status = "cancelled".into()).unwrap();
+    assert_eq!(closed(place(false, false)), (mail::CLOSED, "cancelled".into()));
+    assert_eq!(texts(&app, "claude").len(), 2);
+}
+
+#[tokio::test]
+async fn a_message_cancelled_during_the_flush_stays_cancelled() {
+    let app = app();
+    let h = to_owner(&app, "claude", "x").await.handle;
+    let placed = mail::flush_to(&app, |c| {
+        conversations::update(&app, &c.handle, |c| c.status = "cancelled".into())?;
+        Ok(Some(("codex".into(), "project")))
+    });
+    assert!(placed.unwrap().is_empty() && texts(&app, "codex").is_empty());
+    assert_eq!((status_of(&app, &h).as_str(), owner_pending(&app).unwrap()), ("cancelled", 0));
+}
+
+#[tokio::test]
+async fn a_new_owner_message_does_not_overtake_older_ones() {
+    let app = app();
+    to_owner(&app, "claude", "one").await;
+    access::note_active(&app, &Caller { client_id: "key:codex".into(), ..agent("codex") });
+    assert_eq!(to_owner(&app, "claude", "two").await.result["to"], "agent:codex");
+    assert_eq!(texts(&app, "codex"), ["one", "two"]);
+}
+
+#[tokio::test]
+async fn waiting_for_an_answer_skips_the_message_that_was_handed_on() {
+    let app = app();
+    let first = post(&app, "claude", "codex", "x").await.handle;
+    let second = forward(&app, "codex", "grok", &first).await.unwrap().handle;
+    let codex = agent("codex");
+    let wait = || inbox::wait_for(&app, &codex, &second, 0.0);
+    assert_eq!(wait().await.unwrap()["items"], json!([]));
+    answer(&app, "grok", &second, "done", true).await;
+    assert_eq!(wait().await.unwrap()["items"][0]["text"], "done");
+}
+
+#[tokio::test]
+async fn an_answer_nobody_would_read_is_refused() {
+    let app = app();
+    let first = post(&app, "claude", "codex", "x").await.handle;
+    let block = Conversation {
+        owner: "codex".into(),
+        destination: "capy".into(),
+        status: "working".into(),
+        root: Some(first.clone()),
+        forward_of: Some(first.clone()),
+        from: conversations::get(&app, &first).unwrap().unwrap().from,
+        ..Default::default()
+    };
+    let handle = conversations::create(&app, block).unwrap().handle;
+    let from = json!({"kind": "capy_thread", "title": "Fix retry"});
+    let done = BlockReply { handle, text: "done".into(), final_: true, from, ..Default::default() };
+    block_reply(&app, done).await.unwrap();
+    let copy = inbox::after(&app, &agent("claude"), 0, 9).unwrap()[0]["handle"].clone();
+    let e = run(&app, "claude", "reply", json!({"conversation": copy, "text": "and?"})).await.unwrap_err();
+    assert!(e.message.contains("Write to agent:codex with send"), "{}", e.message);
+    assert_eq!(status_of(&app, copy.as_str().unwrap()), "delivered");
+}
+
+#[tokio::test]
+async fn everyone_up_the_chain_gets_the_files_of_an_answer() {
+    let app = app();
+    let first = post(&app, "claude", "codex", "x").await.handle;
+    let second = forward(&app, "codex", "grok", &first).await.unwrap().handle;
+    let input = json!({"conversation": second, "text": "done", "final": true,
+        "files": [{"name": "a.txt", "text": "hi"}]});
+    run(&app, "grok", "reply", input).await.unwrap();
+    for name in ["codex", "claude"] {
+        let item = inbox::after(&app, &agent(name), 0, 9).unwrap().pop().unwrap();
+        assert!(item["text"].as_str().unwrap().starts_with("done\n\n[crabwire files: 1 attached"), "{item}");
+        let input = json!({"conversation": item["handle"]});
+        let listed = files::call(&app, &agent(name), "files_list", input).await.unwrap().structured;
+        assert_eq!(listed["files"].as_array().map(Vec::len), Some(1), "{name}: {listed}");
+    }
 }

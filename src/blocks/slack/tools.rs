@@ -436,7 +436,7 @@ impl Slack {
         write.persona = self.post_persona(app, live, who, &write, a.persona.trim()).await?;
         if let Action::Post { thread_ts: Some(root), .. } = &write.action
             && queue == Queue::Allowed
-            && !chat::count_turn(app, &[&self.cfg.name, live.label(), &channel.id, root].join(":"))?
+            && !chat::count_turn(app, &chat::turn_key([&self.cfg.name, live.label(), &channel.id, root]))?
         {
             return Err(Error::conflict("This thread is paused. The owner can resume it in the inbox."));
         }

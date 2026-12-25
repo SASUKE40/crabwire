@@ -171,7 +171,7 @@ async fn a_cancelled_conversation_ends_the_wait() {
     let sender = caller("claude");
     let waiting = {
         let app = app.clone();
-        tokio::spawn(async move { wait_for(&app, &sender, Some("h_a"), 5.0).await.unwrap() })
+        tokio::spawn(async move { wait_for(&app, &sender, "h_a", 5.0).await.unwrap() })
     };
     tokio::time::sleep(Duration::from_millis(30)).await;
     conversations::update(&app, "h_a", |c| c.status = CANCELLED.into()).unwrap();

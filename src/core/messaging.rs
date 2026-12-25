@@ -16,7 +16,7 @@ mod subject;
 mod trace;
 mod turns;
 
-pub use mail::owner_pending;
+pub use mail::{MAX_TEXT, owner_pending};
 pub use presence::State;
 pub(crate) use presence::{Channel, Reading};
 pub use stuck::stuck_handles;
@@ -26,7 +26,7 @@ pub use turns::{count_turn, pauses, resume, turn_cap};
 pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS turn_counts (root TEXT PRIMARY KEY, turns INTEGER NOT NULL, paused_at REAL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS owner_queue (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT, handle TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, body TEXT NOT NULL
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, handle TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS relays (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, conversation TEXT NOT NULL, reply TEXT NOT NULL,
@@ -144,6 +144,21 @@ pub async fn inbound(app: &SharedApp, m: Inbound) -> Result<Value> {
     sending::inbound(app, m).await
 }
 
+/// Text and extra item members of a mailbox message for work that a block was given. The work carries its frame and its
+/// file note in the text, and its files belong to the conversation already.
+pub fn unpack(out: &crate::blocks::Outgoing) -> (String, serde_json::Map<String, Value>) {
+    let mut extra = serde_json::Map::new();
+    let mut text = out.text.as_str();
+    if !out.files.is_empty()
+        && let Some((message, note)) = text.rsplit_once("\n\n")
+    {
+        extra.insert("files".into(), super::files::summary(&out.files));
+        extra.insert(super::inbox::NOTE.into(), note.into());
+        text = message;
+    }
+    (crate::text::unframe(text).to_string(), extra)
+}
+
 /// Files an answer that a block's outside party gave on a conversation: inbox item for its owner, status change,
 /// forward chain, relay to the origin.
 #[derive(Debug, Clone, Default)]
@@ -205,11 +220,7 @@ pub fn totals(app: &SharedApp) -> Result<Totals> {
 /// Retries queued owner messages; call after a route, mode or credential change.
 pub async fn flush_owner_queue(app: &SharedApp) {
     match mail::flush(app) {
-        Ok(placed) => {
-            for p in placed {
-                mail::wake(app, &p, None, true).await;
-            }
-        }
+        Ok(placed) => mail::wake_all(app, placed).await,
         Err(e) => tracing::warn!("owner queue not delivered: {e}"),
     }
 }

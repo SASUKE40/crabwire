@@ -169,6 +169,20 @@ fn activity_lists_trusted_live_agents_newest_first() {
 }
 
 #[test]
+fn an_agent_that_comes_back_is_announced_once() {
+    let app = app(json!({}));
+    let mut news = app.bus.subscribe();
+    let mut announced = || {
+        note_active(&app, &caller(&app, "codex"));
+        let all = std::iter::from_fn(|| news.try_recv().ok());
+        all.filter(|e| matches!(e, Event::Changed { topic: "connections" })).count()
+    };
+    assert_eq!((announced(), announced()), (1, 0));
+    app.store.with(|c| Ok(c.execute("UPDATE agent_activity SET at=at-2000", [])?)).unwrap();
+    assert_eq!(announced(), 1);
+}
+
+#[test]
 fn access_settings() {
     let app = app(json!({"key_tools": {"claude": ["send"]}, "owner_agents": ["codex"]}));
     let by = owner_session("session:1");

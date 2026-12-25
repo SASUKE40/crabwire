@@ -6,7 +6,7 @@ use crate::{
     app::SharedApp,
     blocks::slack,
     core::{
-        agents, chat,
+        agents,
         conversations::{self, Conversation},
         inbox, messaging, projects, targets,
     },
@@ -326,7 +326,7 @@ async fn list(State(app): App, params: Params) -> Answer {
     }
     let first_page = after.is_none();
     let (pauses, writes) = match first_page {
-        true => (all_pauses(&app)?, slack::pending_writes(&app)?),
+        true => (messaging::pauses(&app)?, slack::pending_writes(&app)?),
         false => (vec![], vec![]),
     };
     Ok(Json(json!({
@@ -487,20 +487,9 @@ async fn act(State(app): App, Body(a): Body<Act>) -> Answer {
     Ok(Json(json!({"updated": updated})))
 }
 
-/// Paused conversations and chat threads, latest first. A chat thread has no single conversation.
-fn all_pauses(app: &SharedApp) -> Result<Vec<Value>> {
-    let mut rows = messaging::pauses(app)?;
-    for mut row in chat::paused(app)? {
-        row["conversation"] = Value::Null;
-        rows.push(row);
-    }
-    rows.sort_by(|a, b| b["paused_at"].as_str().cmp(&a["paused_at"].as_str()));
-    Ok(rows)
-}
-
 async fn resume(State(app): App, owner: Owner, Path(root): Path<String>) -> Answer {
     let who = owner.caller();
-    if !messaging::resume(&app, &who, &root)? && !chat::resume(&app, &who, &root)? {
+    if !messaging::resume(&app, &who, &root)? {
         return Err(Failure::new(404, "pause_not_found"));
     }
     Ok(Json(json!({"root": root, "resumed": true})))

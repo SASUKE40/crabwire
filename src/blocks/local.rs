@@ -7,8 +7,7 @@ use crate::{
     app::{App, SharedApp},
     companion_server::{self, muse, prompts, sessions, sessions::Session},
     config::BlockCfg,
-    core::{agents, conversations, messaging, pairing},
-    text,
+    core::{agents, conversations, messaging, pairing, visibility},
     types::*,
 };
 use serde_json::{Value, json};
@@ -80,6 +79,9 @@ impl Block for Local {
             Some(a) if on_device(app, a) || agents::is_known(app, a)? => Some(a.to_string()),
             _ => None,
         };
+        if !self.is_open_to(app, who, &out.handle, &session)? {
+            return Err(Error::forbidden("This session is not shared with the sender."));
+        }
         let wake = prompts::Wake {
             handle: out.handle.clone(),
             session: session.id(),
@@ -115,6 +117,22 @@ impl Block for Local {
 }
 
 impl Local {
+    /// Visibility rules hold for a session itself, also when a project's route led an outside sender to it.
+    fn is_open_to(&self, app: &SharedApp, who: &Caller, handle: &str, session: &Session) -> Result<bool> {
+        let Some(block) = who.agent.strip_prefix("block:") else { return Ok(true) };
+        let from = conversations::get(app, handle)?.map(|c| c.from).unwrap_or_default();
+        let sender = Sender {
+            id: who.client_id.clone(),
+            name: who.label.clone(),
+            block: block.into(),
+            space: from["space"].as_str().unwrap_or_default().into(),
+            place: String::new(),
+            trust: who.trust,
+            is_bot: from["is_bot"] == true,
+        };
+        visibility::allows(app, &sender, &visibility::target_names(&self.row(app, session), None))
+    }
+
     fn row(&self, app: &SharedApp, s: &Session) -> Target {
         let id = s.id();
         let shown = if s.name.is_empty() { format!("{} session", s.harness) } else { s.framed_name() };
@@ -158,33 +176,24 @@ fn store(app: &SharedApp, who: &Caller, out: &Outgoing, mailbox: &str) -> Result
         c.open = false;
         c.status = "delivered".into();
     })?;
+    let (text, extra) = messaging::unpack(out);
     messaging::deliver(
         app,
         messaging::Mail {
             to: mailbox.into(),
             subject: None,
             title: out.title.clone(),
-            text: unframed(&out.text),
+            text,
             project: out.project.clone(),
             kind: "message".into(),
             provenance: Provenance::of(who),
             sender: who.agent.clone(),
             origin: Value::Null,
             handle: Some(out.handle.clone()),
-            files: out.files.clone(),
-            extra: Default::default(),
+            files: vec![],
+            extra,
         },
     )
-}
-
-/// The mailbox frames text when it is read, so the frame made for a direct prompt comes off; a file note after it stays.
-fn unframed(message: &str) -> String {
-    let body = text::unframe(message);
-    if body.len() == message.len() {
-        return message.into();
-    }
-    let rest = message.rsplit_once(text::FOOTER).map_or("", |(_, rest)| rest);
-    format!("{body}{rest}")
 }
 
 /// True for an agent whose mail only a companion device takes.
@@ -232,13 +241,6 @@ fn answer(mut stored: Value, to: &str, agent: &str, handle: &str, outcome: &prom
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn frames_come_off_for_the_mailbox() {
-        let framed = text::frame(Trust::External, "Ann", "U1", "", "", "do it");
-        assert_eq!(unframed(&format!("{framed}\nFiles: a.txt")), "do it\nFiles: a.txt");
-        assert_eq!(unframed("plain"), "plain");
-    }
 
     #[test]
     fn the_answer_tells_what_happened() {

@@ -89,6 +89,9 @@ async fn to_mailbox(app: &SharedApp, who: &Caller, c: Conversation, a: ReplyArgs
     if c.status == "cancelled" {
         return Ok(undelivered("cancelled"));
     }
+    if c.sender().is_none() && c.origin_block().is_none() {
+        return Err(no_reader(app, &c)?);
+    }
     if assist && a.final_ && c.status == "answered" {
         return Ok(undelivered("answered"));
     }
@@ -105,17 +108,13 @@ async fn to_mailbox(app: &SharedApp, who: &Caller, c: Conversation, a: ReplyArgs
         sender: who.agent.clone(),
         files: files::prepare(app, who, &a.files)?,
     };
-    let placed = match answer.place(app, &c, thread.clone()) {
+    let placed = match answer.place(app, &c, thread.clone(), assist) {
         Ok(placed) => placed,
         Err(e) => {
             files::release(app, &answer.files);
-            return Err(e);
+            return if e.code == mail::CLOSED { Ok(undelivered(&e.message)) } else { Err(e) };
         }
     };
-    let status = after_answer(app, &c.handle, a.final_)?;
-    if status == "cancelled" {
-        return Ok(undelivered("cancelled"));
-    }
     answer.spread(app, &c).await?;
     let woken = mail::wake_place(app, &placed).await;
     let mut result = placed.result;
@@ -132,14 +131,15 @@ async fn to_mailbox(app: &SharedApp, who: &Caller, c: Conversation, a: ReplyArgs
     Ok(result.into())
 }
 
-/// Moves a mailbox conversation after an answer and returns its status.
-fn after_answer(app: &SharedApp, handle: &str, final_: bool) -> Result<String> {
-    let c = conversations::update(app, handle, |c| match (c.status.as_str(), final_) {
-        ("delivered" | "working", true) => c.status = "answered".into(),
-        ("delivered", false) => c.status = "working".into(),
-        _ => {}
-    })?;
-    Ok(c.status)
+/// Why an answer would reach nobody.
+fn no_reader(app: &SharedApp, c: &Conversation) -> Result<Error> {
+    let first = c.in_reply_to.as_deref().map(|h| conversations::get(app, h)).transpose()?.flatten();
+    Ok(Error::invalid(match first.and_then(|c| c.target) {
+        Some(target) => format!(
+            "This is a copy of an answer, and nobody reads what you reply to it. Write to {target} with send instead."
+        ),
+        None => "This message is only for your information. Nobody reads what you reply to it.".into(),
+    }))
 }
 
 /// An answer on its way to the author of a message, and further up when that message was handed on.
@@ -153,8 +153,8 @@ struct Answer {
 }
 
 impl Answer {
-    /// Puts the answer into the mailbox of whoever sent `c`.
-    fn place(&self, app: &SharedApp, c: &Conversation, thread: Option<String>) -> Result<mail::Placed> {
+    /// Puts the answer into the mailbox of whoever sent `c`. `once` allows only one final answer.
+    fn place(&self, app: &SharedApp, c: &Conversation, thread: Option<String>, once: bool) -> Result<mail::Placed> {
         let to = match c.sender() {
             Some(agent) => agent.to_string(),
             None => mail::outside(c.ref_.as_deref().unwrap_or("unknown")),
@@ -175,7 +175,9 @@ impl Answer {
             extra: extra.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
         };
         let route = json!({"block": "agent", "to": format!("agent:{to}"), "level": "explicit"});
-        mail::place(app, message, Links { root: Some(c.root().to_string()), route, thread, forward_of: None }, false)
+        let answers = Some(mail::Answers { handle: c.handle.clone(), final_: self.final_, once });
+        let links = Links { root: Some(c.root().to_string()), route, thread, answers, forward_of: None };
+        mail::place(app, message, links, false)
     }
 
     /// Posts the answer where the work started, and passes a final one to everyone who handed the message on.
@@ -186,25 +188,31 @@ impl Answer {
         if self.final_ { self.pass_up(app, c).await } else { Ok(()) }
     }
 
+    /// The same answer for someone further up. A file belongs to one conversation, so each copy brings its own.
+    async fn copy_to(&self, app: &SharedApp, original: &Conversation) -> Result<mail::Placed> {
+        // An outside sender gets them with the post in the chat.
+        let given = if original.sender().is_some() { self.files.as_slice() } else { &[] };
+        let files = files::copies(app, &self.sender, given).await.unwrap_or_else(|e| {
+            tracing::warn!(handle = original.handle, "answer passed on without its files: {e}");
+            vec![]
+        });
+        let (text, provenance, sender) = (self.text.clone(), self.provenance.clone(), self.sender.clone());
+        let copy = Self { text, final_: true, provenance, sender, files };
+        copy.place(app, original, None, true).inspect_err(|_| files::release(app, &copy.files))
+    }
+
     async fn pass_up(&self, app: &SharedApp, c: &Conversation) -> Result<()> {
-        // Files stay with the first answer: its handle shares their root.
-        let copy = Self {
-            text: self.text.clone(),
-            final_: true,
-            provenance: self.provenance.clone(),
-            sender: self.sender.clone(),
-            files: vec![],
-        };
         let mut next = c.forward_of.clone();
         while let Some(handle) = next {
             let Some(original) = conversations::get(app, &handle)? else { break };
-            if original.status == "cancelled" {
-                break;
-            }
-            if mail::note_status(app, &handle, "answered", &["delivered", "working"])? {
-                let placed = copy.place(app, &original, None)?;
-                mail::wake_place(app, &placed).await;
-                relay::queue(app, &original, &self.text, true, &self.files, &self.provenance.from)?;
+            match self.copy_to(app, &original).await {
+                Ok(placed) => {
+                    mail::wake_place(app, &placed).await;
+                    relay::queue(app, &original, &self.text, true, &self.files, &self.provenance.from)?;
+                }
+                Err(e) if e.code == mail::CLOSED && e.message == "cancelled" => break,
+                Err(e) if e.code == mail::CLOSED => {}
+                Err(e) => return Err(e),
             }
             next = original.forward_of;
         }
@@ -268,11 +276,15 @@ async fn note_for_owner(app: &SharedApp, who: &Caller, c: Conversation, a: Reply
         extra: Map::new(),
     };
     let route = json!({"block": "agent", "to": "agent:owner", "level": "explicit"});
-    let placed = mail::place(app, note, Links { root: Some(c.root().to_string()), route, ..Default::default() }, true)?;
+    let answers = (!triage).then(|| mail::Answers { handle: c.handle.clone(), final_: a.final_, once: false });
+    let links = Links { root: Some(c.root().to_string()), route, answers, ..Default::default() };
+    let placed = match mail::place(app, note, links, true) {
+        Err(e) if e.code == mail::CLOSED => return Ok(short(false, Some(&e.message))),
+        placed => placed?,
+    };
     mail::wake(app, &placed, None, true).await;
     let pending = placed.agent.is_none().then_some(mail::PENDING);
     if !triage {
-        after_answer(app, &c.handle, a.final_)?;
         return Ok(short(pending.is_none(), pending));
     }
     let mut out = json!({"ok": true});
@@ -293,12 +305,14 @@ async fn to_block(
     a: ReplyArgs,
 ) -> Result<Value> {
     let files = files::prepare(app, who, &a.files)?;
-    let reply =
-        blocks::Reply { text: a.text.clone(), final_: a.final_, delivery: a.delivery.clone(), files: files.clone() };
+    let prov = mail::authored(app, who, &c.map(mail::chain_of).unwrap_or_default());
+    let text: String = a.text.chars().take(mail::MAX_TEXT).collect();
+    let mut text = inbox::frame_from(&prov.from, prov.trust.as_str(), &text);
     let sent = async {
-        if !files.is_empty() {
-            files::attach(app, id, &files, &mail::authored(app, who, &c.map(mail::chain_of).unwrap_or_default()))?;
+        if let Some(note) = files::attach(app, id, &files, &prov)? {
+            text = format!("{text}\n\n{note}");
         }
+        let reply = blocks::Reply { text, final_: a.final_, delivery: a.delivery.clone(), files: files.clone() };
         app.block(block)?.reply(app, who, id, reply).await
     }
     .await;

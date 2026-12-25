@@ -151,7 +151,7 @@ async fn checked_send(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<Valu
     }
     if a.wait_s > 0.0 && !sent.mailbox {
         let (_, max) = inbox::wait_limits(app, &who.agent);
-        let mut waited = inbox::wait_for(app, who, Some(&sent.handle), a.wait_s.min(max)).await?;
+        let mut waited = inbox::wait_for(app, who, &sent.handle, a.wait_s.min(max)).await?;
         result.insert("replies".into(), waited["items"].take());
         result.insert("cursor".into(), waited["cursor"].take());
         result.insert("timed_out".into(), waited["timed_out"].take());
@@ -307,7 +307,7 @@ async fn check(app: &SharedApp, who: &Caller, address: &Address, project: Option
         if *name == who.agent {
             return Err(Error::invalid("you cannot send to yourself; setup_test makes a test message"));
         }
-        if !mail::agent_has_inbox(app, name) {
+        if !mail::agent_has_inbox(app, name)? {
             return Err(Error::invalid(format!("{name} can only send; its key does not read messages")));
         }
     }
@@ -369,8 +369,10 @@ fn forwardable(app: &SharedApp, who: &Caller, handle: &str) -> Result<Conversati
     if restricted || !message {
         return Err(Error::forbidden("This conversation can only be answered with reply."));
     }
-    let owned = mail::chain_of(&c).iter().all(|h| Trust::parse(h["trust"].as_str().unwrap_or("")).is_owner_level());
-    if !owned || !mail::authored(app, who, &[]).trust.is_owner_level() {
+    let owned = |v: &Value| Trust::parse(v["trust"].as_str().unwrap_or_default()).is_owner_level();
+    let chain = mail::chain_of(&c);
+    let ours = owned(&c.from) && !chain.is_empty() && chain.iter().all(owned);
+    if !ours || !mail::authored(app, who, &[]).trust.is_owner_level() {
         return Err(Error::forbidden("can only forward an owner-trust conversation"));
     }
     if who.limits.targets.is_some() {
@@ -482,7 +484,8 @@ async fn to_mailbox(
         files: draft.files,
         extra,
     };
-    let links = Links { root, forward_of: draft.forwarded.map(|c| c.handle), route, thread: draft.thread };
+    let links =
+        Links { root, forward_of: draft.forwarded.map(|c| c.handle), route, thread: draft.thread, answers: None };
     let placed = mail::place(app, message, links, true)?;
     let woken = mail::wake(app, &placed, routine, allowed).await;
     Ok(Sent {
@@ -518,6 +521,12 @@ async fn to_block(
         if framed { "" } else { &raw },
         draft.subject.as_deref().unwrap_or(&name),
     );
+    // Work for a block is not counted, but handing on a message is, and so is what ends up in a mailbox after all.
+    let counted = !draft.origin["turn_key"].is_string();
+    let root = draft.forwarded.as_ref().map(|c| c.root().to_string());
+    if let Some(root) = root.as_deref().filter(|_| counted) {
+        turns::count_turn(app, root)?;
+    }
     let is_new = conversations::get(app, &handle)?.is_none();
     if is_new {
         conversations::create(
@@ -531,7 +540,7 @@ async fn to_block(
                 target: Some(address.clone()),
                 status: "working".into(),
                 open: true,
-                root: draft.forwarded.as_ref().map(|c| c.root().to_string()),
+                root: root.clone(),
                 forward_of: draft.forwarded.as_ref().map(|c| c.handle.clone()),
                 origin: draft.origin,
                 from: prov.from.clone(),
@@ -593,6 +602,13 @@ async fn to_block(
     let own = own.as_object().cloned().unwrap_or_default();
     // A block may have put the work into a mailbox itself.
     let mailbox = own.get("mailbox") == Some(&true.into());
+    if mailbox
+        && counted
+        && root.is_none()
+        && let Err(e) = turns::count_turn(app, &handle)
+    {
+        tracing::warn!(handle, "first turn not counted: {e}");
+    }
     let not = |k: &str| own.get(k) == Some(&false.into());
     let woke = !not("fired") && !not("delivered");
     let reason = ["reason", "note"].iter().find_map(|k| own.get(*k)?.as_str()).map(str::to_string);
@@ -708,8 +724,18 @@ async fn inbound_sent(app: &SharedApp, m: Inbound) -> Result<Sent> {
     dispatch(app, &who, dest, inbound_draft(m, project)).await
 }
 
+/// Hidden member of an item from outside that tells a repeated delivery from another message on the same handle.
+const INBOUND: &str = "_inbound";
+
+fn inbound_key(m: &Inbound) -> String {
+    let event = m.extra.get("event_id").and_then(Value::as_str).unwrap_or_default();
+    crate::util::sha256_hex([event, &m.subject, &m.text].join("\0"))
+}
+
 pub(super) fn inbound_draft(m: Inbound, project: Option<String>) -> Draft {
+    let key = inbound_key(&m);
     let mut extra = m.extra;
+    extra.insert(INBOUND.into(), key.into());
     let details = extra.shift_remove("from");
     extra.insert(inbox::FRAMED.into(), true.into());
     Draft {
@@ -736,9 +762,9 @@ async fn repeated(app: &SharedApp, m: &Inbound) -> Result<Option<Sent>> {
     let Some(handle) = &m.handle else { return Ok(None) };
     let Some(c) = conversations::get(app, handle)?.filter(Conversation::is_mailbox) else { return Ok(None) };
     let stored = items::of(app, std::slice::from_ref(handle), 0, 100)?;
-    let text = |i: &items::Item| i.body.get("text").and_then(Value::as_str).unwrap_or_default().to_string();
-    let found = stored.into_iter().find(|i| text(i).starts_with(&m.text));
-    let queued = c.status == mail::PENDING;
+    let key = inbound_key(m);
+    let found = stored.into_iter().find(|i| i.body.get(INBOUND).and_then(Value::as_str) == Some(&key));
+    let queued = found.is_none() && mail::is_queued(app, handle, INBOUND, &key)?;
     if found.is_none() && !queued {
         return Ok(None);
     }

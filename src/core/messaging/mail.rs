@@ -9,13 +9,15 @@ use super::super::{
 };
 use super::{Mail, subject};
 use crate::{Error, Result, app::SharedApp, types::*};
-use rusqlite::params;
+use rusqlite::{Transaction, params};
 use serde_json::{Map, Value, json};
 
-pub(super) const MAX_TEXT: usize = 20_000;
+/// Longer text is cut.
+pub const MAX_TEXT: usize = 20_000;
 pub(super) const PENDING: &str = "pending_owner_route";
+/// Code of the error for an answer that came too late; its message is the status of the conversation.
+pub(super) const CLOSED: &str = "answer_closed";
 const OWNER: &str = "owner";
-const ACTIVE_S: f64 = 1800.0;
 
 /// How a new message relates to others.
 #[derive(Default)]
@@ -26,6 +28,31 @@ pub(super) struct Links {
     pub route: Value,
     /// The sender's own thread, which its wakes go to.
     pub thread: Option<String>,
+    pub answers: Option<Answers>,
+}
+
+/// The conversation a message answers. Storing the message moves it on in the same transaction.
+pub(super) struct Answers {
+    pub handle: String,
+    pub final_: bool,
+    /// Only one final answer is allowed.
+    pub once: bool,
+}
+
+impl Answers {
+    /// Fails with [`CLOSED`] when the conversation takes no more answers.
+    fn note(&self, tx: &Transaction) -> Result<()> {
+        let c = conversations::find(tx, &self.handle)?.ok_or_else(|| Error::not_found("Conversation not found."))?;
+        if c.status == "cancelled" || self.once && self.final_ && c.status == "answered" {
+            return Err(Error::new(409, CLOSED, c.status));
+        }
+        let status = match (c.status.as_str(), self.final_) {
+            ("delivered" | "working", true) => "answered",
+            ("delivered", false) => "working",
+            _ => return Ok(()),
+        };
+        conversations::change(tx, &self.handle, |c| c.status = status.into()).map(drop)
+    }
 }
 
 /// A stored message.
@@ -105,13 +132,18 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
         false => subject::display(mail.title.as_deref(), &mail.text, &subject),
     };
     let note = files::attach(app, &handle, &mail.files, prov)?;
+    let mut from = prov.from.clone();
+    if from.is_object() && from["chain"].is_null() && !prov.chain.is_empty() {
+        from["requester"] = prov.requester.clone();
+        from["chain"] = prov.chain.clone().into();
+    }
 
     let mut body = Map::new();
     body.insert("subject".into(), subject.clone().into());
     if !mail.text.is_empty() || mail.kind == "message" {
         body.insert("text".into(), mail.text.clone().into());
     }
-    body.insert("from".into(), prov.from.clone());
+    body.insert("from".into(), from.clone());
     body.insert("trust".into(), trust.into());
     body.insert("requester".into(), prov.requester.clone());
     body.insert("chain".into(), prov.chain.clone().into());
@@ -119,13 +151,16 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
         body.insert("files".into(), files::summary(&mail.files));
     }
     body.extend(mail.extra.clone());
-    if let Some(note) = &note {
-        body.insert(inbox::NOTE.into(), note.clone().into());
+    if let Some(note) = note {
+        body.insert(inbox::NOTE.into(), note.into());
     }
 
     let in_reply_to = body.get("in_reply_to").and_then(Value::as_str).map(str::to_string);
 
     let for_owner = resolve_owner && mail.to == OWNER;
+    if for_owner {
+        flush_first(app);
+    }
     let reader = match for_owner {
         true => owner_reader(app, mail.project.as_deref(), &mail.sender, &mail.origin)?,
         false => Some((mail.to.clone(), "")),
@@ -147,7 +182,7 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
         forward_of: links.forward_of,
         in_reply_to: in_reply_to.clone(),
         origin: mail.origin.clone(),
-        from: prov.from.clone(),
+        from: from.clone(),
         data: [("route", links.route), ("capy_thread", links.thread.into())]
             .into_iter()
             .filter(|(_, v)| !v.is_null())
@@ -156,7 +191,10 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
             .into(),
         ..Default::default()
     };
-    let (handle, cursor) = store(app, &mail.kind, agent.as_deref(), record, &body)?;
+    let (handle, cursor) = store(app, &mail.kind, agent.as_deref(), record, &body, links.answers.as_ref())?;
+    if let Some(answered) = &links.answers {
+        conversations::changed(app, &answered.handle);
+    }
 
     let to = agent.as_deref().unwrap_or(OWNER);
     let to = to.strip_prefix("block:").map_or_else(|| format!("agent:{to}"), str::to_string);
@@ -170,11 +208,11 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
     if agent.is_none() {
         result.insert("status".into(), PENDING.into());
     }
-    if !mail.files.is_empty() {
-        result.insert("files".into(), files::summary(&mail.files));
+    if let Some(files) = body.get("files") {
+        result.insert("files".into(), files.clone());
     }
-    let mut text = if framed { mail.text } else { inbox::frame_from(&prov.from, trust, &mail.text) };
-    if let Some(note) = note {
+    let mut text = if framed { mail.text } else { inbox::frame_from(&from, trust, &mail.text) };
+    if let Some(note) = body.get(inbox::NOTE).and_then(Value::as_str) {
         text = format!("{text}\n\n{note}");
     }
     let placed = Placed {
@@ -187,7 +225,7 @@ pub(super) fn place(app: &SharedApp, mut mail: Mail, links: Links, resolve_owner
         sender: mail.sender,
         subject,
         project: mail.project,
-        from: prov.from.clone(),
+        from,
         trust: prov.trust,
         for_owner,
     };
@@ -203,8 +241,12 @@ fn store(
     agent: Option<&str>,
     record: Conversation,
     body: &Map<String, Value>,
+    answers: Option<&Answers>,
 ) -> Result<(String, i64)> {
     app.store.tx(|tx| {
+        if let Some(answers) = answers {
+            answers.note(tx)?;
+        }
         let handle = record.handle.clone();
         let known = conversations::find(tx, &handle)?;
         if known.as_ref().is_some_and(|c| c.is_mailbox() && c.owner != record.owner) {
@@ -284,21 +326,12 @@ fn announce(app: &SharedApp, p: &Placed, kind: &str, resolved_by: &str) {
     audit::record(app, entry);
 }
 
-/// One list in the config's `auth.<kind>.<agent>`; a single string counts as a list.
-fn configured(app: &SharedApp, kind: &str, agent: &str) -> Option<Vec<String>> {
-    match app.cfg.get(&format!("auth.{kind}"))?.get(agent)? {
-        Value::String(s) => Some(vec![s.clone()]),
-        Value::Array(a) => Some(a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()),
-        _ => None,
-    }
-}
-
 /// True when an agent's key has a tool that reads its mailbox.
 pub(super) fn has_inbox(tools: Option<&[String]>) -> bool {
     tools.is_none_or(|t| t.iter().any(|t| t == "inbox" || t == "wait"))
 }
-pub(super) fn agent_has_inbox(app: &SharedApp, agent: &str) -> bool {
-    has_inbox(configured(app, "key_tools", agent).as_deref())
+pub(super) fn agent_has_inbox(app: &SharedApp, agent: &str) -> Result<bool> {
+    Ok(has_inbox(access::agent_caller(app, agent, AuthKind::Key, "")?.limits.tools.as_deref()))
 }
 
 /// Picks the agent that reads a message for the owner: the active one, then the project's, then the global one.
@@ -309,25 +342,26 @@ fn owner_reader(
     origin: &Value,
 ) -> Result<Option<(String, &'static str)>> {
     let other = |name: &str| name != OWNER && name != sender;
-    for c in access::active_agents(app, ACTIVE_S) {
+    let reads = |c: &Caller| c.in_scope(project) && has_inbox(c.limits.tools.as_deref());
+    for c in access::active_agents(app, access::ACTIVE_S) {
         let trusted = matches!(c.auth, AuthKind::Key | AuthKind::Oauth);
-        if trusted && other(&c.agent) && c.in_scope(project) && has_inbox(c.limits.tools.as_deref()) {
+        if trusted && other(&c.agent) && reads(&c) {
             return Ok(Some((c.agent, "active")));
         }
     }
     let known = agents::known(app)?;
-    let fits = |address: &str| -> Option<String> {
-        let name = address.strip_prefix("agent:").unwrap_or(address);
-        let scopes = Limits { scopes: configured(app, "key_scopes", name), ..Default::default() };
-        let reads = Caller { limits: scopes, ..Caller::system("core") }.in_scope(project) && agent_has_inbox(app, name);
-        (other(name) && reads && known.iter().any(|k| k == name)).then(|| name.to_string())
-    };
-    if let Some(name) = project_targets(app, project, origin)?.iter().find_map(|t| fits(t)) {
-        return Ok(Some((name, "project")));
-    }
+    let mut candidates: Vec<_> = project_targets(app, project, origin)?.into_iter().map(|t| (t, "project")).collect();
     let global = routes::resolve(app, Some(OWNER), None, Some("agent"))?;
     let own = global.route.as_ref().is_some_and(|r| r["agent"] == OWNER);
-    Ok(global.to.filter(|_| own).and_then(|t| fits(&t)).map(|name| (name, "global")))
+    candidates.extend(global.to.filter(|_| own).map(|t| (t, "global")));
+    for (address, by) in candidates {
+        let name = address.strip_prefix("agent:").unwrap_or(&address);
+        if other(name) && known.iter().any(|k| k == name) && reads(&access::agent_caller(app, name, AuthKind::Key, "")?)
+        {
+            return Ok(Some((name.to_string(), by)));
+        }
+    }
+    Ok(None)
 }
 
 /// Candidates that belong to the project or the space: its agent route, its mode target, the space's own target.
@@ -356,6 +390,32 @@ pub fn owner_pending(app: &SharedApp) -> Result<u64> {
     })
 }
 
+/// True when a message with this body member waits on the handle.
+pub(super) fn is_queued(app: &SharedApp, handle: &str, member: &str, value: &str) -> Result<bool> {
+    app.store.with(|c| {
+        let sql = "SELECT EXISTS (SELECT 1 FROM owner_queue WHERE handle=?1 AND json_extract(body, '$.'||?2)=?3)";
+        Ok(c.query_row(sql, [handle, member, value], |r| r.get(0))?)
+    })
+}
+
+/// Delivers what waited for the owner before a newer message goes out, so that messages keep their order.
+fn flush_first(app: &SharedApp) {
+    match flush(app) {
+        Ok(placed) if placed.is_empty() => {}
+        Ok(placed) => {
+            let app = app.clone();
+            tokio::spawn(async move { wake_all(&app, placed).await });
+        }
+        Err(e) => tracing::warn!("owner queue not delivered: {e}"),
+    }
+}
+
+pub(super) async fn wake_all(app: &SharedApp, placed: Vec<Placed>) {
+    for p in placed {
+        wake(app, &p, None, true).await;
+    }
+}
+
 /// Delivers queued owner messages in their original order where a reader exists now.
 pub(super) fn flush(app: &SharedApp) -> Result<Vec<Placed>> {
     flush_to(app, |c| owner_reader(app, c.project.as_deref(), c.ref_.as_deref().unwrap_or_default(), &c.origin))
@@ -365,35 +425,50 @@ pub(super) fn flush_to(
     app: &SharedApp,
     reader: impl Fn(&Conversation) -> Result<Option<(String, &'static str)>>,
 ) -> Result<Vec<Placed>> {
-    let queued: Vec<(String, String, String)> = app.store.with(|c| {
-        let mut q = c.prepare_cached("SELECT handle, kind, body FROM owner_queue ORDER BY seq")?;
-        Ok(q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?)
+    let queued: Vec<(i64, String, String, String)> = app.store.with(|c| {
+        let mut q = c.prepare_cached("SELECT seq, handle, kind, body FROM owner_queue ORDER BY seq")?;
+        Ok(q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<rusqlite::Result<_>>()?)
     })?;
     let mut out = vec![];
-    for (handle, kind, body) in queued {
-        let waiting = conversations::get(app, &handle)?.filter(|c| c.status == PENDING);
-        let Some(c) = waiting else {
-            app.store.with(|c| Ok(c.execute("DELETE FROM owner_queue WHERE handle=?1", [&handle])?))?;
-            continue;
+    for (seq, handle, kind, body) in queued {
+        let found = match conversations::get(app, &handle)? {
+            Some(c) if c.status == PENDING => reader(&c)?.map(|(agent, by)| (agent, by.to_string())),
+            // An earlier message on the handle found its reader already.
+            Some(c) if c.status != "cancelled" => {
+                let first = items::of(app, std::slice::from_ref(&handle), 0, 1)?.pop();
+                let by = first.and_then(|i| i.body.get("resolved_by")?.as_str().map(str::to_string));
+                Some((c.owner, by.unwrap_or_default()))
+            }
+            _ => {
+                app.store.with(|c| Ok(c.execute("DELETE FROM owner_queue WHERE seq=?1", [seq])?))?;
+                continue;
+            }
         };
-        let Some((agent, by)) = reader(&c)? else { continue };
+        let Some((agent, by)) = found else { continue };
         let mut body: Map<String, Value> = serde_json::from_str(&body)?;
-        mark_for_owner(&mut body, by);
+        mark_for_owner(&mut body, &by);
         let stored = app.store.tx(|tx| {
-            if tx.execute("DELETE FROM owner_queue WHERE handle=?1", [&handle])? == 0 {
+            if tx.execute("DELETE FROM owner_queue WHERE seq=?1", [seq])? == 0 {
                 return Ok(None);
             }
-            conversations::change(tx, &handle, |c| {
-                c.owner = agent.clone();
-                c.target = Some(format!("agent:{agent}"));
-                c.status = "delivered".into();
-            })?;
-            Ok(Some(items::insert(tx, item(&agent, &handle, &kind, c.project.clone(), body.clone()))?))
+            // The sender may have cancelled it since the look above.
+            let c = conversations::find(tx, &handle)?;
+            let Some(c) = c.filter(|c| c.status == PENDING || c.status != "cancelled" && c.owner == agent) else {
+                return Ok(None);
+            };
+            if c.status == PENDING {
+                conversations::change(tx, &handle, |c| {
+                    c.owner = agent.clone();
+                    c.target = Some(format!("agent:{agent}"));
+                    c.status = "delivered".into();
+                })?;
+            }
+            Ok(Some(items::insert(tx, item(&agent, &handle, &kind, c.project, body.clone()))?))
         })?;
         let Some((handle, cursor)) = stored else { continue };
         let Some(current) = conversations::get(app, &handle)? else { continue };
         let placed = Placed::again(current, items::get(app, cursor)?);
-        announce(app, &placed, &kind, by);
+        announce(app, &placed, &kind, &by);
         out.push(placed);
     }
     Ok(out)

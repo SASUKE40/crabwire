@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashSet},
-    io::{self, ErrorKind, Read, Seek, SeekFrom},
+    io::{self, ErrorKind, Read, Seek, SeekFrom, Write},
     path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
@@ -61,13 +61,15 @@ const MIB: u64 = 1 << 20;
 const INLINE_MAX: usize = 8 << 20;
 const UPLOAD_TTL: f64 = 86_400.0;
 const BUNDLE_TTL: f64 = 3_600.0;
+/// Bytes written between two looks at the quota.
+const BLOCK: u64 = 8 * MIB;
 /// How long a send may hold files before another send can take them.
 const RESERVATION: f64 = 600.0;
 const SEND_HINT: &str = "Pass this file id in files on send or reply.";
 
 #[derive(Default)]
 pub struct State {
-    /// Chunked uploads being written right now.
+    /// Uploads being written right now: ids of chunked ones, slots of those over a link.
     busy: Arc<Mutex<HashSet<String>>>,
     link_key: Mutex<Option<Vec<u8>>>,
 }
@@ -134,6 +136,7 @@ pub struct FileRef {
 #[derive(Debug, Clone)]
 struct Row {
     id: String,
+    kind: String,
     status: String,
     uploader: String,
     name: String,
@@ -152,7 +155,7 @@ struct Row {
 }
 
 const COLUMNS: &str = "id, status, uploader, name, path, size, sha256, media_type, want_size, want_sha256, \
-                       sealed_key, conversation, provenance, created_at, expires_at";
+                       sealed_key, conversation, provenance, created_at, expires_at, kind";
 
 impl Row {
     fn read(r: &rusqlite::Row) -> rusqlite::Result<Self> {
@@ -175,6 +178,7 @@ impl Row {
                 .unwrap_or(Value::Null),
             created_at: r.get(13)?,
             expires_at: r.get(14)?,
+            kind: r.get(15)?,
         })
     }
 
@@ -185,6 +189,11 @@ impl Row {
 
     fn done(&self) -> bool {
         matches!(self.status.as_str(), "ready" | "attached")
+    }
+
+    /// What it counts for in the quota.
+    fn held(&self) -> u64 {
+        self.size.max(self.want_size.unwrap_or(0))
     }
 
     /// Written by someone below owner level.
@@ -298,14 +307,14 @@ fn no_access() -> Error {
 fn clean_path(raw: &str) -> Result<String> {
     let bad = |why: &str| Err(Error::invalid(format!("Choose another file path. '{}' {why}.", util::clip(raw, 80))));
     let path: String = raw.nfc().collect::<String>().replace('\\', "/");
-    let bytes = path.as_bytes();
-    if path.starts_with('/') || (bytes.len() > 1 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':') {
-        return bad("is an absolute path");
-    }
     if path.chars().any(char::is_control) {
         return bad("has control characters");
     }
     let parts: Vec<&str> = path.split('/').filter(|p| !matches!(*p, "" | ".")).collect();
+    let on_drive = matches!(parts.first().map(|p| p.as_bytes()), Some([a, b':', ..]) if a.is_ascii_alphabetic());
+    if path.starts_with('/') || on_drive {
+        return bad("is an absolute path");
+    }
     if parts.contains(&"..") {
         return bad("leaves its folder");
     }
@@ -397,7 +406,7 @@ impl<'a> New<'a> {
     fn write(self, app: &SharedApp, source: &mut dyn Read, limit: u64) -> Result<Row> {
         let row = self.insert(app)?;
         let written = row.create(app).and_then(|mut file| {
-            copy(source, &mut file, limit)?;
+            copy(app, &row, source, &mut file, limit)?;
             finish(app, &row, &mut file)
         });
         written.inspect_err(|_| discard(app, &row.id))
@@ -421,8 +430,29 @@ fn check_quota(c: &Connection, limits: &Settings, agent: &str, files: u64, bytes
     Ok(())
 }
 
-fn copy(source: &mut dyn Read, file: &mut SealedFile, limit: u64) -> Result<()> {
-    if io::copy(&mut source.take(limit.saturating_add(1)), file)? > limit { Err(too_large(limit)) } else { Ok(()) }
+/// Counts the first `len` bytes of an unfinished upload against the quota, before or while they are written.
+fn hold(app: &SharedApp, id: &str, len: u64) -> Result<()> {
+    let limits = settings(app)?;
+    app.store.tx(|c| {
+        let row = Row::select(c, id)?.ok_or_else(no_access)?;
+        check_quota(c, &limits, &row.uploader, 0, len.saturating_sub(row.held()))?;
+        c.execute("UPDATE files SET size=MAX(size,?2) WHERE id=?1", params![id, len])?;
+        Ok(())
+    })
+}
+
+fn copy(app: &SharedApp, row: &Row, source: &mut dyn Read, file: &mut SealedFile, limit: u64) -> Result<()> {
+    let mut source = source.take(limit.saturating_add(1));
+    loop {
+        let read = io::copy(&mut (&mut source).take(BLOCK), file)?;
+        if file.len() > limit {
+            return Err(too_large(limit));
+        }
+        if read < BLOCK {
+            return Ok(());
+        }
+        hold(app, &row.id, file.len())?;
+    }
 }
 
 /// Hashes what was written, compares it with what was announced and makes the file usable.
@@ -441,7 +471,8 @@ fn finish(app: &SharedApp, row: &Row, file: &mut SealedFile) -> Result<Row> {
     }
     let limits = settings(app)?;
     app.store.tx(|c| {
-        check_quota(c, &limits, &row.uploader, 0, file.len().saturating_sub(row.size.max(row.want_size.unwrap_or(0))))?;
+        let now = Row::select(c, &row.id)?.ok_or_else(no_access)?;
+        check_quota(c, &limits, &now.uploader, 0, file.len().saturating_sub(now.held()))?;
         c.execute(
             "UPDATE files SET status='ready', size=?2, sha256=?3 WHERE id=?1 AND status IN ('receiving','waiting')",
             params![row.id, file.len(), sum],
@@ -486,9 +517,30 @@ fn shares(app: &SharedApp, who: &Caller, handle: &str) -> Result<bool> {
     if conversations::readable(app, who, handle).is_ok() {
         return Ok(true);
     }
-    Ok(conversations::linked(app, handle)?.iter().any(|h| {
-        conversations::readable(app, who, h).is_ok_and(|c| c.root.as_deref() == Some(handle) && c.forward_of.is_none())
-    }))
+    for h in conversations::linked(app, handle)? {
+        if let Ok(c) = conversations::readable(app, who, &h)
+            && file_root(app, &c)?.as_deref() == Some(handle)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The conversation whose files `c` shares: its root, or the forward it answers. A forward carries only its own files.
+/// `None` when a step on the way there is missing.
+fn file_root(app: &SharedApp, c: &conversations::Conversation) -> Result<Option<String>> {
+    let mut seen = HashSet::new();
+    let mut at = c.clone();
+    while at.forward_of.is_none() {
+        let Some(parent) = at.in_reply_to.clone() else { return Ok(c.root.clone()) };
+        if !seen.insert(at.handle) {
+            return Ok(None);
+        }
+        let Some(next) = conversations::get(app, &parent)? else { return Ok(None) };
+        at = next;
+    }
+    Ok(Some(at.handle))
 }
 
 /// Opens the third-party window when the agent is about to get content from below owner level.
@@ -513,10 +565,10 @@ fn attached(app: &SharedApp, handles: &[String]) -> Result<Vec<Row>> {
     })
 }
 
-/// Checks access to a conversation and returns it with its root.
+/// Checks access to a conversation and returns it with the one whose files it shares.
 fn family(app: &SharedApp, who: &Caller, handle: &str) -> Result<Vec<String>> {
     let c = conversations::readable(app, who, handle)?;
-    let root = c.root.filter(|r| *r != c.handle);
+    let root = file_root(app, &c)?.filter(|r| *r != c.handle);
     Ok([Some(c.handle), root].into_iter().flatten().collect())
 }
 
@@ -585,11 +637,10 @@ impl Drop for Busy {
 fn upload(app: &SharedApp, who: &Caller, a: Upload) -> Result<Value> {
     let data = decode_inline(&a.data_base64)?;
     let _busy = a.upload.as_deref().map(|id| Busy::take(app, id)).transpose()?;
-    let mut row = open_upload(app, who, &a)?;
-    let written = append(app, &mut row, &data).and_then(|mut file| {
+    let row = open_upload(app, who, &a)?;
+    let written = append(app, &row, &data).and_then(|mut file| {
         if !a.last {
             file.sync()?;
-            app.store.with(|c| Ok(c.execute("UPDATE files SET size=?2 WHERE id=?1", params![row.id, file.len()])?))?;
             return Ok(json!({
                 "upload": row.id, "received_bytes": file.len(),
                 "next": "Send the next chunk with this upload id. Set final to true on the last one.",
@@ -646,16 +697,16 @@ fn open_upload(app: &SharedApp, who: &Caller, a: &Upload) -> Result<Row> {
     Ok(row)
 }
 
-fn append(app: &SharedApp, row: &mut Row, data: &[u8]) -> Result<SealedFile> {
-    let limits = settings(app)?;
-    let room = limits.max_file_bytes.saturating_sub(row.size);
-    if data.len() as u64 > room {
-        return Err(too_large(limits.max_file_bytes));
+fn append(app: &SharedApp, row: &Row, data: &[u8]) -> Result<SealedFile> {
+    let limit = settings(app)?.max_file_bytes;
+    let len = row.size + data.len() as u64;
+    if len > limit {
+        return Err(too_large(limit));
     }
-    app.store.with(|c| check_quota(c, &limits, &row.uploader, 0, data.len() as u64))?;
+    hold(app, &row.id, len)?;
     let mut file = if disk_path(app, &row.id)?.exists() { row.open(app)? } else { row.create(app)? };
     file.seek(SeekFrom::End(0))?;
-    copy(&mut &data[..], &mut file, room)?;
+    file.write_all(data)?;
     Ok(file)
 }
 
@@ -663,7 +714,7 @@ fn unpack(app: &SharedApp, who: &Caller, archive: &Row, file: SealedFile) -> Res
     let limits = settings(app)?;
     let mut rows: Vec<Row> = vec![];
     let mut room = limits.max_bundle_bytes;
-    let result = archive::unpack(file, |path, source| {
+    let result = archive::unpack(file, 2 * limits.max_files, |path, source| {
         if rows.len() as u64 >= limits.max_files {
             return Err(Error::new(413, "too_large", format!("The archive holds over {} files.", limits.max_files)));
         }
@@ -839,8 +890,9 @@ fn bundle(app: &SharedApp, who: &Caller, handle: &str, rows: &[Row], format: For
         finish(app, &row, &mut out)
     });
     let row = packed.inspect_err(|_| discard(app, &row.id))?;
-    if let Some(foreign) = rows.iter().find(|r| r.foreign()) {
-        let trust = json!({"trust": foreign.provenance["trust"]}).to_string();
+    let foreign = rows.iter().filter(|r| r.foreign()).filter_map(|r| r.provenance["trust"].as_str());
+    if let Some(lowest) = foreign.map(Trust::parse).max_by_key(|t| *t as u8) {
+        let trust = json!({"trust": lowest}).to_string();
         app.store.with(|c| Ok(c.execute("UPDATE files SET provenance=?2 WHERE id=?1", params![row.id, trust])?))?;
     }
     audited(app, who, "download", &row);
@@ -964,6 +1016,10 @@ fn reserve(app: &SharedApp, who: &Caller, id: &str) -> Result<FileRef> {
         if !row.done() {
             return Err(Error::conflict("This upload is not finished yet."));
         }
+        // It mixes what several people wrote; as part of a message it would count as the sender's own words.
+        if row.kind == "bundle" {
+            return Err(Error::invalid("A bundle cannot be sent. Forward its conversation, or upload the files."));
+        }
         let now = util::now();
         let held = c.execute(
             "UPDATE files SET reserved_until=?2 WHERE id=?1 AND status='ready' AND reserved_until<?3",
@@ -1061,6 +1117,27 @@ pub fn summary(files: &[FileRef]) -> Value {
         })
     };
     files.iter().map(public).collect()
+}
+
+/// Copies of attached files for another message by the same sender. Not attached yet; `release` deletes them.
+pub async fn copies(app: &SharedApp, sender: &str, files: &[FileRef]) -> Result<Vec<FileRef>> {
+    if files.is_empty() {
+        return Ok(vec![]);
+    }
+    let (app, sender, files) = (app.clone(), sender.to_string(), files.to_vec());
+    let copy = move |app: &SharedApp, file: &FileRef| {
+        let row = app.store.with(|c| Row::select(c, &file.id))?.filter(Row::done).ok_or_else(no_access)?;
+        let new = New::receiving("inline", &sender, (row.name.clone(), row.path.clone()), row.media_type.clone());
+        Ok::<_, Error>(new.write(app, &mut row.open(app)?, row.size)?.file_ref())
+    };
+    blocking(move || {
+        let mut out = vec![];
+        for file in &files {
+            out.push(copy(&app, file).inspect_err(|_| release(&app, &out))?);
+        }
+        Ok(out)
+    })
+    .await
 }
 
 /// Decrypts and verifies the whole file.

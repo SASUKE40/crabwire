@@ -5,7 +5,7 @@ use axum::{
     http::{HeaderMap, Request, StatusCode},
     response::Response,
 };
-use std::io::Write;
+use futures::FutureExt;
 use tower::ServiceExt;
 
 struct Fixture {
@@ -166,9 +166,25 @@ fn paths_stay_inside() {
     let deep = vec!["d"; 33].join("/");
     let long = "x".repeat(256);
     let very_long = vec!["x".repeat(200); 6].join("/");
-    for bad in
-        ["", ".", "..", "../x", "a/../../x", "/etc", "\\x", "C:\\x", "c:x", "a\nb", "a\u{0}", &deep, &long, &very_long]
-    {
+    for bad in [
+        "",
+        ".",
+        "..",
+        "../x",
+        "a/../../x",
+        "/etc",
+        "\\x",
+        "C:\\x",
+        "c:x",
+        "./C:/x",
+        ".//C:x",
+        ".\\C:\\x",
+        "a\nb",
+        "a\u{0}",
+        &deep,
+        &long,
+        &very_long,
+    ] {
         assert!(clean_path(bad).is_err(), "{bad:?}");
     }
 }
@@ -366,6 +382,7 @@ fn unsafe_archives_are_refused_whole() {
     let cases: Vec<(&str, Vec<u8>)> = vec![
         ("traversal", zip_of(&[("ok", b"1"), ("../x", b"2")])),
         ("absolute", tar_of(&[("ok", b"1", file), ("/etc/x", b"2", file)])),
+        ("drive letter", zip_of(&[("./C:/x", b"1")])),
         ("same after normalising", zip_of(&[("a/b", b"1"), ("a\\b", b"2")])),
         ("same name twice", twins),
         ("zip link", link),
@@ -567,4 +584,186 @@ async fn console_content_and_ranges() {
         assert_eq!(get(Some(ignored)).await, (200, size), "{ignored}");
     }
     assert_eq!(content(&f.app, "f_0", &HeaderMap::new()).await.unwrap_err().status, 404);
+}
+
+/// Asks until `done`, for work that goes on in another task.
+async fn until(what: &str, done: impl Fn() -> bool) {
+    for _ in 0..500 {
+        if done() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("timed out: {what}");
+}
+
+impl Fixture {
+    fn limits(&self, changes: Value) {
+        set_settings(&self.app, &Caller::system("console"), changes.as_object().unwrap()).unwrap();
+    }
+
+    fn count(&self, sql: &str) -> u64 {
+        self.app.store.with(|c| Ok(c.query_row(sql, [], |r| r.get(0))?)).unwrap()
+    }
+
+    fn put_link(&self, who: &Caller) -> String {
+        self.run(who, "file_upload_url", json!({"name": "a"})).unwrap()["url"].as_str().unwrap().into()
+    }
+
+    /// Starts a PUT that sends `data` and then keeps the connection open.
+    fn open_put(&self, url: &str, data: Vec<u8>) -> tokio::task::JoinHandle<Response> {
+        let start = futures::stream::iter([Ok::<_, io::Error>(data)]);
+        let body = Body::from_stream(futures::StreamExt::chain(start, futures::stream::pending()));
+        let request = Request::put(local(url)).body(body).unwrap();
+        tokio::spawn(routes().with_state(self.app.clone()).oneshot(request).map(Result::unwrap))
+    }
+}
+
+#[tokio::test]
+async fn unfinished_uploads_count() {
+    let f = fixture();
+    let who = agent("claude");
+    f.limits(json!({"max_bundle_bytes": MIB}));
+    let (first, second) = (f.put_link(&who), f.put_link(&who));
+    let open = f.open_put(&first, vec![1; MIB as usize * 3 / 2]);
+    until("bytes counted", || f.count("SELECT MAX(size) FROM files") >= MIB * 3 / 2).await;
+    assert_eq!(f.put(&second, vec![2; MIB as usize]).await.0, 413);
+    let chunk = json!({"name": "b", "data_base64": util::b64(vec![0; MIB as usize]), "final": false});
+    assert_eq!(code(f.run(&who, "file_upload", chunk.clone())), "quota_exceeded");
+
+    // The client goes away: nothing of its upload stays.
+    open.abort();
+    until("upload removed", || f.count("SELECT COUNT(*) FROM files") == 0 && f.on_disk() == 0).await;
+    f.run(&who, "file_upload", chunk.clone()).unwrap();
+    f.run(&who, "file_upload", chunk.clone()).unwrap();
+    assert_eq!(code(f.run(&who, "file_upload", chunk)), "quota_exceeded");
+}
+
+#[tokio::test]
+async fn an_agent_has_few_uploads_at_once() {
+    let f = fixture();
+    let who = agent("claude");
+    let open: Vec<_> = (0..8).map(|_| f.open_put(&f.put_link(&who), vec![1])).collect();
+    until("all running", || f.count("SELECT COUNT(*) FROM files WHERE size>0") == 8).await;
+    let url = f.put_link(&who);
+    assert_eq!(f.put(&url, "x").await.0, 429);
+    assert_eq!(f.put(&f.put_link(&agent("codex")), "x").await.0, 200);
+    open.iter().for_each(tokio::task::JoinHandle::abort);
+    until("uploads gone", || f.on_disk() == 1).await;
+    assert_eq!(f.put(&url, "x").await.0, 200, "the refusal leaves the link usable");
+}
+
+#[tokio::test]
+async fn a_silent_upload_ends() {
+    let f = fixture();
+    let url = f.put_link(&agent("claude"));
+    let open = f.open_put(&url, vec![1]);
+    until("running", || f.count("SELECT COUNT(*) FROM files WHERE size>0") == 1).await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(31)).await;
+    tokio::time::resume();
+    assert_eq!(open.await.unwrap().status(), 422);
+    assert_eq!(f.on_disk(), 0);
+}
+
+#[test]
+fn archives_with_too_many_entries_are_refused() {
+    let f = fixture();
+    let who = agent("claude");
+    let unpack = |data: &[u8]| f.run(&who, "file_upload", json!({"data_base64": util::b64(data), "unpack": true}));
+
+    // One entry, and a zip64 end record that announces three million.
+    let mut zip = zip_of(&[(&"a".repeat(3000), &vec![1; 4 << 20])]);
+    let end = zip.windows(4).rposition(|w| w == b"PK\x05\x06").unwrap();
+    let start = zip.windows(4).rposition(|w| w == b"PK\x01\x02").unwrap() as u64;
+    let tail = zip.split_off(end);
+    let mut record = b"PK\x06\x06".to_vec();
+    record.extend(44u64.to_le_bytes());
+    record.extend([45, 0, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    for n in [3_000_000, 3_000_000, end as u64 - start, start] {
+        record.extend(n.to_le_bytes());
+    }
+    record.extend(b"PK\x06\x07\0\0\0\0");
+    record.extend((end as u64).to_le_bytes());
+    record.extend(1u32.to_le_bytes());
+    zip.extend(record);
+    zip.extend(&tail);
+    let at = zip.len() - tail.len();
+    zip[at + 8..at + 20].fill(0xff);
+    assert_eq!(unpack(&zip).unwrap_err().status, 413);
+
+    f.limits(json!({"max_files": 1}));
+    let names: Vec<_> = (0..3).map(|n| format!("d{n}/")).collect();
+    let mut entries: Vec<_> = names.iter().map(|n| (n.as_str(), &b""[..])).collect();
+    entries.insert(0, ("a", b"1"));
+    let kind = |name: &str| if name == "a" { tar::EntryType::Regular } else { tar::EntryType::Directory };
+    let as_tar: Vec<_> = entries.iter().map(|(name, data)| (*name, *data, kind(name))).collect();
+    for archive in [zip_of(&entries), tar_of(&as_tar)] {
+        assert_eq!(unpack(&archive).unwrap_err().status, 413);
+    }
+    assert_eq!(f.on_disk(), 0);
+}
+
+#[test]
+fn bundles_stay_what_they_are() {
+    let f = fixture();
+    let who = agent("claude");
+    for (at, trust) in [Trust::Agent, Trust::External].into_iter().enumerate() {
+        let files = prepare(&f.app, &who, &[json!({"name": format!("{at}.txt"), "text": "x"})]).unwrap();
+        attach(&f.app, "h_1", &files, &provenance(trust)).unwrap();
+    }
+    let rows = attached(&f.app, &["h_1".into()]).unwrap();
+    let out = bundle(&f.app, &who, "h_1", &rows, Format::Zip).unwrap();
+    let id = &out["file"]["id"];
+    let trust = || f.app.store.with(|c| Row::select(c, id.as_str().unwrap())).unwrap().unwrap().provenance;
+    assert_eq!(trust(), json!({"trust": "external"}));
+    assert!(prepare(&f.app, &who, &[json!({"id": id}), json!({"id": "f_1"})]).unwrap_err().message.contains("bundle"));
+    assert_eq!(trust(), json!({"trust": "external"}));
+    f.run(&who, "file_read", json!({"file": id})).unwrap();
+    assert!(access::in_third_party_window(&f.app, "claude"));
+}
+
+#[test]
+fn a_forward_does_not_share_the_first_files() {
+    let f = fixture();
+    let (claude, codex, kiro) = (agent("claude"), agent("codex"), agent("kiro"));
+    let mail = |handle: &str, from: &str, to: &str, forward_of: Option<&str>, in_reply_to: Option<&str>| {
+        let c = conversations::Conversation {
+            handle: handle.into(),
+            owner: to.into(),
+            destination: conversations::MAILBOX.into(),
+            ref_: Some(from.into()),
+            status: "delivered".into(),
+            root: Some("h_1".into()),
+            forward_of: forward_of.map(Into::into),
+            in_reply_to: in_reply_to.map(Into::into),
+            from: json!({"kind": "agent"}),
+            ..Default::default()
+        };
+        conversations::create(&f.app, c).unwrap();
+    };
+    mail("h_1", "claude", "codex", None, None);
+    mail("h_2", "codex", "claude", None, Some("h_1"));
+    mail("h_3", "codex", "kiro", Some("h_1"), None);
+    mail("h_4", "kiro", "codex", None, Some("h_3"));
+    let mut ids = vec![];
+    for handle in ["h_1", "h_3"] {
+        let files = prepare(&f.app, &claude, &[json!({"name": format!("{handle}.txt"), "text": "x"})]).unwrap();
+        attach(&f.app, handle, &files, &provenance(Trust::OwnerAgent)).unwrap();
+        ids.push(files[0].id.clone());
+    }
+    let names = |who: &Caller, handle: &str| {
+        let out = f.run(who, "files_list", json!({"conversation": handle})).unwrap();
+        out["files"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    for handle in ["h_3", "h_4"] {
+        assert_eq!(names(&kiro, handle), ["h_3.txt"], "{handle}");
+        assert_eq!(f.run(&kiro, "files_bundle", json!({"conversation": handle})).unwrap()["count"], 1);
+    }
+    assert_eq!(code(f.run(&kiro, "file_read", json!({"file": ids[0]}))), "forbidden");
+    assert!(f.run(&kiro, "file_read", json!({"file": ids[1]})).is_ok());
+    for who in [&claude, &codex] {
+        assert_eq!(names(who, "h_2"), ["h_1.txt"]);
+        assert!(f.run(who, "file_read", json!({"file": ids[0]})).is_ok());
+    }
 }

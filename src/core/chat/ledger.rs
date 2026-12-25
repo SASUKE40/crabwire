@@ -1,15 +1,14 @@
 //! What the chat layer remembers: handled messages, our own posts, threads, turns, drops and quotas.
 
-use super::{Message, notices};
+use super::Message;
 use crate::{
     Error, Result,
     app::SharedApp,
-    core::{audit, conversations},
-    types::Caller,
+    core::{audit, conversations, messaging},
     util,
 };
 use rusqlite::{OptionalExtension, Transaction, params};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use std::collections::VecDeque;
 
 pub const SCHEMA: &str = "
@@ -34,7 +33,6 @@ CREATE TABLE IF NOT EXISTS chat_guard (
     block TEXT NOT NULL, space TEXT NOT NULL, thread TEXT NOT NULL, at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chat_guard_by_thread ON chat_guard(block, space, thread, at);
-CREATE TABLE IF NOT EXISTS chat_turns (key TEXT PRIMARY KEY, turns INTEGER NOT NULL, paused_at REAL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS chat_drops (
     block TEXT NOT NULL, reason TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (block, reason)
 );
@@ -95,7 +93,6 @@ pub fn prune(app: &SharedApp) -> Result<()> {
         for table in ["chat_seen", "chat_active", "chat_posts", "chat_threads", "chat_guard", "chat_rolling"] {
             c.execute(&format!("DELETE FROM {table} WHERE at<?1"), [util::now() - KEEP_S])?;
         }
-        c.execute("DELETE FROM chat_turns WHERE at<?1 AND paused_at IS NULL", [util::now() - KEEP_S])?;
         c.execute("DELETE FROM chat_handles WHERE at<?1", [util::now() - 6.0 * KEEP_S])?;
         Ok(())
     })
@@ -327,74 +324,18 @@ pub fn thread_key(channel: &str, root: &str) -> String {
     format!("{channel}:{root}")
 }
 
-/// Turn cap of one thread, keyed `<block>:<space>:<channel>:<root>`: counts a message in either direction. False once
-/// the cap is passed; the owner is told the first time.
+/// Turn cap of one thread by its [`turn_key`]: counts a message in either direction. False once the cap is passed.
 pub fn count_turn(app: &SharedApp, key: &str) -> Result<bool> {
-    let cap = match app.cfg.root.get("turn_cap") {
-        None => 200,
-        Some(v) => v.as_u64().unwrap_or(0),
-    };
-    if cap == 0 {
-        return Ok(true);
+    match messaging::count_turn(app, key) {
+        Ok(()) => Ok(true),
+        Err(e) if e.code == "paused" => Ok(false),
+        Err(e) => Err(e),
     }
-    let now = util::now();
-    let (open, first) = app.store.tx(|tx| {
-        let sql = "SELECT turns, paused_at IS NOT NULL FROM chat_turns WHERE key=?1";
-        let (turns, paused) =
-            tx.query_row(sql, [key], |r| Ok((r.get::<_, u64>(0)?, r.get(1)?))).optional()?.unwrap_or((0, false));
-        let open = !paused && turns < cap;
-        tx.execute(
-            "INSERT INTO chat_turns VALUES (?1,?2,?3,?4)
-             ON CONFLICT(key) DO UPDATE SET turns=excluded.turns, paused_at=COALESCE(paused_at, excluded.paused_at),
-                 at=excluded.at",
-            params![key, turns + u64::from(open), (!open).then_some(now), now],
-        )?;
-        Ok((open, !open && !paused))
-    })?;
-    if first {
-        let text = format!("A chat thread reached {cap} automatic turns and is paused. Resume it in the inbox.");
-        notices::raise(app, &pause_key(key), &text, json!({"root": key}));
-        audit::record(
-            app,
-            audit::Entry {
-                origin: key.split(':').next().unwrap_or_default().into(),
-                action: "turn_cap".into(),
-                target: key.into(),
-                outcome: "refused".into(),
-                ..Default::default()
-            },
-        );
-    }
-    Ok(open)
 }
 
-fn pause_key(key: &str) -> String {
-    format!("turn_cap:{key}")
-}
-
-/// Threads paused by the turn cap, latest first: `{root, turns, paused_at}`.
-pub fn paused(app: &SharedApp) -> Result<Vec<Value>> {
-    app.store.with(|c| {
-        let sql = "SELECT key, turns, paused_at FROM chat_turns WHERE paused_at IS NOT NULL ORDER BY paused_at DESC";
-        let read = |r: &rusqlite::Row| {
-            Ok(json!({"root": r.get::<_, String>(0)?, "turns": r.get::<_, u64>(1)?,
-                      "paused_at": util::iso(r.get(2)?)}))
-        };
-        Ok(c.prepare(sql)?.query_map([], read)?.collect::<rusqlite::Result<_>>()?)
-    })
-}
-
-/// Lets a paused thread continue with a fresh count. False when it was not paused.
-pub fn resume(app: &SharedApp, who: &Caller, key: &str) -> Result<bool> {
-    crate::core::access::require_owner(who)?;
-    let sql = "DELETE FROM chat_turns WHERE key=?1 AND paused_at IS NOT NULL";
-    let resumed = app.store.with(|c| Ok(c.execute(sql, [key])?))? > 0;
-    if resumed {
-        notices::clear(app, &pause_key(key));
-        let block = key.split(':').next().unwrap_or_default();
-        audit::record(app, audit::Entry::by(who, block, "conversation_resume").target(key));
-    }
-    Ok(resumed)
+/// What the turn cap counts for a thread. Messaging counts answers under the same key.
+pub fn turn_key(thread: [&str; 4]) -> String {
+    thread.join(":")
 }
 
 // ---- Drops ----

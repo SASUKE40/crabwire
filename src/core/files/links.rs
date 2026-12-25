@@ -1,6 +1,6 @@
 //! Signed single-use links: `GET /files/get/{id}` and `PUT /files/put/{id}`.
 
-use super::{Row, SealedFile, blocking, finish, note_read, readable, settings, too_large};
+use super::{BLOCK, Busy, Row, SealedFile, blocking, discard, finish, hold, note_read, readable, settings, too_large};
 use crate::{Error, Result, app::SharedApp, core::access, types::Caller, util};
 use axum::{
     Json, Router,
@@ -17,9 +17,16 @@ use serde_json::{Value, json};
 use std::{
     io::{self, Read, Seek, SeekFrom, Write},
     ops::Range,
+    time::Duration,
 };
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
+
+/// An upload that sends nothing for this long is given up.
+const IDLE: Duration = Duration::from_secs(30);
+/// Uploads at the same time, by one agent and by all. Each one keeps a thread.
+const PUTS_PER_AGENT: usize = 8;
+const PUTS: usize = 32;
 
 pub fn routes() -> Router<SharedApp> {
     Router::new().route("/files/get/{id}", get(download)).route("/files/put/{id}", put(upload))
@@ -69,8 +76,8 @@ fn closed() -> Error {
     Error::new(404, "link_closed", "This link was used, has expired or is not valid. Ask for a new one.")
 }
 
-/// Uses the link up and returns its caller with the rights it has now.
-fn redeem(app: &SharedApp, kind: &str, file: &str, token: &str) -> Result<Caller> {
+/// What a link that is still in time says.
+fn claims(app: &SharedApp, kind: &str, file: &str, token: &str) -> Result<Value> {
     let (payload, signature) = token.split_once('.').ok_or_else(closed)?;
     let expected = util::hmac_sha256(&link_key(app)?, payload.as_bytes());
     let signature = util::b64url_decode(signature).ok_or_else(closed)?;
@@ -80,9 +87,11 @@ fn redeem(app: &SharedApp, kind: &str, file: &str, token: &str) -> Result<Caller
     let claims: Value =
         util::b64url_decode(payload).and_then(|p| serde_json::from_slice(&p).ok()).ok_or_else(closed)?;
     let expired = claims["e"].as_f64().is_none_or(|e| util::now() > e);
-    if claims["k"] != kind || claims["f"] != file || expired {
-        return Err(closed());
-    }
+    if claims["k"] != kind || claims["f"] != file || expired { Err(closed()) } else { Ok(claims) }
+}
+
+/// Uses the link up and returns its caller with the rights it has now.
+fn redeem(app: &SharedApp, claims: &Value) -> Result<Caller> {
     let caller: Option<String> = app.store.with(|c| {
         let nonce = claims["n"].as_str();
         Ok(c.query_row("DELETE FROM file_links WHERE nonce=?1 RETURNING caller", [nonce], |r| r.get(0)).optional()?)
@@ -110,7 +119,7 @@ async fn download(
     }
     let (at, file) = (app.clone(), id.clone());
     let row = blocking(move || {
-        let who = redeem(&at, "get", &file, &token.t)?;
+        let who = redeem(&at, &claims(&at, "get", &file, &token.t)?)?;
         let row = readable(&at, &who, &file).map_err(|_| closed())?;
         note_read(&at, &who, &row);
         super::audited(&at, &who, "download", &row);
@@ -195,6 +204,35 @@ fn parse_range(value: &str, size: u64) -> Option<Option<Range<u64>>> {
     Some(Some(range).filter(|r| !r.is_empty()))
 }
 
+/// An upload that is removed again unless it is finished, also when the client goes away in the middle.
+struct Partial {
+    app: SharedApp,
+    row: Row,
+    finished: bool,
+}
+
+impl Partial {
+    fn keep(mut self) {
+        self.finished = true;
+    }
+}
+
+impl Drop for Partial {
+    fn drop(&mut self) {
+        if !self.finished {
+            discard(&self.app, &self.row.id);
+        }
+    }
+}
+
+/// Places among the uploads that run now, or a refusal that leaves the link usable.
+fn slots(app: &SharedApp, agent: &str) -> Result<[Busy; 2]> {
+    let free = |name: &str, count: usize| (0..count).find_map(|n| Busy::take(app, &format!("{name} {n}")).ok());
+    let full = || Error::rate_limited("Too many uploads are running. Try again when one of them has finished.");
+    let own = free(&format!("put {agent}"), PUTS_PER_AGENT).ok_or_else(full)?;
+    Ok([own, free("put", PUTS).ok_or_else(full)?])
+}
+
 async fn upload(
     State(app): State<SharedApp>,
     Path(id): Path<String>,
@@ -202,71 +240,87 @@ async fn upload(
     headers: HeaderMap,
     body: Body,
 ) -> Result<Response> {
-    let (at, file) = (app.clone(), id.clone());
-    let (who, row, limit) = blocking(move || {
-        let who = redeem(&at, "put", &file, &token.t)?;
-        let row = at.store.with(|c| Row::select(c, &file))?;
+    let at = app.clone();
+    let (_slots, who, partial, limit) = blocking(move || {
+        let claims = claims(&at, "put", &id, &token.t)?;
+        let slots = slots(&at, claims["r"].as_str().unwrap_or_default())?;
+        let who = redeem(&at, &claims)?;
+        let row = at.store.with(|c| Row::select(c, &id))?;
         let row = row.filter(|r| r.status == "waiting" && r.uploader == who.agent).ok_or_else(closed)?;
         let limit = settings(&at)?.max_file_bytes.min(row.want_size.unwrap_or(u64::MAX));
-        Ok((who, row, limit))
+        Ok((slots, who, Partial { app: at, row, finished: false }, limit))
     })
     .await?;
     let announced = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
-    let received = if announced.is_some_and(|n| n > limit) {
-        Err(too_large(limit))
-    } else {
-        receive(&app, &row, body, limit).await
-    };
-    match received {
+    match receive(partial, body, announced, limit).await {
         Ok(done) => {
             super::audited(&app, &who, "upload", &done);
             Ok(Json(json!({"file": done.record()})).into_response())
         }
+        Err(e) if e.status >= 500 => Err(e),
         Err(e) => {
-            blocking(move || {
-                super::discard(&app, &row.id);
-                Ok(())
-            })
-            .await?;
-            if e.status >= 500 {
-                return Err(e);
-            }
             let status = if e.status == 413 { StatusCode::PAYLOAD_TOO_LARGE } else { StatusCode::UNPROCESSABLE_ENTITY };
             Ok((status, Json(json!({"error": "upload_refused", "detail": e.message}))).into_response())
         }
     }
 }
 
-/// Hands the body to a blocking writer chunk by chunk.
-async fn receive(app: &SharedApp, row: &Row, body: Body, limit: u64) -> Result<Row> {
+/// Hands the body to a blocking writer chunk by chunk. Bytes count against the quota before they are written.
+async fn receive(partial: Partial, body: Body, announced: Option<u64>, limit: u64) -> Result<Row> {
     let (tx, mut rx) = mpsc::channel::<Bytes>(4);
-    let (at, row) = (app.clone(), row.clone());
     let writer = tokio::spawn(blocking(move || {
-        let mut file = row.create(&at)?;
-        while let Some(chunk) = rx.blocking_recv() {
-            if file.len() + chunk.len() as u64 > limit {
+        let (app, row) = (&partial.app, &partial.row);
+        let mut held = row.held();
+        let mut reach = |len: u64, wish: u64| {
+            if len > limit {
                 return Err(too_large(limit));
             }
+            if len > held {
+                held = wish.min(limit);
+                // Near the end of the quota there may be no room for a whole block.
+                hold(app, &row.id, held).or_else(|_| {
+                    held = len;
+                    hold(app, &row.id, held)
+                })?;
+            }
+            Ok(())
+        };
+        reach(announced.unwrap_or(0), announced.unwrap_or(0))?;
+        let mut file = row.create(app)?;
+        while let Some(chunk) = rx.blocking_recv() {
+            let len = file.len() + chunk.len() as u64;
+            reach(len, len + BLOCK)?;
             file.write_all(&chunk)?;
         }
-        Ok((at, row, file))
+        // In this order, so that the file is closed when both are dropped.
+        Ok((file, partial))
     }));
     let mut body = body.into_data_stream();
-    let mut complete = true;
-    while let Some(chunk) = body.next().await {
-        let Ok(chunk) = chunk else {
-            complete = false;
-            break;
-        };
-        // The writer stops early only to report an error.
-        if tx.send(chunk).await.is_err() {
-            break;
+    let complete = loop {
+        match tokio::time::timeout(IDLE, body.next()).await {
+            Ok(Some(Ok(chunk))) => {
+                // The writer stops early only to report an error.
+                if tx.send(chunk).await.is_err() {
+                    break true;
+                }
+            }
+            Ok(None) => break true,
+            Ok(Some(Err(_))) | Err(_) => break false,
         }
-    }
+    };
     drop(tx);
-    let (app, row, mut file) = writer.await.map_err(|_| Error::internal("a file task stopped"))??;
-    if !complete {
-        return Err(Error::invalid("The upload was interrupted. Ask for a new link and send the file again."));
-    }
-    blocking(move || finish(&app, &row, &mut file)).await
+    let (mut file, partial) = writer.await.map_err(|_| Error::internal("a file task stopped"))??;
+    blocking(move || {
+        let result = if complete {
+            finish(&partial.app, &partial.row, &mut file)
+        } else {
+            Err(Error::invalid("The upload was interrupted. Ask for a new link and send the file again."))
+        };
+        drop(file);
+        if result.is_ok() {
+            partial.keep();
+        }
+        result
+    })
+    .await
 }

@@ -89,6 +89,7 @@ pub struct Outgoing {
 
 #[derive(Debug, Clone, Default)]
 pub struct Reply {
+    /// For [`Block::reply`]: framed, with the file note, as in [`Outgoing`]. For [`Block::relay`]: what the agent wrote.
     pub text: String,
     pub final_: bool,
     /// `steer`, `queue` or `interrupt`.

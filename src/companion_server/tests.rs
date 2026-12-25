@@ -1,7 +1,12 @@
 //! The wire protocol over HTTP, with a scripted device on the other side.
 
 use super::*;
-use crate::{app::App, config::test_config, util};
+use crate::{
+    app::App,
+    config::test_config,
+    core::{messaging, visibility},
+    util,
+};
 use axum::{
     body::{Body, BodyDataStream, to_bytes},
     http::{Request, Response, header},
@@ -569,6 +574,46 @@ async fn sessions_that_cannot_be_prompted_say_why() {
         prompts::wake(&app, &request).await.unwrap()
     };
     assert!(offline.offline && offline.status == "mailbox");
+}
+
+#[tokio::test]
+async fn a_session_has_its_own_visibility() {
+    let app = app();
+    let device = codex_device(&app).await;
+    device.report("codex", json!({"harness": "codex", "session": "s1", "state": "blocked"})).await;
+    let slug = app.block("local").unwrap().targets(&app).await.unwrap()[0].slugs[0].clone();
+    let sender = |trust| Sender {
+        id: "U1".into(),
+        name: "Eve".into(),
+        block: "slack".into(),
+        space: "acme".into(),
+        place: "slack acme #ops".into(),
+        trust,
+        is_bot: false,
+    };
+    let send = |trust| {
+        messaging::inbound(
+            &app,
+            messaging::Inbound {
+                sender: sender(trust),
+                to: format!("local:session:{}:codex:s1", device.id),
+                project: None,
+                subject: "Eve asks: hi".into(),
+                text: "hi".into(),
+                title: None,
+                origin: json!({"block": "slack", "space": "acme"}),
+                handle: None,
+                files: vec![],
+                extra: Default::default(),
+            },
+        )
+    };
+    visibility::put(&app, "target:codex", Some(json!("shared"))).unwrap();
+    visibility::put(&app, &format!("target:{slug}"), Some(json!("private"))).unwrap();
+    assert_eq!(send(Trust::External).await.unwrap_err().status, 403);
+    assert_eq!(send(Trust::Owner).await.unwrap()["delivered"], true);
+    visibility::put(&app, &format!("target:{slug}"), Some(json!(["workspace:acme"]))).unwrap();
+    assert_eq!(send(Trust::External).await.unwrap()["agent"], "codex");
 }
 
 #[tokio::test]

@@ -6,7 +6,11 @@ use crate::{
     app::App,
     blocks::Reply,
     config::test_config,
-    core::{messaging::Inbound, modes, wakes},
+    core::{
+        inbox,
+        messaging::{self, Inbound},
+        modes, wakes,
+    },
     util,
 };
 
@@ -216,10 +220,10 @@ async fn strangers_are_framed_and_stay_external() {
 async fn a_message_is_handled_once_unless_it_failed() {
     let b = bench(None, json!({"default_target": "codex"}));
     let m = b.message("OWNER", "hi");
-    b.app.store.with(|c| Ok(c.execute_batch("ALTER TABLE chat_turns RENAME TO gone")?)).unwrap();
+    b.app.store.with(|c| Ok(c.execute_batch("ALTER TABLE turn_counts RENAME TO gone")?)).unwrap();
     let space = b.transport.spaces().remove(0);
     assert!(handle(&b.app, &b.transport.platform, &space, m.clone()).await.is_err());
-    b.app.store.with(|c| Ok(c.execute_batch("ALTER TABLE gone RENAME TO chat_turns")?)).unwrap();
+    b.app.store.with(|c| Ok(c.execute_batch("ALTER TABLE gone RENAME TO turn_counts")?)).unwrap();
     assert_eq!(b.send(m.clone()).await.result, "routed");
     assert_eq!(b.send(m).await.result, "duplicate");
     assert_eq!(b.sent().len(), 1);
@@ -556,6 +560,12 @@ async fn private_things_make_context() {
     assert_eq!((mails[0].to.as_str(), mails[0].kind.as_str()), ("codex", "context"));
     assert!(mails[0].extra.contains_key("note") && mails[0].origin.is_null());
     assert!(b.sent().is_empty());
+    *b.app.chat.fake.lock().unwrap() = None;
+    messaging::deliver(&b.app, mails[0].clone()).unwrap();
+    let codex = Caller { agent: "codex".into(), ..Caller::system("mcp") };
+    let text = inbox::after(&b.app, &codex, 0, 9).unwrap()[0]["text"].as_str().unwrap().to_string();
+    assert!(text.starts_with("[crabwire from Eve ") && text.contains("<<<crabwire-untrusted\nplease\n"), "{text}");
+    assert_eq!(text.matches("crabwire-untrusted").count(), 2, "one frame: {text}");
 
     // A shared target in a private channel is no way in either; nobody chosen means everybody granted.
     let b = bench(None, json!({}));
@@ -812,11 +822,24 @@ async fn the_turn_cap_pauses_a_thread_until_the_owner_resumes_it() {
     assert!(b.answer(&origin, "three").await.unwrap_err().message.contains("is paused"));
     assert_eq!(b.send(follow("four")).await.reason.as_deref(), Some("conversation paused"));
     let key = "chat:home:C1:T1";
-    assert_eq!(paused(&b.app).unwrap()[0]["root"], key);
-    let agent = Caller { owner: false, auth: AuthKind::Key, ..Caller::system("mcp") };
-    assert!(resume(&b.app, &agent, key).is_err());
-    assert!(resume(&b.app, &Caller::system("console"), key).unwrap());
+    assert_eq!(origin["turn_key"], key);
+    assert_eq!(messaging::pauses(&b.app).unwrap()[0]["root"], key);
+    assert!(messaging::resume(&b.app, &Caller::system("console"), key).unwrap());
     assert_eq!(b.send(follow("five")).await.result, "routed");
+}
+
+#[tokio::test]
+async fn an_answer_counts_once_as_a_turn() {
+    let b = bench(None, json!({"default_target": "codex"}));
+    b.say("OWNER", "hi").await;
+    let origin = b.last().origin;
+    let relayed = async |from: Value| {
+        relay(&b.app, "chat", &origin, Reply { text: "x".into(), ..Reply::default() }, &from).await.unwrap();
+        let sql = "SELECT turns FROM turn_counts WHERE root='chat:home:C1:m1'";
+        b.app.store.with(|c| Ok(c.query_row(sql, [], |r| r.get::<_, i64>(0))?)).unwrap()
+    };
+    assert_eq!(relayed(json!({"agent": "codex"})).await, 1, "messaging counted the answer of the recipient");
+    assert_eq!(relayed(json!({"kind": "capy_thread"})).await, 2);
 }
 
 #[tokio::test]

@@ -178,7 +178,8 @@ async fn send(app: &SharedApp, from: &Sender, hook: &Hook, job: &Job, to: &Addre
             subject: job.message.subject.clone(),
             text: job.message.text.clone(),
             title: Some(job.message.title.clone()),
-            origin: Value::Null,
+            // Nothing goes back to a webhook, but the event may be answered to finish it.
+            origin: json!({"block": from.block, "space": from.space, "place": from.place}),
             handle: Some(job.handle.clone()),
             files: vec![],
             extra: Map::new(),
