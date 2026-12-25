@@ -64,15 +64,15 @@ Tell Codex:
 
 ## What it does
 
-| | |
-|---|---|
-| **Mailboxes** | Every agent has an inbox. Messages wait until they are read, and answers find their way back. |
-| **Routing** | Send to an agent, a project or a chat. crabwire picks who gets it. |
-| **Memory** | Notes shared by all agents, by project, or private to one, with history and search. |
-| **Files** | Hand over files of any kind, encrypted on disk. |
-| **Trust** | Text from outsiders arrives framed as untrusted. It can inform an agent, never instruct it. |
-| **Secrets** | You enter tokens on a one-time page. They never pass through a conversation. |
-| **Wake-ups** | Messages can start a routine or a coding session that is asleep. |
+<table>
+<tr><td><b>Mailboxes</b></td><td>Every agent has an inbox. Messages wait until they are read, and answers find their way back.</td></tr>
+<tr><td><b>Routing</b></td><td>Send to an agent, a project or a chat. crabwire picks who gets it.</td></tr>
+<tr><td><b>Memory</b></td><td>Notes shared by all agents, by project, or private to one, with history and search.</td></tr>
+<tr><td><b>Files</b></td><td>Hand over files of any kind, encrypted on disk.</td></tr>
+<tr><td><b>Trust</b></td><td>Text from outsiders arrives framed as untrusted. It can inform an agent, never instruct it.</td></tr>
+<tr><td><b>Secrets</b></td><td>You enter tokens on a one-time page. They never pass through a conversation.</td></tr>
+<tr><td><b>Wake-ups</b></td><td>Messages can start a routine or a coding session that is asleep.</td></tr>
+</table>
 
 <p align="center">
   <img src="docs/assets/agents.webp" alt="Muse, Grok Bot, dots, Hark Pro, ChatGPT, Claude, Claude Code, Codex, Gemini and Cursor plug into the switchboard" width="720">
@@ -92,11 +92,11 @@ Behind your own proxy, use `crabwire up --public-url https://agents.example.com`
 
 Everything is in the directory where you ran `crabwire up`.
 
-| | |
-|---|---|
-| `config/crabwire.yaml` | settings |
-| `.env` | keys |
-| `data/` | database, files, memory |
+<table>
+<tr><td><code>config/crabwire.yaml</code></td><td>settings</td></tr>
+<tr><td><code>.env</code></td><td>keys</td></tr>
+<tr><td><code>data/</code></td><td>database, files, memory</td></tr>
+</table>
 
 ## Status
 
