@@ -70,8 +70,17 @@ impl App {
     /// As `for_tests`, without any block, so that no block type has to accept the settings.
     #[cfg(test)]
     pub fn without_blocks(cfg: Config) -> SharedApp {
+        Self::with_only(cfg, BTreeMap::new())
+    }
+
+    /// As `for_tests`, with these blocks in place of the configured ones.
+    #[cfg(test)]
+    pub fn with_only(cfg: Config, blocks: BTreeMap<String, Arc<dyn Block>>) -> SharedApp {
         let key = crate::util::random_bytes::<32>();
-        Arc::new(Self::bare(cfg, Store::memory().unwrap(), Sealer::from_key(&key), Sealer::from_key(&key)).unwrap())
+        let store = Store::memory().unwrap();
+        let app = Self::bare(cfg, store, Sealer::from_key(&key), Sealer::from_key(&key)).unwrap();
+        let _ = app.blocks.set(blocks);
+        Arc::new(app)
     }
 
     fn assemble(

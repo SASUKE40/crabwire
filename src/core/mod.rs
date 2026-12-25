@@ -10,6 +10,7 @@ use serde_json::Value;
 pub mod access;
 pub mod agents;
 pub mod audit;
+pub mod avatars;
 pub mod chat;
 pub mod claims;
 pub mod connect;

@@ -1,6 +1,6 @@
 //! Everything `send` can reach, slugs, aliases and address resolution (docs/spec/10-core.md section 7).
 
-use super::{agents, audit, projects, routes};
+use super::{agents, audit, avatars, projects, routes};
 use crate::{Error, Result, app::SharedApp, blocks::Block, bus::Event, types::*, util};
 use futures::future::join_all;
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -162,13 +162,10 @@ fn agent_rows(app: &SharedApp) -> Result<Vec<Target>> {
         .collect())
 }
 
-/// Picture of an agent in `<data dir>/avatars`: file name and public address.
+/// File name and public address of an agent's picture.
 fn avatar(app: &SharedApp, agent: &str) -> Option<(String, Option<String>)> {
-    let file = format!("{agent}.png");
-    let changed = std::fs::metadata(app.cfg.data_dir().join("avatars").join(&file)).ok()?.modified().ok()?;
-    let version = changed.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
-    let url = app.cfg.public_url().map(|base| format!("{base}/avatars/{file}?v={version}"));
-    Some((file, url))
+    let (file, path) = avatars::of_agent(app, agent)?;
+    Some((file, app.cfg.public_url().map(|base| format!("{base}{path}"))))
 }
 
 fn project_rows(app: &SharedApp) -> Result<Vec<Target>> {

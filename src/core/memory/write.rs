@@ -227,7 +227,9 @@ fn relocate(app: &SharedApp, who: &Caller, id: &str, to: &Scope, action: &str) -
         e.save(tx, action, &who.agent)?;
         Ok(e.path())
     })?;
-    done(app, who, &format!("memory_{action}"), path);
+    let entry = audit::Entry::by(who, "memory", &format!("memory_{action}")).target(path);
+    audit::record(app, entry.outcome("ok", format!("from {}", found.scope)));
+    app.bus.emit(Event::Changed { topic: "memory" });
     Ok(json!({"moved": found.id, "from": found.scope, "to": to.to_string()}))
 }
 

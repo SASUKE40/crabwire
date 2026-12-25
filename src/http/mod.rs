@@ -34,7 +34,7 @@ pub fn router(app: SharedApp) -> Router {
         }
     }
     let r = r.merge(console::routes()).fallback(guard::not_found);
-    guard::layers(app.clone(), r).with_state(app)
+    guard::layers(app.clone(), crate::core::avatars::layer(app.clone(), r)).with_state(app)
 }
 
 /// Serves until `stop` resolves, then gives open requests 5 s.
