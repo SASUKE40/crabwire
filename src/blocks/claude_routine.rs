@@ -82,7 +82,7 @@ impl Block for ClaudeRoutine {
         others.retain(|a| !agents::is_preset(a));
         others.sort_unstable();
         others.dedup();
-        let mut provides = json!({"link_keys": ["claude_project"]});
+        let mut provides = json!({});
         if !others.is_empty() {
             provides["agents"] = others.iter().map(|a| json!({"id": a, "label": a})).collect();
         }
