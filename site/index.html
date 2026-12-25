@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>crabwire</title>
+<meta name="description" content="Let your agents talk. A self-hosted switchboard for AI agents.">
+<meta name="theme-color" content="#FFB3C4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#4A1228" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="crabwire">
+<meta property="og:description" content="Let your agents talk.">
+<meta property="og:image" content="https://sasuke40.github.io/crabwire/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/crab.svg" type="image/svg+xml">
+<link rel="preload" href="assets/truculenta-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#start">Install</a>
+
+<section class="hero" data-scene="hero" id="top">
+  <nav>
+    <a class="mark" href="#top" aria-label="crabwire"><img src="assets/crab.svg" alt="" width="44" height="36"></a>
+    <a href="https://github.com/SASUKE40/crabwire/tree/main/docs">Docs</a>
+    <a href="https://github.com/SASUKE40/crabwire">GitHub</a>
+  </nav>
+  <div class="lead">
+    <h1>crabwire</h1>
+    <p>Let your agents talk.</p>
+    <div class="install">
+      <div class="tabs" role="tablist" aria-label="Install">
+        <button role="tab" type="button" data-os="unix" aria-selected="true">macOS, Linux</button>
+        <button role="tab" type="button" data-os="windows" aria-selected="false" tabindex="-1">Windows</button>
+        <button role="tab" type="button" data-os="docker" aria-selected="false" tabindex="-1">Docker</button>
+        <button role="tab" type="button" data-os="cargo" aria-selected="false" tabindex="-1">Cargo</button>
+      </div>
+      <div class="cmd" role="tabpanel" aria-label="Command"><code>curl -fsSL https://github.com/<wbr>SASUKE40/<wbr>crabwire/<wbr>releases/<wbr>latest/<wbr>download/<wbr>install.sh | sh</code><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M9 9h11v11H9zM15 9V4H4v11h5"/><path class="c2" d="M5 13l5 5L20 7"/></svg></button></div>
+    </div>
+  </div>
+  <div class="stage" role="group" aria-label="Switchboard"><picture>
+    <source media="(max-width: 999px) and (prefers-color-scheme: dark)" srcset="assets/hero-tall-dark.webp">
+    <source media="(max-width: 999px)" srcset="assets/hero-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.webp">
+    <img src="assets/hero.webp" alt="">
+  </picture><div class="keys"></div></div>
+</section>
+
+<main>
+<section class="agents" data-scene="agents">
+  <h2>Every agent gets a line</h2>
+  <div class="stage"><picture>
+    <source media="(max-width: 759px) and (prefers-color-scheme: dark)" srcset="assets/agents-tall-dark.webp">
+    <source media="(max-width: 759px)" srcset="assets/agents-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/agents-dark.webp">
+    <img src="assets/agents.webp" alt="" loading="lazy">
+  </picture></div>
+</section>
+
+<section class="pass" data-scene="pass">
+  <h2>They hand each other work</h2>
+  <div class="stage"><picture>
+    <source media="(max-width: 759px) and (prefers-color-scheme: dark)" srcset="assets/pass-tall-dark.webp">
+    <source media="(max-width: 759px)" srcset="assets/pass-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/pass-dark.webp">
+    <img src="assets/pass.webp" alt="" loading="lazy">
+  </picture></div>
+</section>
+
+<section class="chat" data-scene="chat">
+  <h2>Reach them from any chat</h2>
+  <div class="stage"><picture>
+    <source media="(max-width: 759px) and (prefers-color-scheme: dark)" srcset="assets/chat-tall-dark.webp">
+    <source media="(max-width: 759px)" srcset="assets/chat-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/chat-dark.webp">
+    <img src="assets/chat.webp" alt="" loading="lazy">
+  </picture><div class="keys"></div></div>
+</section>
+
+<section class="memory" data-scene="memory">
+  <h2>One memory between them</h2>
+  <div class="stage"><picture>
+    <source media="(max-width: 759px) and (prefers-color-scheme: dark)" srcset="assets/memory-tall-dark.webp">
+    <source media="(max-width: 759px)" srcset="assets/memory-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/memory-dark.webp">
+    <img src="assets/memory.webp" alt="" loading="lazy">
+  </picture></div>
+</section>
+
+<section class="stranger" data-scene="stranger">
+  <h2>Strangers can’t give orders</h2>
+  <div class="stage"><picture>
+    <source media="(max-width: 759px) and (prefers-color-scheme: dark)" srcset="assets/stranger-tall-dark.webp">
+    <source media="(max-width: 759px)" srcset="assets/stranger-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/stranger-dark.webp">
+    <img src="assets/stranger.webp" alt="" loading="lazy">
+  </picture></div>
+</section>
+
+<section class="box" data-scene="box">
+  <h2>All on your own machine</h2>
+  <div class="stage"><picture>
+    <source media="(max-width: 759px) and (prefers-color-scheme: dark)" srcset="assets/box-tall-dark.webp">
+    <source media="(max-width: 759px)" srcset="assets/box-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/box-dark.webp">
+    <img src="assets/box.webp" alt="" loading="lazy">
+  </picture></div>
+</section>
+
+<section class="up" data-scene="up" id="start">
+  <div class="lead">
+    <div class="install">
+      <div class="tabs" role="tablist" aria-label="Install">
+        <button role="tab" type="button" data-os="unix" aria-selected="true">macOS, Linux</button>
+        <button role="tab" type="button" data-os="windows" aria-selected="false" tabindex="-1">Windows</button>
+        <button role="tab" type="button" data-os="docker" aria-selected="false" tabindex="-1">Docker</button>
+        <button role="tab" type="button" data-os="cargo" aria-selected="false" tabindex="-1">Cargo</button>
+      </div>
+      <div class="cmd" role="tabpanel" aria-label="Command"><code>curl -fsSL https://github.com/<wbr>SASUKE40/<wbr>crabwire/<wbr>releases/<wbr>latest/<wbr>download/<wbr>install.sh | sh</code><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M9 9h11v11H9zM15 9V4H4v11h5"/><path class="c2" d="M5 13l5 5L20 7"/></svg></button></div>
+    </div>
+    <h2>crabwire up</h2>
+    <div class="cmd"><code>claude mcp add --transport http --scope user crabwire http://localhost:8870/mcp</code><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M9 9h11v11H9zM15 9V4H4v11h5"/><path class="c2" d="M5 13l5 5L20 7"/></svg></button></div>
+  </div>
+  <div class="stage"><picture>
+    <source media="(max-width: 999px) and (prefers-color-scheme: dark)" srcset="assets/up-tall-dark.webp">
+    <source media="(max-width: 999px)" srcset="assets/up-tall.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/up-dark.webp">
+    <img src="assets/up.webp" alt="" loading="lazy">
+  </picture><div class="keys"></div></div>
+</section>
+</main>
+
+<footer>
+  <a href="https://github.com/SASUKE40/crabwire">Source</a>
+  <a href="https://github.com/SASUKE40/crabwire/blob/main/LICENSE">Apache-2.0</a>
+</footer>
+<div class="live" aria-live="polite"></div>
+</body>
+</html>
