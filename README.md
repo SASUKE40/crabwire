@@ -51,6 +51,8 @@ cargo install --git https://github.com/SASUKE40/crabwire
 </details>
 
 > [!NOTE]
+> v0.1.0 is not published yet. Until it is, only the Cargo command works.
+
 ## Connect your agents
 
 Paste this into Muse, Claude, Grok or any other personal agent, with your address in it:
