@@ -177,6 +177,10 @@ pub async fn block_reply_with(
 pub async fn send(app: &SharedApp, who: &Caller, input: Value) -> Result<Value> {
     sending::send(app, who, args(input)?).await
 }
+/// Where `send` would put a message: `{to, block, project, route, mode}`. Checks as `send` does; writes nothing.
+pub async fn preview(app: &SharedApp, who: &Caller, input: Value) -> Result<Value> {
+    sending::preview(app, who, args(input)?).await
+}
 pub async fn reply(app: &SharedApp, who: &Caller, input: Value) -> Result<Value> {
     answers::reply(app, who, args(one_name(input)?)?).await
 }

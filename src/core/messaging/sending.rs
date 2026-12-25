@@ -159,6 +159,30 @@ async fn checked_send(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<Valu
     Ok(result.into())
 }
 
+/// The decision of [`send`] without its effects.
+pub(super) async fn preview(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<Value> {
+    if a.task.trim().is_empty() {
+        return Err(Error::invalid("text is empty"));
+    }
+    let asked = a.project.as_deref().filter(|p| !p.trim().is_empty());
+    let mut project = asked.map(|p| project_for(app, who, p)).transpose()?;
+    let to = a.to.as_deref().map(str::trim).filter(|t| !t.is_empty());
+    let dest = destination(app, who, to, &mut project).await?;
+    check(app, who, &dest.address, project.as_deref()).await?;
+    let address = match routine(app, &dest.address)? {
+        Some(r) => wakes::routine_in_project(app, &r.address(), project.as_deref())?.unwrap_or(r).address(),
+        None => dest.address.text(),
+    };
+    let block = match &dest.address {
+        Address::Block { block, .. } => app.block(block)?.cfg().name.clone(),
+        Address::Project { slug } => return Err(Error::invalid(format!("project '{slug}' has no route"))),
+        _ => "agent".into(),
+    };
+    Ok(json!({
+        "to": address, "block": block, "project": project, "route": dest.route["level"], "mode": dest.defaults["mode"],
+    }))
+}
+
 /// Saves a handoff and notes it in the result. The message is out already, so a failure is only logged.
 pub(super) fn save_memory(
     app: &SharedApp,

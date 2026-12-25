@@ -118,6 +118,26 @@ pub fn is_coding_agent(name: &str) -> bool {
     CLIENTS.iter().any(|c| c.name == name && name != "other")
 }
 
+/// Set-up of every named coding agent for the console: `{id, where, snippet, instruction, auth}`, `auth` being `oauth`
+/// or `key`.
+pub fn coding_agents(mcp_url: &str) -> Vec<Value> {
+    let named = CLIENTS.iter().filter(|c| c.name != "other");
+    named
+        .map(|c| {
+            let (snippet, instruction, auth) = match c.oauth {
+                Some(text) => (text, c.sign_in, "oauth"),
+                None => {
+                    (c.bearer, "Make a pairing code for this agent and put the key it gets in place of <key>.", "key")
+                }
+            };
+            json!({
+                "id": c.name, "where": c.place, "snippet": snippet.replace("{url}", mcp_url),
+                "instruction": instruction, "auth": auth,
+            })
+        })
+        .collect()
+}
+
 fn client_names() -> Vec<&'static str> {
     CLIENTS.iter().map(|c| c.name).collect()
 }

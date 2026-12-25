@@ -3,22 +3,43 @@
 use super::*;
 use crate::companion_server::{self, Device};
 
-/// App to the companion capability that reaches it.
+/// Companion capabilities and the apps each of them reaches.
+const CAPABILITIES: &[(&str, &[&str])] = &[
+    ("acp", &["antigravity-cli", "kiro", "cline", "copilot", "fx"]),
+    ("pi", &["pi", "omp"]),
+    (
+        "ade",
+        &[
+            "agent-of-empires",
+            "bb",
+            "claude-squad",
+            "cmux",
+            "emdash",
+            "maestro",
+            "orca",
+            "orchestrator",
+            "paradev",
+            "paseo",
+            "traycer",
+        ],
+    ),
+    ("herdr", &["herdr"]),
+    ("happy", &["happy"]),
+    ("rex", &["rex"]),
+    ("dsh", &["dsh"]),
+    ("codex", &["codex"]),
+    ("opencode", &["opencode"]),
+    ("webhook", &["openclaw"]),
+];
+
+/// The companion capability that reaches an app.
 fn capability(app: &str) -> Option<&'static str> {
-    Some(match app {
-        "antigravity-cli" | "kiro" | "cline" | "copilot" | "fx" => "acp",
-        "pi" | "omp" => "pi",
-        "agent-of-empires" | "bb" | "claude-squad" | "cmux" | "emdash" | "maestro" | "orca" | "orchestrator"
-        | "paradev" | "paseo" | "traycer" => "ade",
-        "herdr" => "herdr",
-        "happy" => "happy",
-        "rex" => "rex",
-        "dsh" => "dsh",
-        "codex" => "codex",
-        "opencode" => "opencode",
-        "openclaw" => "webhook",
-        _ => return None,
-    })
+    CAPABILITIES.iter().find(|(_, apps)| apps.contains(&app)).map(|(capability, _)| *capability)
+}
+
+/// Apps that the companion on the owner's computer can start or prompt.
+pub fn drivers() -> Vec<&'static str> {
+    CAPABILITIES.iter().flat_map(|(_, apps)| apps.iter().copied()).collect()
 }
 
 impl Setup<'_> {

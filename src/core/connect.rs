@@ -41,8 +41,9 @@ pub const SCHEMA: &str = issue::SCHEMA;
 
 pub const TOOLS: &[&str] = &["connect", "report_issue"];
 
-pub use clients::is_coding_agent;
+pub use clients::{coding_agents, is_coding_agent};
 pub use guides::guides;
+pub use local::drivers as local_drivers;
 pub use work::claude_routine_steps;
 
 #[derive(Deserialize)]

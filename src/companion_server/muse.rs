@@ -36,6 +36,15 @@ fn find(app: &SharedApp, column: &str, value: &str) -> Result<Option<Hook>> {
     })
 }
 
+/// Agents that have a hook, with the time it was made.
+pub fn hooks(app: &SharedApp) -> Result<Vec<(String, f64)>> {
+    app.store.with(|c| {
+        let mut q = c.prepare("SELECT agent, created_at FROM muse_hooks ORDER BY agent")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    })
+}
+
 /// `(pending, cursor)`: unread messages and the newest item.
 fn state(app: &SharedApp, agent: &str) -> Result<(u64, i64)> {
     Ok((inbox::unread(app, agent)?, inbox::latest(app, agent)?))

@@ -339,7 +339,7 @@ fn block_setup(app: &SharedApp) -> Value {
 }
 
 /// Variables an enabled block reads: those its settings name, and the default one of its type.
-fn needed_env(block: &config::BlockCfg) -> Vec<String> {
+pub fn needed_env(block: &config::BlockCfg) -> Vec<String> {
     fn named(value: &Value, out: &mut Vec<String>) {
         match value {
             Value::Object(entries) => {

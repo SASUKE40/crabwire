@@ -308,7 +308,7 @@ fn device_name(raw: &str) -> Result<String> {
     Err(Error::new(422, "invalid_name", "use a device name of 1 to 120 printable characters"))
 }
 
-fn hostname() -> String {
+pub fn hostname() -> String {
     let raw = os_hostname().unwrap_or_default();
     let name: String = raw.trim().chars().take(120).collect();
     if name.is_empty() || !printable(&name) { "Companion".into() } else { name }

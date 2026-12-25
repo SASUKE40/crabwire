@@ -128,7 +128,8 @@ fn crabwire_guide(app: &SharedApp, who: &Caller, args: &Args) -> Value {
     out
 }
 
-fn docs_version() -> String {
+/// Version of the documentation that fits this build: `<major>.<minor>`.
+pub fn docs_version() -> String {
     env!("CARGO_PKG_VERSION").rsplit_once('.').map_or(env!("CARGO_PKG_VERSION"), |(v, _)| v).to_string()
 }
 
