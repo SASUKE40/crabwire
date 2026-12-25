@@ -104,6 +104,19 @@ pub fn deliver(app: &SharedApp, m: Mail) -> Result<Value> {
     Ok(placed?.result.into())
 }
 
+/// The same, and wakes the reader the way `send` does. The wake's members join the result.
+pub async fn deliver_and_wake(app: &SharedApp, who: &Caller, m: Mail) -> Result<Value> {
+    let allowed = who.in_scope(m.project.as_deref());
+    let files = m.files.clone();
+    let route = serde_json::json!({"block": "agent", "to": format!("agent:{}", m.to), "level": "explicit"});
+    let placed = mail::place(app, m, mail::Links { route, ..Default::default() }, true);
+    let placed = placed.inspect_err(|_| super::files::release(app, &files))?;
+    let woken = mail::wake(app, &placed, None, allowed).await;
+    let mut result = placed.result;
+    result.extend(woken.members);
+    Ok(result.into())
+}
+
 /// Work from an outside sender (chat user, webhook, repository event) for a target. Visibility has been checked.
 #[derive(Debug, Clone)]
 pub struct Inbound {

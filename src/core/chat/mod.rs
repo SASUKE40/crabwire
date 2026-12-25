@@ -79,6 +79,8 @@ pub mod reason {
 #[derive(Default)]
 pub struct State {
     transports: RwLock<BTreeMap<String, Arc<dyn Transport>>>,
+    /// Blocks that take answers out of the messages of a chat platform, by name.
+    consumers: RwLock<BTreeMap<String, Arc<dyn Consumer>>>,
     /// Drops audited lately.
     audited: Mutex<HashMap<String, f64>>,
     /// Messages per (block, sender).
@@ -168,7 +170,7 @@ pub struct Message {
 /// What the block should do with a handled message.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Outcome {
-    /// `routed`, `context`, `digest`, `command`, `duplicate`, `dropped`
+    /// `routed`, `context`, `digest`, `command`, `duplicate`, `dropped`, `consumed`
     pub result: String,
     /// Why it was dropped; none for chatter nobody asked crabwire about.
     pub reason: Option<String>,
@@ -277,6 +279,44 @@ pub fn transport(app: &SharedApp, block: &str) -> Option<Arc<dyn Transport>> {
     app.chat.transports.read().unwrap_or_else(|e| e.into_inner()).get(block).cloned()
 }
 
+/// A block whose outside party answers on a chat platform.
+#[async_trait]
+pub trait Consumer: Send + Sync {
+    /// True when `take` wants what this user or bot writes in a channel, even one that crabwire otherwise ignores.
+    fn awaits(&self, app: &SharedApp, block: &str, space: &str, channel: &str, user: &str) -> Result<bool>;
+    /// True when the message was for this block, which then has dealt with it: it is not routed. An error releases the
+    /// message for a redelivery.
+    async fn take(&self, app: &SharedApp, msg: &Message) -> Result<bool>;
+}
+
+/// Lets a block see each message before it is routed; call it from `build`.
+pub fn register_consumer(app: &SharedApp, block: &str, consumer: Arc<dyn Consumer>) {
+    app.chat.consumers.write().unwrap_or_else(|e| e.into_inner()).insert(block.into(), consumer);
+}
+
+fn consumers(app: &SharedApp) -> Vec<Arc<dyn Consumer>> {
+    app.chat.consumers.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+}
+
+/// For blocks that pass on only some messages: whether another block waits for what this user or bot writes there.
+pub fn is_awaited(app: &SharedApp, block: &str, space: &str, channel: &str, user: &str) -> Result<bool> {
+    for consumer in consumers(app) {
+        if consumer.awaits(app, block, space, channel, user)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+async fn is_consumed(app: &SharedApp, msg: &Message) -> Result<bool> {
+    for consumer in consumers(app) {
+        if consumer.take(app, msg).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Capabilities of a registered block.
 pub fn platform(app: &SharedApp, block: &str) -> Option<Platform> {
     transport(app, block).map(|t| t.platform())
@@ -305,7 +345,10 @@ pub async fn handle(app: &SharedApp, platform: &Platform, space: &Space, msg: Me
     let Some(claim) = ledger::Claim::take(app, &msg)? else {
         return Ok(Outcome { result: "duplicate".into(), ..Outcome::default() });
     };
-    let outcome = route::run(app, platform, space, msg).await?;
+    let outcome = match is_consumed(app, &msg).await? {
+        true => Outcome { result: "consumed".into(), ..Outcome::default() },
+        false => route::run(app, platform, space, msg).await?,
+    };
     claim.keep();
     Ok(outcome)
 }

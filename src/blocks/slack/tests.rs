@@ -354,6 +354,47 @@ async fn own_posts_and_other_teams_are_ignored() {
     assert_eq!(events[0]["user_name"], "Helper");
 }
 
+/// Another block that waits for the answers of one bot.
+#[derive(Default)]
+struct Waiting(Mutex<Vec<(String, Value)>>);
+#[async_trait::async_trait]
+impl chat::Consumer for Waiting {
+    fn awaits(&self, _: &SharedApp, block: &str, space: &str, channel: &str, user: &str) -> Result<bool> {
+        Ok((block, space, channel, user) == ("slack", "acme", PRIVATE, "UDOT"))
+    }
+    async fn take(&self, _: &SharedApp, msg: &chat::Message) -> Result<bool> {
+        lock(&self.0).push((msg.message_id.clone(), msg.data["subtype"].clone()));
+        Ok(msg.user == "UDOT")
+    }
+}
+
+#[tokio::test]
+async fn a_bot_that_another_block_waits_for_is_heard_everywhere() {
+    let b = bench(json!({})).await;
+    let waiting = Arc::new(Waiting::default());
+    chat::register_consumer(&b.app, "waiting", waiting.clone());
+    for (user, channel, ts, bot) in [
+        ("UDOT", PRIVATE, "1700000000.000001", true),
+        ("UDOT", PRIVATE, "1700000000.000001", true),
+        ("UDOT", CHANNEL, "1700000000.000002", true),
+        ("UBOT2", PRIVATE, "1700000000.000003", true),
+        ("UEVE", PRIVATE, "1700000000.000004", false),
+    ] {
+        let mut event = message(user, channel, ts, "done");
+        if bot {
+            merge(&mut event, json!({"bot_id": "B0THER", "subtype": "bot_message"}));
+        }
+        b.event(event).await;
+    }
+    assert_eq!(*lock(&waiting.0), [("1700000000.000001".to_string(), json!("bot_message"))]);
+    assert_eq!(b.events().await, Vec::<Value>::new());
+
+    let mut changes = b.app.bus.subscribe();
+    b.event(json!({"type": "team_join", "user": {"id": "UNEW"}})).await;
+    let told = |e| matches!(e, crate::bus::Event::Changed { topic: "slack_users" });
+    assert!(std::iter::from_fn(|| changes.try_recv().ok()).any(told));
+}
+
 #[tokio::test]
 async fn an_own_post_is_known_although_its_event_comes_first() {
     let b = bench(json!({"workspaces": {"acme": {"watched": ["*"]}}})).await;

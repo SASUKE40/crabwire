@@ -294,7 +294,7 @@ fn cut(message: &str, max: usize) -> String {
 }
 
 /// Cuts text so that its JSON-escaped form is at most 12 000 bytes.
-fn cut_reply(text: &str) -> &str {
+pub fn cut_reply(text: &str) -> &str {
     let mut size = 0;
     for (at, c) in text.char_indices() {
         size += match c {

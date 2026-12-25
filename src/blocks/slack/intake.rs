@@ -44,6 +44,8 @@ struct Incoming {
     user: String,
     user_name: String,
     is_bot: bool,
+    /// Slack's name for a message that is not plain text.
+    subtype: Option<String>,
     owner: bool,
     dm: bool,
     addressed: bool,
@@ -74,7 +76,7 @@ pub async fn message(slack: &Arc<Slack>, app: &SharedApp, live: &Arc<Live>, even
     let Some(incoming) = classify(slack, app, live, event).await? else { return Ok(()) };
     let platform = slack.platform();
     let outcome = chat::handle(app, &platform, &live.ws.space, incoming.message(slack, live)).await?;
-    if outcome.result == "duplicate" {
+    if matches!(outcome.result.as_str(), "duplicate" | "consumed") {
         return Ok(());
     }
     settle(slack, app, live, &incoming, &outcome).await
@@ -124,8 +126,12 @@ async fn classify(slack: &Slack, app: &SharedApp, live: &Live, event: &Value) ->
     let to_bot = bot.as_ref().is_some_and(|b| event["parent_user_id"] == b.user_id.as_str());
     let addressed = matches!(kind, Some("mention" | "dm")) || (thread.is_some() && to_bot);
     let mode = if owner || dm { None } else { mode_of(slack, app, live, channel, channel_name.as_deref())? };
+    let is_bot = bot_id.is_some() || text("subtype") == "bot_message";
     if kind.is_none() && thread.is_none() && mode.is_none() {
-        return Ok(None);
+        let awaited = is_bot && chat::is_awaited(app, &slack.cfg.name, live.label(), channel, user)?;
+        if !awaited {
+            return Ok(None);
+        }
     }
     let body = bot.map_or_else(|| body.to_string(), |b| without_mention(body, &b.user_id));
     let max = slack.set.max_text;
@@ -143,7 +149,8 @@ async fn classify(slack: &Slack, app: &SharedApp, live: &Live, event: &Value) ->
         thread: thread.map(str::to_string),
         user: user.into(),
         user_name: live.ws.space.known.get(user).cloned().unwrap_or(user_name),
-        is_bot: bot_id.is_some() || text("subtype") == "bot_message",
+        is_bot,
+        subtype: event["subtype"].as_str().map(str::to_string),
         owner,
         dm,
         addressed,
@@ -285,7 +292,7 @@ impl Incoming {
             addressed: self.addressed,
             link: self.link.clone(),
             at: seconds(&json!(self.ts)),
-            data: json!({"event": self.details(slack, live)}),
+            data: json!({"event": self.details(slack, live), "subtype": self.subtype}),
             ..Message::default()
         }
     }

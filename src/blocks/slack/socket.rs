@@ -112,6 +112,7 @@ pub async fn receive(slack: &Arc<Slack>, app: &SharedApp, live: &Arc<Live>, kind
                 Some("user_change" | "team_join") => {
                     let id = event["user"]["id"].as_str().unwrap_or_default();
                     live.forget_user(id, super::workspace::user_label(&event["user"]));
+                    app.bus.emit(crate::bus::Event::Changed { topic: "slack_users" });
                 }
                 _ => intake::event(slack, app, live, event).await,
             }

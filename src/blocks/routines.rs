@@ -104,7 +104,7 @@ pub(super) fn message(wake: &Wake, max: usize) -> String {
 }
 
 /// Cuts without losing the end of a frame around untrusted text.
-fn cut(message: &str, max: usize) -> String {
+pub(super) fn cut(message: &str, max: usize) -> String {
     if message.chars().count() <= max {
         return message.to_string();
     }
@@ -385,30 +385,38 @@ pub(super) fn choose(all: &[(Routine, bool)], agent: &str, out: &Outgoing) -> Re
     Ok(project.and_then(|p| primary(Some(p))).or(named).or_else(|| primary(None)).cloned())
 }
 
+/// The mailbox message for work the core handed to a block. It takes over the conversation of the block.
+pub(super) fn mail(
+    app: &SharedApp,
+    who: &Caller,
+    agent: &str,
+    out: &Outgoing,
+    project: Option<String>,
+) -> Result<messaging::Mail> {
+    let text = unframed(&out.text);
+    let first = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    Ok(messaging::Mail {
+        to: agent.into(),
+        subject: Some(util::clip(out.title.as_deref().unwrap_or(first), 120)),
+        title: out.title.clone(),
+        text,
+        project,
+        kind: "message".into(),
+        provenance: provenance(app, who, &out.handle)?,
+        sender: who.agent.clone(),
+        origin: conversations::get(app, &out.handle)?.map(|c| c.origin).unwrap_or_default(),
+        handle: Some(out.handle.clone()),
+        files: out.files.clone(),
+        extra: Default::default(),
+    })
+}
+
 /// Puts the message into the agent's mailbox, then wakes the routine. Whatever happens to the wake, the message stays.
 pub(super) async fn send(app: &SharedApp, who: &Caller, routine: Routine, out: Outgoing) -> Result<Value> {
-    let provenance = provenance(app, who, &out.handle)?;
-    let body = unframed(&out.text);
-    let first = body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
-    let subject = util::clip(out.title.as_deref().unwrap_or(first), 120);
-    let project = out.project.or_else(|| routine.project.clone());
-    let mut result = messaging::deliver(
-        app,
-        messaging::Mail {
-            to: routine.agent.clone(),
-            subject: Some(subject.clone()),
-            title: out.title,
-            text: body,
-            project: project.clone(),
-            kind: "message".into(),
-            provenance: provenance.clone(),
-            sender: who.agent.clone(),
-            origin: Value::Null,
-            handle: Some(out.handle.clone()),
-            files: out.files,
-            extra: Default::default(),
-        },
-    )?;
+    let project = out.project.clone().or_else(|| routine.project.clone());
+    let mail = mail(app, who, &routine.agent, &out, project.clone())?;
+    let (subject, provenance) = (mail.subject.clone().unwrap_or_default(), mail.provenance.clone());
+    let mut result = messaging::deliver(app, mail)?;
     let woken = if who.agent == routine.agent {
         json!({"fired": false, "note": "Your own message does not wake you."})
     } else if !who.in_scope(project.as_deref()) {
@@ -438,7 +446,7 @@ fn provenance(app: &SharedApp, who: &Caller, handle: &str) -> Result<Provenance>
 }
 
 /// The mailbox frames text when it is read, so the frame of a direct prompt comes off; a file note after it stays.
-fn unframed(message: &str) -> String {
+pub(super) fn unframed(message: &str) -> String {
     let body = text::unframe(message);
     if body.len() == message.len() {
         return message.into();
