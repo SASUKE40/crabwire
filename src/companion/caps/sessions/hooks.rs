@@ -66,7 +66,6 @@ pub struct HookBus {
 
 #[derive(Default)]
 struct BusState {
-    running: bool,
     queue: VecDeque<Item>,
     subscriptions: HashMap<Key, (u64, mpsc::Sender<WakeLine>)>,
     next: u64,
@@ -100,15 +99,23 @@ impl Drop for Subscription {
 }
 
 impl HookBus {
+    /// Items wait here while the companion is not connected.
     fn push(&self, item: Item) -> bool {
         let mut state = lock(&self.state);
-        if state.running {
-            if state.queue.len() >= QUEUE && !matches!(item, Item::Reader(_)) {
-                return false;
+        if let Item::Reader(key) = &item {
+            if state.queue.iter().any(|i| matches!(i, Item::Reader(k) if k == key)) {
+                return true;
             }
-            state.queue.push_back(item);
-            self.ready.notify_one();
+        } else if state.queue.len() >= QUEUE {
+            // The end of a turn may carry the answer to a message, so an older state makes room for it.
+            let replaced = state.queue.iter().position(|i| matches!(i, Item::Event(e, _) if !ends_turn(e)));
+            match (&item, replaced) {
+                (Item::Event(event, _), Some(at)) if ends_turn(event) => state.queue.remove(at),
+                _ => return false,
+            };
         }
+        state.queue.push_back(item);
+        self.ready.notify_one();
         true
     }
 
@@ -119,12 +126,6 @@ impl HookBus {
             }
             self.ready.notified().await;
         }
-    }
-
-    fn run(&self, running: bool) {
-        let mut state = lock(&self.state);
-        state.running = running;
-        state.queue.clear();
     }
 
     fn subscriber(&self, key: &Key) -> Option<(u64, mpsc::Sender<WakeLine>)> {
@@ -142,8 +143,7 @@ impl HookBus {
 }
 
 impl Shared {
-    /// Queues a hook event. An error means that the queue is full and `hook_queue` was raised. Events are dropped
-    /// while the `hooks` capability is not running.
+    /// Queues a hook event. An error means that the queue is full and `hook_queue` was raised.
     pub fn hook_event(&self, event: HookEvent) -> Result<()> {
         self.queue_hook(Item::Event(Box::new(event), Instant::now()))
     }
@@ -214,6 +214,10 @@ fn state_of(event: &HookEvent) -> Option<&'static str> {
         "ended" => Some("ended"),
         _ => None,
     })
+}
+
+fn ends_turn(event: &HookEvent) -> bool {
+    state_of(event) == Some("done")
 }
 
 pub struct Hooks {
@@ -361,8 +365,6 @@ impl Capability for Hooks {
 
     async fn run(&self, ctx: Ctx) -> Result<()> {
         self.shared.forget_reports("hooks");
-        self.shared.hooks.run(true);
-        let _stop = OnDrop(|| self.shared.hooks.run(false));
         let known: Vec<Session> = lock(&self.sessions).values().cloned().collect();
         for session in known {
             self.shared.report(&ctx, "hooks", &session).await;
@@ -407,10 +409,6 @@ mod tests {
         (cap, tokio::spawn(async move { running.run(ctx).await }))
     }
 
-    async fn started(bed: &Bed) {
-        until(|| lock(&bed.shared.hooks.state).running).await;
-    }
-
     #[test]
     fn states() {
         for (harness, name, kind, want) in [
@@ -438,7 +436,6 @@ mod tests {
     async fn events_become_reports() {
         let bed = Bed::new();
         let (_cap, task) = start(&bed);
-        started(&bed).await;
         let details = json!({"dir": "work", "name": "fix", "ade": "orca"});
         bed.shared.hook_event(event("claude-code", "UserPromptSubmit", details)).unwrap();
         bed.shared.hook_event(event("claude-code", "StopFailure", json!({}))).unwrap();
@@ -461,30 +458,51 @@ mod tests {
             .insert(("claude-code".into(), "s1".into()), Session::new("claude-code", "s1", "claude-code", "idle"));
         let ctx = bed.ctx(Value::Null);
         tokio::spawn(async move { cap.run(ctx).await });
-        bed.host.wait("hooks.session", 3).await;
+        let reader = || bed.host.of("hooks.session").last().unwrap()["reader"].clone();
+        until(|| reader() == true).await;
         drop(subscription);
-        assert_eq!(bed.host.wait("hooks.session", 4).await[3]["reader"], false);
+        until(|| reader() == false).await;
     }
 
     #[tokio::test]
     async fn the_queue_is_bounded() {
         let bed = Bed::new();
-        bed.shared.hooks.run(true);
         for _ in 0..QUEUE {
             bed.shared.hook_event(event("amp", "idle", json!({}))).unwrap();
         }
         assert!(bed.shared.hook_event(event("amp", "idle", json!({}))).is_err());
         assert_eq!(bed.shared.health("hooks")["code"], "hook_queue");
+        for _ in 0..QUEUE {
+            bed.shared.hook_event(event("amp", "done", json!({}))).expect("the end of a turn replaces a state");
+        }
+        assert!(bed.shared.hook_event(event("amp", "done", json!({}))).is_err());
         bed.shared.hooks.pop().await;
         bed.shared.hook_event(event("amp", "idle", json!({}))).unwrap();
         assert_eq!(bed.shared.health("hooks"), Value::Null);
     }
 
     #[tokio::test]
+    async fn answers_given_while_disconnected_are_sent_later() {
+        let bed = Bed::new();
+        let (cap, task) = start(&bed);
+        bed.shared.hook_event(event("codex", "UserPromptSubmit", json!({}))).unwrap();
+        bed.host.wait("hooks.session", 1).await;
+        let prompt =
+            Prompt { session: "s1".into(), conversation: "h_1".into(), agent: "codex".into(), ..Default::default() };
+        bed.shared.register("codex", vec![native_key("codex", "s1")], &prompt);
+        task.abort();
+        let _ = task.await;
+        bed.shared.hook_event(event("codex", "Stop", json!({"text": "the answer"}))).unwrap();
+        let ctx = bed.ctx(Value::Null);
+        tokio::spawn(async move { cap.run(ctx).await });
+        assert_eq!(bed.host.wait("codex.reply", 1).await[0]["text"], "the answer");
+        until(|| bed.host.of("hooks.session").last().is_some_and(|s| s["state"] == "done")).await;
+    }
+
+    #[tokio::test]
     async fn prompts_go_through_the_subscription() {
         let bed = Bed::new();
         let (cap, _task) = start(&bed);
-        started(&bed).await;
         let ctx = bed.ctx(Value::Null);
         let args = json!({"session": "s1", "text": "do", "conversation": "h_1", "agent": "amp", "harness": "amp"});
         assert!(cap.invoke(&ctx, "prompt", args.clone()).await.is_err(), "no subscription");

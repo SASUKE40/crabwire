@@ -8,6 +8,10 @@ use url::{Host, Url};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const STREAM_TIMEOUT: Duration = Duration::from_secs(75);
+/// Bytes that get one more second each time, so that a large file can leave over a slow uplink.
+const SLOW_UPLOAD: usize = 64 * 1024;
+/// No tool waits longer for a job.
+const LONGEST_REQUEST: Duration = Duration::from_secs(120);
 const MAX_REPLY: usize = 1024 * 1024;
 
 pub fn user_agent() -> &'static str {
@@ -86,6 +90,10 @@ impl Failure {
 impl From<Failure> for Error {
     fn from(f: Failure) -> Self {
         match f {
+            // The caller has to know that another attempt is pointless.
+            Failure::Status(s @ 400..500) if !f.retryable() => {
+                Error::new(s, "refused", format!("the server refused the request (HTTP {s})"))
+            }
             Failure::Revoked => Error::unauthorized("the server disconnected this computer"),
             Failure::Status(s) => Error::upstream(format!("the server refused the request (HTTP {s})")),
             Failure::Transport => Error::upstream("the server cannot be reached"),
@@ -101,6 +109,8 @@ pub struct Reply {
 #[derive(Clone)]
 pub struct Api {
     http: Client,
+    /// Gives up when the job stream is silent.
+    stream: Client,
     base: String,
     key: Option<String>,
 }
@@ -108,12 +118,14 @@ pub struct Api {
 impl Api {
     /// `key` is absent only while pairing.
     pub fn new(base: &str, key: Option<&str>) -> Result<Self> {
-        let http = http_client(user_agent(), STREAM_TIMEOUT)?;
-        Ok(Self { http, base: base.into(), key: key.map(str::to_string) })
+        // The idle limit also covers sending a request, which has its own limit here.
+        let http = http_client(user_agent(), LONGEST_REQUEST)?;
+        let stream = http_client(user_agent(), STREAM_TIMEOUT)?;
+        Ok(Self { http, stream, base: base.into(), key: key.map(str::to_string) })
     }
 
-    fn request(&self, method: Method, path: &str) -> RequestBuilder {
-        let request = self.http.request(method, format!("{}/companion/{path}", self.base));
+    fn request(&self, http: &Client, method: Method, path: &str) -> RequestBuilder {
+        let request = http.request(method, format!("{}/companion/{path}", self.base));
         match &self.key {
             Some(key) => request.bearer_auth(key),
             None => request,
@@ -122,8 +134,10 @@ impl Api {
 
     /// Any answer, with its JSON body or null.
     pub async fn send(&self, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<Reply, Failure> {
-        let mut request = self.request(method, path).timeout(REQUEST_TIMEOUT);
+        let mut request = self.request(&self.http, method, path).timeout(REQUEST_TIMEOUT);
         if let Some(body) = body {
+            let limit = REQUEST_TIMEOUT + Duration::from_secs((body.len() / SLOW_UPLOAD) as u64);
+            request = request.timeout(limit.min(LONGEST_REQUEST));
             request = request.header(header::CONTENT_TYPE, "application/json").body(body);
         }
         let mut response = request.send().await.map_err(|_| Failure::Transport)?;
@@ -160,7 +174,8 @@ impl Api {
 
     /// Opens the job stream.
     pub async fn events(&self) -> Result<Response, Failure> {
-        let request = self.request(Method::GET, "events").header(header::ACCEPT, "text/event-stream").send();
+        let request =
+            self.request(&self.stream, Method::GET, "events").header(header::ACCEPT, "text/event-stream").send();
         let response = tokio::time::timeout(REQUEST_TIMEOUT, request)
             .await
             .map_err(|_| Failure::Transport)?
@@ -200,6 +215,28 @@ pub async fn pair(base: &str, mut declaration: Value, code: &str) -> Result<(Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The clock runs only while the server waits, so this takes no time.
+    #[tokio::test(start_paused = true)]
+    async fn a_large_result_may_take_longer() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api = Api::new(&format!("http://{}", listener.local_addr().unwrap()), Some("key")).unwrap();
+        let size: usize = 14 << 20;
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let (mut buffer, mut left) = (vec![0; 1 << 20], size);
+            while left > 0 {
+                let read = socket.read(&mut buffer).await.unwrap();
+                tokio::time::sleep(Duration::from_secs_f64(read as f64 / f64::from(160 << 10))).await;
+                left = left.saturating_sub(read);
+            }
+            socket.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await.unwrap();
+        });
+        let started = tokio::time::Instant::now();
+        assert_eq!(api.post_bytes("results", vec![b' '; size]).await, Ok(json!({})));
+        assert!(started.elapsed() > STREAM_TIMEOUT);
+    }
 
     #[test]
     fn server_urls() {

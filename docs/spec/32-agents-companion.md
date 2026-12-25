@@ -51,6 +51,7 @@ Persisted per device: id, key hash, name, platform, version, active capability s
 | `POST /pairing/companion` | owner browser session | mint a pairing code |
 | `POST /companion/pair` | none (code in body) | exchange a code for a device key |
 | `POST /companion/hello` | device key | version handshake, declare capabilities |
+| `GET /companion/hello` | device key | asks whether the key is valid: `{"ok":true}` or the 401 of section 5; no effects |
 | `GET /companion/events` | device key | SSE job stream |
 | `POST /companion/results` | device key | progress, success or failure of a job |
 | `POST /companion/claims` | device key | ask the server for something needed by a live job |

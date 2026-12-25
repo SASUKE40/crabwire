@@ -3,7 +3,7 @@
 use super::{
     api::{Api, Failure},
     probe::Enabled,
-    problems::{Backoff, KNOWN, Pace, Problems},
+    problems::{Backoff, Pace, Problems},
     sse::Parser,
 };
 use crate::{
@@ -36,6 +36,8 @@ const REMEMBERED_JOBS: usize = 1024;
 const RESULT_DELAYS: [f64; 5] = [0.0, 0.25, 1.0, 3.0, 10.0];
 const STABLE_AFTER: f64 = 30.0;
 const HEALTH_EVERY: f64 = 5.0;
+/// Problems only capabilities report, besides `capability_loop`.
+const FOUND_BY_CAPABILITIES: [&str; 2] = ["hook_queue", "reply_retry"];
 const UNEXPECTED: &str = "The action failed on this computer.";
 const UNAVAILABLE: &str = "This action is not available on this computer.";
 
@@ -68,8 +70,6 @@ struct Shared {
     pace: Pace,
     connection: Mutex<Connection>,
     problems: Problems,
-    /// What capabilities said about themselves at the last look, by place in the list.
-    unwell: Mutex<HashSet<(usize, &'static str)>>,
     revoked: CancellationToken,
     /// Cancelled when the companion ends for any reason.
     stop: CancellationToken,
@@ -234,7 +234,6 @@ impl Runner {
             pace,
             connection: Mutex::new(Connection::Connecting),
             problems: Problems::default(),
-            unwell: Mutex::default(),
             revoked: CancellationToken::new(),
             stop: CancellationToken::new(),
         });
@@ -443,27 +442,27 @@ async fn receive_hooks(shared: &Shared, caps: &[Enabled]) {
 #[cfg(not(unix))]
 async fn receive_hooks(_: &Shared, _: &[Enabled]) {}
 
-/// Collects the problems capabilities find themselves: `code`, or all of `codes`. Keys the server does not take
-/// stay on this device.
+/// Collects the problems capabilities find themselves: `code`, or all of `codes`. Other keys stay on this device.
+/// A problem from an earlier connection or an earlier run that is over now counts as solved.
 async fn watch_health(shared: Arc<Shared>, caps: Arc<Vec<Enabled>>) {
     loop {
-        for (index, enabled) in caps.iter().enumerate() {
+        let mut raised = [false; FOUND_BY_CAPABILITIES.len()];
+        for enabled in caps.iter() {
             let health = tokio::time::timeout(Duration::from_secs(10), enabled.cap.health(&enabled.ctx)).await;
             let health = health.unwrap_or(Value::Null);
-            for (key, _) in KNOWN {
-                let listed = health["codes"].as_array().is_some_and(|codes| codes.iter().any(|c| c == key));
-                let failed = listed || health["code"] == key;
-                let (changed, any) = {
-                    let mut unwell = shared.unwell.lock().unwrap_or_else(PoisonError::into_inner);
-                    let changed = if failed { unwell.insert((index, key)) } else { unwell.remove(&(index, key)) };
-                    (changed, unwell.iter().any(|(_, k)| *k == key))
-                };
-                match key {
-                    _ if !changed => {}
-                    "capability_loop" => shared.loop_problem(&format!("{} watcher", enabled.id()), failed),
-                    _ => shared.problem(key, any),
-                }
+            let listed = |key: &str| {
+                health["code"] == key || health["codes"].as_array().is_some_and(|codes| codes.iter().any(|c| c == key))
+            };
+            let (watcher, failed) = (format!("{} watcher", enabled.id()), listed("capability_loop"));
+            if failed || shared.problems.is_loop_failing(&watcher) {
+                shared.loop_problem(&watcher, failed);
             }
+            for (key, raised) in FOUND_BY_CAPABILITIES.iter().zip(&mut raised) {
+                *raised |= listed(key);
+            }
+        }
+        for (key, failed) in FOUND_BY_CAPABILITIES.iter().zip(raised) {
+            shared.problem(key, failed);
         }
         tokio::time::sleep(shared.pace.secs(HEALTH_EVERY)).await;
     }

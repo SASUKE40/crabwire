@@ -266,7 +266,7 @@ mod tests {
         response::IntoResponse,
         routing::post,
     };
-    use std::sync::{Mutex, atomic::Ordering};
+    use std::sync::Mutex;
 
     const SECRET: &str = concat!("whsec_", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=");
 
@@ -380,7 +380,7 @@ mod tests {
         let ctx = bed.ctx(Value::Null);
         let cap = Webhook::new(bed.env(&[("CRABWIRE_KEY_A", "crabwire_k")]), bed.shared.clone());
         assert!(cap.manifest(&ctx).await.is_some());
-        bed.host.refuse.store(1, Ordering::SeqCst);
+        bed.host.refuse(502, 1);
         cap.run(ctx.clone()).await.unwrap();
         write(&bed, "a.json", &entry("std", "http://localhost/", "standard-webhooks"));
         cap.run(ctx).await.unwrap();

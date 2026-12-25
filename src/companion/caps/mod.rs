@@ -34,7 +34,8 @@ pub struct Ctx {
 /// without it events go to [`Ctx::emit`] and count as accepted.
 #[async_trait::async_trait]
 pub trait Host: Send + Sync {
-    /// Posts an event and returns the server's answer; any refusal or transport failure is an error.
+    /// Posts an event and returns the server's answer. A refusal for good is an error with the server's own 4xx
+    /// status; everything worth another attempt has another status.
     async fn emit(&self, capability: &str, kind: &str, payload: Value) -> Result<Value>;
 }
 

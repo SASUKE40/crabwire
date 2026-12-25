@@ -141,6 +141,17 @@ async fn wrong_keys_never_block_valid_ones() {
 }
 
 #[tokio::test]
+async fn a_device_can_ask_whether_its_key_is_valid() {
+    let app = app();
+    let device = Peer::pair(&app, json!([])).await;
+    let ask = || async { read(send(&app, "GET", "/companion/hello", Some(&device.key), Body::empty()).await).await };
+    assert_eq!(ask().await, (200, json!({"ok": true})));
+    assert_eq!(device.post("revoke", json!({})).await.0, 200);
+    let (status, body) = ask().await;
+    assert_eq!((status, &body["error"]), (401, &json!("invalid_token")));
+}
+
+#[tokio::test]
 async fn hello_checks_the_protocol() {
     let app = app();
     let device = Peer::pair(&app, json!([])).await;

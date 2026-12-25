@@ -30,7 +30,7 @@ pub fn routes() -> Router<SharedApp> {
     Router::new()
         .route("/pairing/companion", post(mint))
         .route("/companion/pair", post(pair))
-        .route("/companion/hello", post(hello))
+        .route("/companion/hello", get(check_key).post(hello))
         .route("/companion/events", get(events_stream))
         .route("/companion/results", post(results))
         .route("/companion/claims", post(claims))
@@ -177,6 +177,11 @@ async fn pair(State(app): State<SharedApp>, req: Request) -> Response {
         }
     }
     answer(paired)
+}
+
+/// `GET /companion/hello`: a computer that wants to pair again asks whether its old key is still valid.
+async fn check_key(State(app): State<SharedApp>, req: Request) -> Response {
+    authenticate(&app, &client_ip(&req), req.headers()).map_or_else(|refusal| refusal, |_| done(Ok(())))
 }
 
 async fn hello(State(app): State<SharedApp>, req: Request) -> Response {

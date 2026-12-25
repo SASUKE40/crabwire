@@ -138,13 +138,15 @@ or error text. There is no OS keychain use; the 0600 file is the store.
 ## 4. HTTP contract (client view)
 
 Base path `<url>/companion/`. Headers: `User-Agent: crabwire/<version>` always;
-`Authorization: Bearer <device_key>` on everything except pairing. Timeout 15 s; stream read timeout
+`Authorization: Bearer <device_key>` on everything except pairing. Timeout 15 s plus one second for every
+64 KiB of the body, at most 120 s, so that a 10 MiB file can leave over a slow uplink; stream read timeout
 75 s. Ignore proxy environment variables. Never follow redirects.
 
 | Request | Body | Notes |
 | --- | --- | --- |
 | `POST pair` | declaration + `code` | reply `{"companion_id","device_key"}` |
 | `POST hello` | declaration + `version`, `protocol:1`, `health_reports:true` | reply `{"ok":true,"protocol":1,"min_protocol":1,"problems":[...]}` |
+| `GET hello` | none | only asks whether the key is still valid (2.1): 200, or 401 `invalid_token` |
 | `GET events` | none, `Accept: text/event-stream` | SSE |
 | `POST results` | see 6 | |
 | `POST claims` | `{"job_id","kind","payload":{}}` | reply JSON object |
@@ -245,6 +247,8 @@ running) and retries; revocation passes through. `rex` retries without marking t
 - `capability_loop` is tracked per capability; it clears when no capability is failing.
 - Post each transition once: `failed:true` on first failure, `failed:false` on recovery. The `problems`
   list from hello counts as already reported, so a recovery seen after a restart is still posted.
+- `hook_queue` and `reply_retry` come from the capabilities. Compare them with the capabilities' current health at
+  the start of every connection, so that a problem solved while disconnected, or gone with a restart, is cleared.
 - A transport or HTTP failure while posting waits 5 s and retries.
 - Current keys are mirrored to the runtime file. `status` prints a sentence for each known key and
   ignores others.
@@ -309,8 +313,10 @@ running) and retries; revocation passes through. `rex` retries without marking t
 - Blank answers are not sent. Text is cut to 12 000 characters and further so that its JSON-escaped
   UTF-8 form (without quotes) is at most 12 000 bytes, always on a character boundary. Lone surrogates
   are replaced.
-- If the emit is refused or fails, keep the wake and retry in the background after 1, 2, 4 ... 60 s until
-  the wake expires or is replaced; then drop it and raise `reply_retry`. Success clears the problem.
+- If the emit fails on the way or gets 408, 429 or 5xx, keep the wake and retry in the background after 1, 2,
+  4 ... 60 s until the wake expires or is replaced; then drop it and raise `reply_retry`. Success clears the problem.
+- Any other 4xx is final: consume the wake at once, without a problem. The usual case is a 404 because the agent
+  already answered with the reply tool, or because the server passed on an answer it had stored after a 503.
   While a reply is being sent, no second reply for that wake may start.
 - Wakes live only in memory. After a restart an answer is not relayed.
 
@@ -396,6 +402,8 @@ the companion closes or its own parent process goes away (checked about once a s
 - Limits: 64 non-subscription connections, 64 queued events, 32 subscriptions, one per (agent,
   session). Events are at most 64 KiB, memory events 128 KiB. First line must arrive in 0.5 s. Exceeding
   the queue or connection limit raises `hook_queue`; the next queued event clears it.
+- The queue keeps filling while the companion is not connected and is worked off after the reconnect, so a final
+  answer is not lost. When it is full, the end of a turn replaces the oldest event that only reports a state.
 - Each event produces a `hooks.session` report with harness = agent = the hook name. `detail` is
   `ade: <name>` when known; `StopFailure` adds "API error". `reader:true` is included when the
   session has a subscription; opening or closing one on an already reported session re-emits the
@@ -616,25 +624,34 @@ whitespace. `OPENCODE_SERVER_PASSWORD` enables Basic auth with user `opencode`. 
 
 Route discovery: read the OpenAPI document at `/doc`, else `/openapi.json`. Path parameter may be `{sessionID}` or `{id}`.
 
-| Purpose | New API (preferred) | Legacy |
+| Purpose | New API | Legacy (preferred) |
 | --- | --- | --- |
-| list, events | `/api/session`, `/api/event` | `/session`, `/event` or `/global/event` |
+| list, events | `/api/session`, `/api/event` | `/experimental/session` or `/session`, `/global/event` or `/event` |
 | prompt | `POST /api/session/{id}/prompt` | `POST /session/{id}/prompt_async` (must return 204) |
 | messages | `/api/session/{id}/message` | `/session/{id}/message` |
 | status | `/api/session/active` or `/api/session/status` | `/session/status` |
 | pending approvals | per session `/permission` and `/form` or `/question`; all: `/api/permission/request`, `/api/form` or `/api/question/request` | `/permission`, `/question` |
 | wait | `POST .../wait` or `/api/experimental/session/{id}/wait` | none |
 
-The new API needs all of list, events, prompt and messages, and a prompt body schema (following a local `$ref`) with property
-`text` or `prompt`; otherwise try legacy; otherwise unavailable. If legacy routes declare a `directory` query parameter, send the session's directory.
+Use the legacy routes whenever list, events, prompt and messages are all declared. Checked with 1.17.14 and 1.19.6: they declare
+both sets, but `/api/session/{id}/prompt` runs in a second engine with its own message store, so its agent does not know the
+conversation, the user never sees the prompt, and `/api/session/active` misses the turns of the user's own session. OpenCode's
+terminal client and `opencode run` use the legacy routes. Its development branch has only `/api`, which is why that set stays as
+the fallback. `/session` lists only the project the server was started in; `/experimental/session` lists all projects.
 
-- States: `busy`, `running`, `retry` are working; `idle`; pending approval means blocked. With `/api/session/active`, a
-  session not listed is idle and the list is polled every 5 s; otherwise unknown and sessions are relisted every 6 h.
+The new API needs all of list, events, prompt and messages, and a prompt body schema (following a local `$ref`) with property
+`text` or `prompt`; otherwise unavailable. A list goes on with `cursor`, from `cursor.next` or the `x-next-cursor` header. If legacy routes declare a `directory` query parameter, send the session's directory.
+
+- States: `busy`, `running`, `retry` are working; `idle`; pending approval means blocked. A session missing from the status answer
+  is idle, since OpenCode lists only those at work; with `/session/status` this holds for the directory that was asked, and a session of
+  a directory that was not asked is unknown. At most 32 directories are asked, those of the latest sessions. `/api/session/active` is
+  polled every 5 s; otherwise sessions are relisted every 6 h.
 - Events (type in `type`, body in `data` or `properties`, possibly wrapped in `payload`): `session.status`, `session.idle`,
   `session.execution.started|succeeded|failed|interrupted`, `session.next.step.started`, `session.created|updated|moved|deleted|archived|unarchived`,
   and `permission|question|form` + `asked|created|replied|rejected|cancelled` (an optional `.v2` segment is ignored). Frames over 1 MiB are skipped.
-- Prompt: refuse if the session is missing, archived, blocked or already has a wake. Message id is `msg_`, lower-case hex of Unix milliseconds
-  × 4096 (strictly increasing), then 14 random hex digits. Legacy body `{"messageID","parts":[{"type":"text","text"}]}`; new body
+- Prompt: refuse if the session is missing, archived, blocked or already has a wake. Message id is `msg_`, the low 48 bits of Unix milliseconds
+  × 4096 (strictly increasing) as 12 lower-case hex digits, then 14 random hex digits. The width matters: versions up to at least 1.17.14
+  compare ids as text and do not answer a message whose id sorts before the last answer. Legacy body `{"messageID","parts":[{"type":"text","text"}]}`; new body
   `{"id","delivery":"queue"}` plus `"text"` or `"prompt":{"text"}`, and the reply's `data.id` must echo the id. Result `{"queued":true}`.
 - Answer: when the session becomes idle (not after failed or interrupted), read up to 6 pages of 50 messages, newest first,
   back to the user message with the prompt's id. Use the newest assistant message of that turn: join non-empty text

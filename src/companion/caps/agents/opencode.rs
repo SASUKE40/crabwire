@@ -1,4 +1,4 @@
-//! Sessions of an OpenCode server, through its current or its older HTTP API.
+//! Sessions of an OpenCode server, through the HTTP API its own programs use.
 
 use crate::{
     Result,
@@ -28,7 +28,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const BODY_LIMIT: usize = 16 << 20;
 const POLL: Duration = Duration::from_secs(5);
 const RELIST: Duration = Duration::from_secs(6 * 3600);
-/// Directories asked separately for status and approvals.
+/// Directories asked separately for status and approvals: those of the latest sessions.
 const DIRECTORIES: usize = 32;
 
 /// One path of the server's API description.
@@ -123,7 +123,8 @@ impl<'a> Paths<'a> {
     fn legacy(&self) -> Option<Routes> {
         Some(Routes {
             new: false,
-            list: self.find("get", &["/session"])?,
+            // `/session` leaves out the sessions of other projects.
+            list: self.find("get", &["/experimental/session", "/session"])?,
             // The global stream also carries the sessions of other folders.
             events: self.find("get", &["/global/event", "/event"])?,
             prompt: self.find("post", &["/session/{}/prompt_async"])?,
@@ -167,7 +168,8 @@ impl Api {
         for path in ["/doc", "/openapi.json"] {
             let Ok(doc) = api.json(api.request(Method::GET, path)).await else { continue };
             let paths = Paths::new(&doc);
-            if let Some(routes) = paths.new_api().or_else(|| paths.legacy()) {
+            // Servers that offer both keep a separate history behind `/api`, which the user never sees.
+            if let Some(routes) = paths.legacy().or_else(|| paths.new_api()) {
                 api.routes = routes;
                 return Ok(api);
             }
@@ -200,6 +202,15 @@ impl Api {
         rpc::json_body(NAME, self.send(request).await?, BODY_LIMIT).await
     }
 
+    /// The rows of one page and the cursor of the next, which the older routes send as a header.
+    async fn page(&self, request: reqwest::RequestBuilder) -> Result<(Vec<Value>, Option<String>)> {
+        let response = self.send(request).await?;
+        let header = response.headers().get("x-next-cursor").and_then(|v| v.to_str().ok()).map(String::from);
+        let mut page = rpc::json_body(NAME, response, BODY_LIMIT).await?;
+        let cursor = page["cursor"]["next"].as_str().map(Into::into).or(header);
+        Ok((take_rows(&mut page).ok_or_else(|| unexpected(NAME))?, cursor))
+    }
+
     async fn list(&self) -> Result<Vec<Value>> {
         let mut rows = vec![];
         let mut cursor: Option<String> = None;
@@ -208,9 +219,9 @@ impl Api {
             if let Some(cursor) = &cursor {
                 request = request.query(&[("cursor", cursor)]);
             }
-            let mut page = self.json(request).await?;
-            cursor = page["cursor"]["next"].as_str().map(Into::into);
-            rows.append(&mut take_rows(&mut page).ok_or_else(|| unexpected(NAME))?);
+            let (mut page, next) = self.page(request).await?;
+            rows.append(&mut page);
+            cursor = next;
             if cursor.is_none() {
                 break;
             }
@@ -224,7 +235,7 @@ impl Api {
             return Ok(vec![self.json(self.route(Method::GET, route, "", "")).await?]);
         }
         let ask = |d: &String| self.json(self.route(Method::GET, route, "", d));
-        let answers = futures::future::join_all(directories.iter().take(DIRECTORIES).map(ask)).await;
+        let answers = futures::future::join_all(directories.iter().map(ask)).await;
         answers.into_iter().collect()
     }
 
@@ -261,11 +272,8 @@ impl Api {
                 None if self.routes.new => request.query(&[("limit", "50"), ("order", "desc")]),
                 None => request.query(&[("limit", "50")]),
             };
-            let response = self.send(request).await?;
-            let older = response.headers().get("x-next-cursor").and_then(|v| v.to_str().ok()).map(String::from);
-            let mut page = rpc::json_body(NAME, response, BODY_LIMIT).await?;
-            cursor = page["cursor"]["next"].as_str().map(Into::into).or(older);
-            let mut rows = take_rows(&mut page).ok_or_else(|| unexpected(NAME))?;
+            let (mut rows, next) = self.page(request).await?;
+            cursor = next;
             if !self.routes.new {
                 rows.reverse();
             }
@@ -429,37 +437,41 @@ impl OpenCode {
         Ok(api)
     }
 
-    /// `msg_`, milliseconds times 4096 made strictly increasing, and 14 random digits.
+    /// `msg_`, the low 48 bits of milliseconds times 4096 made strictly increasing, and 14 random digits. OpenCode
+    /// compares ids as text, so the width has to be its own.
     fn message_id(&self) -> String {
         let now = ((util::now() * 1000.0) as u64) << 12;
         let mut last = self.last_id.lock().unwrap();
         *last = now.max(*last + 1);
-        format!("msg_{:x}{}", *last, hex::encode(util::random_bytes::<7>()))
+        format!("msg_{:012x}{}", *last & 0xffff_ffff_ffff, hex::encode(util::random_bytes::<7>()))
     }
 
     /// Reads everything again and returns the visible sessions.
     async fn refresh(&self, api: &Api) -> Result<Vec<Session>> {
         let mut known: BTreeMap<String, Known> = BTreeMap::new();
+        let mut directories = BTreeSet::new();
         for row in api.list().await? {
             if let Some(id) = row["id"].as_str().filter(|id| valid_session(id)) {
                 let mut item = Known { state: "unknown", ..Default::default() };
                 item.update(&row);
+                if directories.len() < DIRECTORIES && !item.archived && !item.directory.is_empty() {
+                    directories.insert(item.directory.clone());
+                }
                 known.insert(id.into(), item);
             }
         }
-        let directories: BTreeSet<String> =
-            known.values().map(|k| k.directory.clone()).filter(|d| !d.is_empty()).collect();
         if let Some((route, active)) = &api.routes.status {
-            for page in api.per_directory(route, &directories).await? {
+            let pages = api.per_directory(route, &directories).await?;
+            // A session missing from the answer for its directory is idle.
+            let asked = |k: &Known| *active || route.directory.is_some() && directories.contains(&k.directory);
+            known.values_mut().filter(|k| asked(k)).for_each(|k| k.state = "idle");
+            for page in pages {
                 let states = if page["data"].is_object() { &page["data"] } else { &page };
                 for (id, status) in states.as_object().into_iter().flatten() {
                     if let Some(item) = known.get_mut(id) {
                         item.state = if *active { "working" } else { status_word(status) };
                     }
                 }
-            }
-            if *active {
-                known.values_mut().filter(|k| k.state == "unknown").for_each(|k| k.state = "idle");
             }
         }
         for route in &api.routes.all_pending {
@@ -729,6 +741,8 @@ mod tests {
 
     struct World {
         new: bool,
+        /// Offers the routes of both APIs.
+        both: bool,
         messages: Vec<Value>,
         prompts: Vec<Value>,
         pending: Vec<Value>,
@@ -773,7 +787,18 @@ mod tests {
         w.directories.extend(query.get("directory").cloned());
         let row = |id: &str, archived: Value| json!({"id": id, "title": "fix", "directory": "/a/repo", "time": {"archived": archived}});
         let value = match path.as_str() {
+            "openapi.json" if w.both => {
+                let (mut both, new) = (doc(false), doc(true));
+                both["components"] = new["components"].clone();
+                both["paths"]["/experimental/session"] = json!({"get": {}});
+                both["paths"].as_object_mut().unwrap().extend(new["paths"].as_object().unwrap().clone());
+                both
+            }
             "openapi.json" => doc(w.new),
+            "experimental/session" if query.contains_key("cursor") => json!([row("ses_2", Value::Null)]),
+            "experimental/session" => {
+                return ([("x-next-cursor", "7")], Json(json!([row("ses_1", Value::Null)]))).into_response();
+            }
             "session" => json!([row("ses_1", Value::Null), row("ses_old", json!(5))]),
             "api/session" => {
                 json!({"data": [{"id": "ses_1", "title": "fix", "location": {"directory": "/a/repo"}, "time": {}}]})
@@ -820,9 +845,10 @@ mod tests {
     }
 
     impl Fake {
-        async fn new(new: bool) -> Self {
+        async fn new(new: bool, both: bool) -> Self {
             let world = Arc::new(Mutex::new(World {
                 new,
+                both,
                 messages: vec![],
                 prompts: vec![],
                 pending: vec![],
@@ -855,7 +881,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_older_api() {
-        let f = Fake::new(false).await;
+        let f = Fake::new(false, false).await;
         let reports = f.bed.host.of("opencode.session");
         assert_eq!(reports.len(), 1, "archived sessions are left out");
         assert_eq!((&reports[0]["state"], &reports[0]["dir"]), (&json!("working"), &json!("repo")));
@@ -882,8 +908,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_older_routes_are_preferred() {
+        let f = Fake::new(false, true).await;
+        let reports = f.bed.host.wait("opencode.session", 2).await;
+        let states: Vec<_> = reports.iter().map(|r| (r["session"].as_str(), r["state"].as_str())).collect();
+        assert_eq!(states, [(Some("ses_1"), Some("working")), (Some("ses_2"), Some("idle"))]);
+        f.send().await.unwrap();
+        assert!(f.world.lock().unwrap().prompts[0]["messageID"].is_string());
+    }
+
+    #[tokio::test]
     async fn the_new_api() {
-        let f = Fake::new(true).await;
+        let f = Fake::new(true, false).await;
         assert_eq!(f.bed.host.of("opencode.session")[0]["state"], "idle");
         f.tell(json!({"type": "permission.v2.asked", "data": {"sessionID": "ses_1", "id": "p1"}}));
         assert_eq!(f.bed.host.wait("opencode.session", 2).await[1]["state"], "blocked");
@@ -932,7 +968,11 @@ mod tests {
         let cap = OpenCode::new(bed.env(&[]), bed.shared.clone());
         let ids: Vec<String> = (0..50).map(|_| cap.message_id()).collect();
         assert!(ids.windows(2).all(|w| w[0][..ids[0].len() - 14] < w[1][..ids[0].len() - 14]));
-        assert_eq!(ids[0].len(), "msg_".len() + format!("{:x}", ((util::now() * 1000.0) as u64) << 12).len() + 14);
+        // OpenCode's own: 12 digits of time, then 14 others.
+        assert_eq!(ids[0].len(), "msg_".len() + 12 + 14);
+        let time = u64::from_str_radix(&ids[0][4..16], 16).unwrap();
+        let now = (((util::now() * 1000.0) as u64) << 12) & 0xffff_ffff_ffff;
+        assert!(now.abs_diff(time) < 60_000 << 12, "{time:x} {now:x}");
         let url = |u: &str| server_url(&bed.env(&[("CRABWIRE_OPENCODE_URL", u)])).is_some();
         assert!(url("http://127.0.0.1:4096") && !url("http://127.0.0.1:4096/?a=1") && !url("http://10.0.0.1/"));
     }

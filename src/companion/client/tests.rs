@@ -47,14 +47,18 @@ struct Fake {
     arrived: Notify,
 }
 
+async fn serve(router: Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    url
+}
+
 impl Fake {
     async fn start() -> (Arc<Self>, String) {
         let fake = Arc::new(Self::default());
         let router = Router::new().fallback(answer).with_state(fake.clone());
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, router).await });
-        (fake, url)
+        (fake, serve(router).await)
     }
 
     fn script(&self, path: &'static str, answers: &[(u16, Value)]) {
@@ -325,14 +329,18 @@ async fn results_are_retried_unchanged_and_survive_a_dropped_stream() {
 
 #[tokio::test]
 async fn a_problem_known_to_the_server_is_cleared_after_a_restart() {
-    let hello = json!({"ok": true, "protocol": 1, "min_protocol": 1, "problems": ["result_post", "reply_retry"]});
+    let problems = json!(["progress_post", "reply_retry", "result_post"]);
+    let hello = json!({"ok": true, "protocol": 1, "min_protocol": 1, "problems": problems});
     let rig = rig(|f| f.always("hello", 200, hello), Toy::default()).await;
     rig.fake.connected(1).await;
-    rig.fake.job(1, "toy", "echo", json!({}));
+    // The capabilities are fine now; whether results get through shows only with the next job.
     rig.fake.until(|f| !f.at("health").is_empty()).await;
+    rig.fake.job(1, "toy", "echo", json!({}));
+    rig.fake.until(|f| f.at("health").len() == 2).await;
     tokio::time::sleep(Duration::from_millis(50)).await;
     let posts: Vec<_> = rig.fake.at("health").into_iter().map(|s| s.body).collect();
-    assert_eq!(posts, [json!({"problem": "result_post", "failed": false})]);
+    let solved = |key: &str| json!({"problem": key, "failed": false});
+    assert_eq!(posts, [solved("reply_retry"), solved("result_post")]);
     rig.stop().await;
 }
 
@@ -516,6 +524,29 @@ async fn pairing_checks_everything_before_it_sends() {
     assert_eq!(disconnect(&dir).await.unwrap(), 0);
     assert!(state::load(&dir).unwrap().is_none());
     assert_eq!(disconnect(&dir).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn a_revoked_computer_pairs_again_with_the_real_server() {
+    use crate::{app::App, companion_server as server, config::test_config, types::Caller};
+    let app = App::for_tests(test_config(json!({})));
+    let url = serve(server::routes().with_state(app.clone())).await;
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("crabwire");
+    let owner = Caller::system("test");
+    let pair = || async {
+        let code = server::call(&app, &owner, "companion_code", json!({})).await.unwrap().structured["code"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        connect(&dir, connect_args(&[&url, "--code", &code, "--no-run"])).await
+    };
+    assert_eq!(pair().await.unwrap(), 0);
+    let first = state::load(&dir).unwrap().unwrap().companion_id;
+    assert_eq!(pair().await.unwrap_err().message, state::already_paired().message);
+    server::revoke(&app, &owner, &first).unwrap();
+    assert_eq!(pair().await.unwrap(), 0);
+    assert_ne!(state::load(&dir).unwrap().unwrap().companion_id, first);
 }
 
 #[tokio::test]

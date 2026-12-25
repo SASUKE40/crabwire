@@ -94,6 +94,10 @@ impl Problems {
         self.set("capability_loop", any)
     }
 
+    pub fn is_loop_failing(&self, name: &str) -> bool {
+        self.lock().failing_loops.contains(name)
+    }
+
     pub fn current(&self) -> Vec<String> {
         self.lock().seen.iter().filter(|(_, failed)| **failed).map(|(key, _)| key.to_string()).collect()
     }

@@ -9,26 +9,27 @@ use std::{
     process::{Command, Stdio},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicU16, AtomicUsize, Ordering},
     },
     time::Duration,
 };
 
 pub type Event = (String, Value);
 
-/// Records events; the first `refuse` of them fail.
+/// Records events, except for those it is told to refuse.
 #[derive(Default)]
 pub struct FakeHost {
     pub events: Mutex<Vec<Event>>,
-    pub refuse: AtomicUsize,
+    refusals: AtomicUsize,
+    status: AtomicU16,
 }
 
 #[async_trait::async_trait]
 impl Host for FakeHost {
     async fn emit(&self, _capability: &str, kind: &str, payload: Value) -> Result<Value> {
-        if self.refuse.load(Ordering::SeqCst) > 0 {
-            self.refuse.fetch_sub(1, Ordering::SeqCst);
-            return Err(Error::upstream("refused"));
+        if self.refusals.load(Ordering::SeqCst) > 0 {
+            self.refusals.fetch_sub(1, Ordering::SeqCst);
+            return Err(Error::new(self.status.load(Ordering::SeqCst), "refused", "refused"));
         }
         self.events.lock().unwrap().push((kind.into(), payload));
         Ok(json!({"ok": true}))
@@ -36,6 +37,11 @@ impl Host for FakeHost {
 }
 
 impl FakeHost {
+    /// Refuses the next `times` events.
+    pub fn refuse(&self, status: u16, times: usize) {
+        self.status.store(status, Ordering::SeqCst);
+        self.refusals.store(times, Ordering::SeqCst);
+    }
     pub fn of(&self, kind: &str) -> Vec<Value> {
         self.events.lock().unwrap().iter().filter(|e| e.0 == kind).map(|e| e.1.clone()).collect()
     }

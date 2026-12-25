@@ -558,7 +558,7 @@ Device pairing and transport for a helper on the owner's computer.
 
 - `POST /pairing/companion`: owner session started with a passkey, else 403. Returns a one-time code.
 - `POST /companion/pair`: code → `{companion_id, device_key}`; the key begins with `cwd_`, the id is `cmp_` + 24 hex. Companion errors carry a sentence in `error`, not a code.
-- `GET /companion/events` (SSE), `POST /companion/hello|results|claims|emit|revoke|update-status|health`: bearer device key.
+- `GET /companion/events` (SSE), `GET /companion/hello` (key check), `POST /companion/hello|results|claims|emit|revoke|update-status|health`: bearer device key.
 - Protocol mismatch → 426 with `protocol` and `min_protocol`.
 - `GET /hooks/muse/<cwh_ + 43 characters>/state` → `{"pending":N,"cursor":N}` with `ETag: "<cursor>.<pending>"`; 304 on match, 404 `not_found`, 429.
 - `POST /hooks/cursor/{block}/{lane}` and the routes of each inbound block (`/hooks/<id>` …) are specified with their blocks.

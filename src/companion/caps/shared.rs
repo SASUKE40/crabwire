@@ -1,7 +1,7 @@
 //! Behaviour common to all session capabilities (section 9): reports, wakes, replies and prompt arguments.
 
 use super::{Ctx, HookBus, Host, exact_args, fail};
-use crate::{Result, util};
+use crate::{Error, Result, util};
 use regex::Regex;
 use serde_json::{Value, json};
 use std::{
@@ -254,7 +254,7 @@ impl Shared {
             Some(host) => host.emit(cap, kind, payload).await,
             None => {
                 let event = (cap.to_string(), kind.to_string(), payload);
-                ctx.emit.send(event).await.map_err(|_| fail("The companion is not connected."))?;
+                ctx.emit.send(event).await.map_err(|_| Error::upstream("The companion is not connected."))?;
                 Ok(json!({"ok": true}))
             }
         }
@@ -396,8 +396,8 @@ impl Shared {
         }
     }
 
-    /// Sends the final answer in the background and consumes the wake once the server has it. A blank answer
-    /// only consumes the wake.
+    /// Sends the final answer in the background and consumes the wake once the server has it or refuses it for
+    /// good, for example because the agent answered with a tool. A blank answer only consumes the wake.
     pub fn answer(self: &Arc<Self>, ctx: &Ctx, wake: &Arc<Wake>, text: &str) {
         if text.trim().is_empty() {
             return self.consume(wake);
@@ -413,7 +413,8 @@ impl Shared {
             let kind = format!("{}.reply", wake.cap);
             let mut delay = 1;
             while this.alive(&wake) {
-                if this.emit(&ctx, wake.cap, &kind, payload.clone()).await.is_ok() {
+                let sent = this.emit(&ctx, wake.cap, &kind, payload.clone()).await;
+                if sent.map_or_else(|e| refused_for_good(&e), |_| true) {
                     this.consume(&wake);
                     this.problem(wake.cap, "reply_retry", false);
                     return;
@@ -453,6 +454,11 @@ impl Shared {
     pub fn healthy(&self, cap: &'static str) {
         self.problem(cap, "capability_loop", false);
     }
+}
+
+/// Whether sending the same again is pointless.
+fn refused_for_good(error: &Error) -> bool {
+    (400..500).contains(&error.status) && ![408, 429].contains(&error.status)
 }
 
 /// Marks a session as being prompted; dropping it frees the session again.
@@ -606,7 +612,7 @@ mod tests {
         bed.shared.report(&ctx, "codex", &idle).await;
         assert_eq!(count(), 5);
         bed.shared.forget_reports("codex");
-        bed.host.refuse.store(1, Ordering::SeqCst);
+        bed.host.refuse(502, 1);
         bed.shared.report(&ctx, "codex", &idle).await;
         assert_eq!(count(), 5);
         bed.shared.report(&ctx, "codex", &idle).await;
@@ -622,7 +628,7 @@ mod tests {
         let bed = Bed::new();
         let ctx = bed.ctx(Value::Null);
         let wake = bed.shared.register("codex", vec!["k".into(), "k2".into()], &a_prompt());
-        bed.host.refuse.store(3, Ordering::SeqCst);
+        bed.host.refuse(502, 3);
         bed.shared.answer(&ctx, &wake, "done");
         bed.shared.answer(&ctx, &wake, "again");
         let sent = bed.host.wait("codex.reply", 1).await;
@@ -633,11 +639,25 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn answers_the_server_refuses_for_good_are_dropped() {
+        for (status, last) in [(404, true), (409, true), (408, false), (429, false), (503, false)] {
+            let bed = Bed::new();
+            let ctx = bed.ctx(Value::Null);
+            let wake = bed.shared.register("codex", vec!["k".into()], &a_prompt());
+            bed.host.refuse(status, usize::MAX);
+            bed.shared.answer(&ctx, &wake, "done");
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            assert_eq!(bed.shared.alive(&wake), !last, "{status}");
+            assert_eq!(bed.shared.health("codex"), Value::Null, "{status}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn answers_stop_when_the_wake_is_replaced() {
         let bed = Bed::new();
         let ctx = bed.ctx(Value::Null);
         let wake = bed.shared.register("codex", vec!["k".into()], &a_prompt());
-        bed.host.refuse.store(usize::MAX, Ordering::SeqCst);
+        bed.host.refuse(502, usize::MAX);
         bed.shared.answer(&ctx, &wake, "done");
         tokio::time::sleep(Duration::from_secs(4)).await;
         let next = bed.shared.register("codex", vec!["k".into()], &a_prompt());
