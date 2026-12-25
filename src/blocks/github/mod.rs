@@ -17,6 +17,7 @@ use crate::{
 use axum::{Router, body::Bytes, extract::State as Shared, http::HeaderMap, response::Response, routing::post};
 use event::Event;
 use ledger::Accepted;
+pub use ledger::rename_agent;
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},

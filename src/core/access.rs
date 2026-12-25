@@ -203,6 +203,12 @@ fn limits(app: &SharedApp, agent: &str, stored: &Stored) -> (Limits, BTreeMap<&'
     (out, source)
 }
 
+/// True when the agent's limits leave it this tool.
+pub fn may_use(app: &SharedApp, agent: &str, tool: &str) -> Result<bool> {
+    let tools = limits(app, agent, &stored(app, agent)?).0.tools;
+    Ok(tools.is_none_or(|allowed| allowed.iter().any(|t| t == tool)))
+}
+
 fn config_limit(app: &SharedApp, key: &str, agent: &str) -> Option<Vec<String>> {
     let map = app.cfg.get(&format!("auth.{key}"))?.as_object()?;
     map.iter().find(|(name, _)| agent_name(name) == agent).and_then(|(_, list)| strings(list))
@@ -219,6 +225,17 @@ fn owner_access(app: &SharedApp, agent: &str, stored: &Stored) -> (bool, &'stati
     } else {
         (app.cfg.bool("auth.agent_owner_access", true), "default")
     }
+}
+
+/// Agents that hold owner access by name, from the config or a choice of the owner.
+pub fn owner_agents(app: &SharedApp) -> Result<Vec<String>> {
+    let mut out: Vec<String> = app.store.with(|c| {
+        let mut q = c.prepare("SELECT agent FROM agent_access WHERE owner_access=1")?;
+        Ok(q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    })?;
+    let configured = app.cfg.get("auth.owner_agents").and_then(strings).unwrap_or_default();
+    out.extend(configured.iter().map(|name| agent_name(name)));
+    Ok(out)
 }
 
 fn always_offered(app: &SharedApp, agent: &str) -> bool {
@@ -409,9 +426,11 @@ fn store_owner_access(app: &SharedApp, agent: &str, on: Option<bool>, by: &str) 
 
 // ---- Tool policy ----
 
-/// The credential kind may ask the owner for a one-time approval, leaving the third-party window aside.
-fn may_ask(app: &SharedApp, who: &Caller) -> bool {
-    matches!(who.auth, AuthKind::Key | AuthKind::Oauth)
+/// The caller may ask the owner for a one-time approval of `tool`, leaving the third-party window aside. A login link
+/// opens a whole owner session, which is more than one call.
+fn may_ask(app: &SharedApp, who: &Caller, tool: &str) -> bool {
+    tool != "login_link"
+        && matches!(who.auth, AuthKind::Key | AuthKind::Oauth)
         && who.agent != "owner"
         && !who.limits.any()
         && app.cfg.public_url().is_some()
@@ -436,7 +455,7 @@ pub fn may_list(app: &SharedApp, who: &Caller, tool: &str) -> bool {
     }
     who.owner
         || match role {
-            Role::Owner => may_ask(app, who) || holds_owner_access(app, who).unwrap_or(false),
+            Role::Owner => may_ask(app, who, tool) || holds_owner_access(app, who).unwrap_or(false),
             Role::Agents(names) => names.contains(&who.agent.as_str()),
             Role::Any | Role::OwnRoute | Role::OwnerToSet => true,
         }
@@ -524,7 +543,7 @@ fn check_arguments(who: &Caller, args: &Value) -> Result<()> {
 }
 
 fn owner_only(app: &SharedApp, who: &Caller, tool: &str) -> Result<Caller> {
-    let askable = may_ask(app, who);
+    let askable = may_ask(app, who, tool);
     if in_third_party_window(app, &who.agent) && (askable || holds_owner_access(app, who)?) {
         return Err(Error::forbidden(format!("Owner tools are paused. {}", window_text(app, &who.agent))));
     }

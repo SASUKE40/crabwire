@@ -505,7 +505,7 @@ fn sign(claims: &Value) -> String {
     encode(&header, claims, &EncodingKey::from_rsa_pem(RSA_PEM.as_bytes()).unwrap()).unwrap()
 }
 
-async fn serve(router: Router) -> String {
+pub async fn serve(router: Router) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await });
@@ -641,6 +641,22 @@ async fn oidc_sign_in() {
     }
     let res = call(&app, "GET", "/auth/oidc/callback?code=c&state=x", &[], "").await;
     assert_eq!(res.header("location"), failed.0, "no flow cookie");
+}
+
+#[tokio::test]
+async fn a_long_way_back_does_not_break_the_flow_cookie() {
+    let issuer = oidc_provider(Arc::default()).await;
+    let app = app_with_env(oidc_config(&issuer), "OIDC_SECRET", "s:ecret");
+    let next = async |length: usize| {
+        let started = call(&app, "GET", &format!("/auth/oidc/start?next=/{}", "a".repeat(length)), &[], "").await;
+        assert!(started.header("location").starts_with(&issuer));
+        let cookie = started.set_cookie("__Host-crabwire_oidc");
+        assert!(cookie.len() <= 4096, "{}", cookie.len());
+        let sealed = util::b64url_decode(cookie.split_once('=').unwrap().1).unwrap();
+        let flow: Value = serde_json::from_slice(&app.sealer.open("login:oidc-flow", &sealed).unwrap()).unwrap();
+        flow["next"].as_str().unwrap().len()
+    };
+    assert_eq!((next(1000).await, next(5000).await), (1001, 1));
 }
 
 #[tokio::test]

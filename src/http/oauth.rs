@@ -207,6 +207,14 @@ pub fn is_live(app: &SharedApp, client_id: &str, agent: &str) -> Result<bool> {
     exists(app, &format!("SELECT 1 FROM oauth_tokens WHERE {LIVE} AND agent=?2 AND client_id=?3"), agent, client_id)
 }
 
+/// The name the owner last approved this client as, also after its grants ended.
+pub fn approved_agent(app: &SharedApp, client_id: &str) -> Result<Option<String>> {
+    app.store.with(|c| {
+        let sql = "SELECT agent FROM oauth_clients WHERE id=?1";
+        Ok(c.query_row(sql, [client_id], |r| r.get(0)).optional()?.flatten())
+    })
+}
+
 fn exists(app: &SharedApp, sql: &str, agent: &str, client_id: &str) -> Result<bool> {
     app.store.with(|c| Ok(c.query_row(sql, params![util::now(), agent, client_id], |_| Ok(())).optional()?.is_some()))
 }

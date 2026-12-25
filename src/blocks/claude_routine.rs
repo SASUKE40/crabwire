@@ -24,6 +24,7 @@ use axum::Router;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::sync::{Arc, LazyLock};
+pub use store::rename_agent;
 use store::{Entry, Secret};
 
 /// Tables of this module; idempotent.

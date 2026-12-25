@@ -324,6 +324,28 @@ async fn revocation() {
 }
 
 #[tokio::test]
+async fn revocation_reads_no_client_document() {
+    let site = Site::new(json!({}));
+    let id = "https://client.example/app.json";
+    let stranger = site.post("/revoke", &[("client_id", id), ("token", "x")]).await;
+    assert_eq!((stranger.status, stranger.error()), (401, "invalid_client".into()));
+    assert!(!stranger.text.contains("document"), "{}", stranger.text);
+
+    let client = clients::Client { kind: "document", ..implicit("demo", "https://a.example/cb").unwrap() };
+    let client = clients::Client { id: id.into(), ..client };
+    let res = testing::grant(&site.app, BASE, &client, &request("demo"), "demo");
+    let location = url::Url::parse(res.headers()["location"].to_str().unwrap()).unwrap();
+    let code = location.query_pairs().find(|(k, _)| k == "code").unwrap().1.into_owned();
+    let documents = || site.app.oauth.documents.lock().unwrap();
+    documents().insert(id.into(), (util::now(), client));
+    let form = [("grant_type", "authorization_code"), ("client_id", id), ("code", &code), ("code_verifier", VERIFIER)];
+    let (access, refresh) = pair(&site.post("/token", &form).await);
+    documents().clear();
+    assert_eq!(site.post("/revoke", &[("client_id", id), ("token", &refresh)]).await.status, 200);
+    assert!(lookup(&site.app, &access).unwrap().is_none());
+}
+
+#[tokio::test]
 async fn success_redirect_has_no_empty_state() {
     let site = Site::new(json!({}));
     let client = implicit("demo", "https://a.example/cb").unwrap();
@@ -337,7 +359,7 @@ async fn grant_links_and_consent_posts_need_the_owner() {
     let site = Site::new(json!({"auth": {"agent_owner_access": false}}));
     assert_eq!(site.get("/grant/unknown").await.status, 410);
     let who = access::authenticate(&site.app, "claude-key-0123456789-0123456789").unwrap().unwrap();
-    let link = access::authorize(&site.app, &who, "login_link", &json!({})).unwrap_err().message;
+    let link = access::authorize(&site.app, &who, "project_create", &json!({})).unwrap_err().message;
     let path = link.strip_prefix(BASE).unwrap();
     assert_eq!(site.get(path).await.status, 303);
     assert_eq!(site.post(path, &[("decision", "once")]).await.status, 401);

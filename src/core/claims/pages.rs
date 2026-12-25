@@ -169,9 +169,10 @@ async fn authorize(app: &SharedApp, client: &Client, fields: &Fields) -> Result<
         guard::attempt_failed(app, KEY_FAILURE, client.ip);
         Err(wrong_key())
     };
-    if let Some(value) = client.headers.get(header::AUTHORIZATION) {
-        let (scheme, key) = value.to_str().unwrap_or_default().split_once(' ').unwrap_or_default();
-        return check_key(if scheme.eq_ignore_ascii_case("bearer") { key.trim() } else { "" });
+    // Other schemes belong to a proxy in front of crabwire.
+    let header = client.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()?.split_once(' '));
+    if let Some((_, key)) = header.filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer")) {
+        return check_key(key.trim());
     }
     let csrf = || Error::new(403, "csrf", "Open the link again and send the form from that page.");
     if !client.same_origin() {

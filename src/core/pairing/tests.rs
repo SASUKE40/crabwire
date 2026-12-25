@@ -124,6 +124,23 @@ async fn delivery_to_an_agent_that_can_sign_in() {
 }
 
 #[tokio::test]
+async fn an_agent_that_may_not_collect_gets_a_code() {
+    let limited = |tools: Value| json!({"auth": {"key_tools": tools}});
+    let stored = app(json!({}));
+    let patch = json!({"tools": ["send"]});
+    access::change(&stored, &owner(), "codex", patch.as_object().unwrap()).unwrap();
+    for app in [stored, app(limited(json!({"CODEX": ["send"]}))), app(limited(json!({"codex": "send"})))] {
+        let made = tool(&app, "connect_code", json!({"agent": "codex", "deliver": true})).await.unwrap();
+        assert!(made["code"].is_string(), "{made}");
+        assert!(keys(&app, true).unwrap().is_empty());
+    }
+    let allowed = app(limited(json!({"codex": "secrets_get"})));
+    assert!(
+        tool(&allowed, "connect_code", json!({"agent": "codex", "deliver": true})).await.unwrap()["key_id"].is_string()
+    );
+}
+
+#[tokio::test]
 async fn an_agent_asks_and_the_owner_approves() {
     let app = app(json!({}));
     let body = json!({"agent": "claude-code", "client": "<channel>", "project": null}).to_string();
@@ -284,6 +301,23 @@ async fn project_renames_and_grant_removal() {
 }
 
 #[tokio::test]
+async fn a_code_read_before_a_project_rename_is_read_again() {
+    let app = app(json!({}));
+    let project = async |tool: &str, args: Value| projects::call(&app, &owner(), tool, args).await.unwrap();
+    project("project_create", json!({"slug": "old", "name": "Old"})).await;
+    let made = tool(&app, "connect_code", json!({"agent": "helper", "project": "old"})).await.unwrap();
+    let code = made["code"].as_str().unwrap();
+    let hash = util::sha256_hex(normalise_code(code));
+    let (to, by) = read_code(&app, &hash).unwrap().unwrap();
+    let before = grants(&app, &to).unwrap();
+    project("project_update", json!({"slug": "old", "new_slug": "new"})).await;
+    assert!(use_code(&app, &hash, &to, &before, &by).unwrap().is_none());
+    let (to, _, token) = redeem(&app, code).unwrap().unwrap();
+    assert_eq!(to.project.as_deref(), Some("new"));
+    assert_eq!(lookup(&app, &token).unwrap().unwrap().grants, ["agent:helper", "project:new"]);
+}
+
+#[tokio::test]
 async fn a_renamed_agent_keeps_its_rules_and_choices() {
     let app = app(json!({"visibility": {"resources": {"target:fixed": "private"}}}));
     issue(&app, "helper", None, None, "owner").unwrap();
@@ -309,7 +343,12 @@ async fn a_renamed_agent_keeps_its_rules_and_choices() {
                     ('chat|home|C1||agent:helper-x','h_5',0);
                 INSERT INTO conversations (handle, owner, destination, status, open, origin, sender, data, created_at,
                     updated_at) VALUES ('h_3','helper','mailbox','delivered',1,'{origin}','{{}}','{{}}',0,0);
-                INSERT INTO delivery_log VALUES ('w1','message','helper','owner',NULL,'x',0);"#
+                INSERT INTO delivery_log VALUES ('w1','message','helper','owner',NULL,'x',0);
+                INSERT INTO claude_registrations (id, code, block, name, routine_id, requested_by, created_at, expires_at)
+                    VALUES ('r1','c1','claude-routine','web','trig_1','helper',0,9e9);
+                INSERT INTO claude_routines VALUES ('claude-routine','web','trig_1','helper',NULL,NULL,x'00','helper',0);
+                INSERT INTO github_deliveries (id, at, repo, handle, event, bound) VALUES
+                    ('d1',0,'o/r','h_6','{{}}','["agent:helper",null]');"#
             ))?)
         })
         .unwrap();
@@ -330,6 +369,9 @@ async fn a_renamed_agent_keeps_its_rules_and_choices() {
         ("SELECT key FROM chat_rolling WHERE handle='h_5'", "chat|home|C1||agent:helper-x"),
         ("SELECT json_extract(origin, '$.target_address') FROM conversations", "agent:worker"),
         ("SELECT agent FROM delivery_log", "worker"),
+        ("SELECT requested_by FROM claude_registrations", "worker"),
+        ("SELECT agent || ' ' || created_by FROM claude_routines", "worker worker"),
+        ("SELECT bound FROM github_deliveries", "[\"agent:worker\",null]"),
     ] {
         let got: String = app.store.with(|c| Ok(c.query_row(sql, [], |r| r.get(0))?)).unwrap();
         assert_eq!(got, want, "{sql}");

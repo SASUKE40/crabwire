@@ -116,7 +116,7 @@ fn audit_limit(app: &SharedApp, bucket: &str, ip: IpAddr, path: &str) {
     audit_refusal(app, ip, "rate_limited", path, &format!("{} rate limit", limits::canonical(bucket)));
 }
 
-/// Audit row for something refused before a caller was known.
+/// Audit row for something refused before a caller was known. Secrets in a path are left out.
 pub fn audit_refusal(app: &SharedApp, ip: IpAddr, action: &str, target: &str, detail: &str) {
     let entry = audit::Entry {
         origin: "http".into(),
@@ -125,7 +125,7 @@ pub fn audit_refusal(app: &SharedApp, ip: IpAddr, action: &str, target: &str, de
         action: action.into(),
         ..Default::default()
     };
-    audit::record(app, entry.target(target).outcome("refused", detail));
+    audit::record(app, entry.target(redact(target)).outcome("refused", detail));
 }
 
 /// JSON that must not be cached.
@@ -341,10 +341,13 @@ fn capped(body: Body, limit: u64, oversized: Arc<AtomicBool>) -> Body {
 
 fn too_large(app: &SharedApp, ip: IpAddr, path: &str, limit: u64) -> Response {
     let text = format!("request bodies are limited to {limit} bytes");
-    if path.starts_with("/hooks/") {
-        audit_refusal(app, ip, "webhook", &redact(path), &text);
-    } else if path.starts_with("/companion/") {
-        audit_refusal(app, ip, "companion_refused", path, &text);
+    let action = match path {
+        p if p.starts_with("/hooks/") => Some("webhook"),
+        p if p.starts_with("/companion/") => Some("companion_refused"),
+        _ => None,
+    };
+    if let Some(action) = action.filter(|a| hit(app, "large body audit", &format!("{a} {}", label(ip))).is_ok()) {
+        audit_refusal(app, ip, action, path, &text);
     }
     reply(413, json!({"error": "request_too_large", "error_description": text}))
 }

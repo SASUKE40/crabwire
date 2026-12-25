@@ -18,6 +18,8 @@ use url::{Host, Url};
 
 const FLOW_COOKIE: &str = "__Host-crabwire_oidc";
 const FLOW_LIFE: f64 = 300.0;
+/// Browsers drop a cookie whose name and value are longer.
+const COOKIE_LIMIT: usize = 4096;
 const FLOW_PLACE: &str = "login:oidc-flow";
 
 struct Provider {
@@ -35,6 +37,13 @@ struct Flow {
     next: String,
     base: String,
     expires_at: f64,
+}
+
+impl Flow {
+    fn seal(&self, app: &SharedApp) -> Step<String> {
+        let plain = serde_json::to_vec(self).map_err(|_| "oidc_flow")?;
+        Ok(util::b64url(app.sealer.seal(FLOW_PLACE, &plain)))
+    }
 }
 
 /// Fixed text for the audit log; the browser only learns that sign-in failed.
@@ -111,8 +120,11 @@ async fn begin(app: &SharedApp, client: &Client, next: String) -> Step<Response>
         ("code_challenge", &util::b64url(Sha256::digest(&flow.verifier))),
         ("code_challenge_method", "S256"),
     ]);
-    let plain = serde_json::to_vec(&flow).map_err(|_| "oidc_flow")?;
-    let cookie = set_cookie(FLOW_COOKIE, &util::b64url(app.sealer.seal(FLOW_PLACE, &plain)), FLOW_LIFE);
+    let mut sealed = flow.seal(app)?;
+    if FLOW_COOKIE.len() + sealed.len() > COOKIE_LIMIT {
+        sealed = Flow { next: "/".into(), ..flow }.seal(app)?;
+    }
+    let cookie = set_cookie(FLOW_COOKIE, &sealed, FLOW_LIFE);
     Ok((AppendHeaders([cookie]), see_other(url.as_str(), "same-origin")).into_response())
 }
 

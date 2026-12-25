@@ -79,8 +79,8 @@ fn third_party_window_suspends_owner_access() {
 fn approval_link_flow() {
     let app = app(json!({"agent_owner_access": false}));
     let who = caller(&app, "claude");
-    assert!(may_list(&app, &who, "login_link"));
-    let e = authorize(&app, &who, "login_link", &json!({})).unwrap_err();
+    assert!(may_list(&app, &who, "project_create"));
+    let e = authorize(&app, &who, "project_create", &json!({})).unwrap_err();
     assert_eq!(e.code, "owner_required");
     let token = e.message.strip_prefix("https://crabwire.example.com/grant/").unwrap();
     app.store
@@ -88,10 +88,24 @@ fn approval_link_flow() {
         .unwrap();
     // The approval does not help while the agent handles outside content.
     saw_third_party(&app, "claude");
-    assert_eq!(code(authorize(&app, &who, "login_link", &json!({}))), "forbidden");
+    assert_eq!(code(authorize(&app, &who, "project_create", &json!({}))), "forbidden");
     app.store.with(|c| Ok(c.execute("DELETE FROM third_party_seen", [])?)).unwrap();
-    assert!(admit(&app, &who, "login_link", &json!({})).unwrap().owner);
-    assert_eq!(code(authorize(&app, &who, "login_link", &json!({}))), "owner_required");
+    assert!(admit(&app, &who, "project_create", &json!({})).unwrap().owner);
+    assert_eq!(code(authorize(&app, &who, "project_create", &json!({}))), "owner_required");
+}
+
+#[test]
+fn a_login_link_is_never_lent() {
+    let app = app(json!({"scoped_agents": ["claude"]}));
+    let who = caller(&app, "claude");
+    assert!(!may_list(&app, &who, "login_link") && may_list(&app, &who, "project_create"));
+    let e = authorize(&app, &who, "login_link", &json!({})).unwrap_err();
+    assert!(e.code == "forbidden" && !e.message.contains("/grant/"), "{}", e.message);
+    // An approval from before this rule does not count either.
+    grants::request(&app, &who, "login_link").unwrap();
+    app.store.with(|c| Ok(c.execute("UPDATE owner_grants SET status='once'", [])?)).unwrap();
+    assert_eq!(code(authorize(&app, &who, "login_link", &json!({}))), "forbidden");
+    assert!(may_list(&app, &caller(&app, "codex"), "login_link"), "an agent with owner access keeps it");
 }
 
 #[test]

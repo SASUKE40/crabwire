@@ -168,6 +168,52 @@ async fn special_keys_on_the_wrong_path() {
     assert_eq!(headers["www-authenticate"], "Bearer error=\"invalid_token\"");
 }
 
+/// `(target, detail)` of every audit row.
+fn audited(app: &SharedApp) -> Vec<(String, String)> {
+    let read = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?));
+    let rows = app.store.with(|c| {
+        let mut q = c.prepare("SELECT target, detail FROM audit ORDER BY id")?;
+        Ok(q.query_map([], read)?.collect::<rusqlite::Result<_>>()?)
+    });
+    rows.unwrap()
+}
+
+#[tokio::test]
+async fn made_up_paths_do_not_fill_the_audit_log() {
+    let app = app(json!({}));
+    let r = crate::http::router(app.clone());
+    for i in 0..30 {
+        let device = send(&r, get(&format!("/x{i}"), &[("authorization", "Bearer cwd_abc")])).await;
+        assert_eq!(device.0, 401);
+        for area in ["hooks", "companion"] {
+            let large = Request::post(format!("/{area}/x{i}")).header("content-length", "99999999");
+            assert_eq!(send(&r, large.body(Body::empty()).unwrap()).await.0, 413);
+        }
+        let guess = send(&r, get(&format!("/mcp/x{i}"), &[("authorization", "Bearer wrong")])).await;
+        assert_eq!(guess.0, if i < 20 { 401 } else { 429 });
+    }
+    let rows = audited(&app);
+    assert_eq!(rows.len(), 5, "{rows:?}");
+    assert_eq!(rows.iter().filter(|(target, _)| target == "/mcp").count(), 2);
+}
+
+#[tokio::test]
+async fn the_audit_log_holds_no_secret_paths() {
+    let app = app(json!({}));
+    let r = crate::http::router(app.clone());
+    let paths = ["/claim/s3cret", "/hooks/wh_1/s3cret", "/routines/claim/owner/s3cret"];
+    for (i, path) in paths.into_iter().enumerate() {
+        let mut req = get(path, &[("authorization", "Bearer cwd_abc")]);
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::from(([9, 9, 9, i as u8], 1))));
+        assert_eq!(send(&r, req).await.0, 401);
+    }
+    let foreign = Request::post("/grant/s3cret").header("origin", "https://evil.example");
+    assert_eq!(send(&r, foreign.body(Body::empty()).unwrap()).await.0, 403);
+    let targets: Vec<String> = audited(&app).into_iter().map(|(target, _)| target).collect();
+    let want = ["/claim/[redacted]", "/hooks/wh_1/[redacted]", "/routines/claim/[redacted]", "/grant/[redacted]"];
+    assert_eq!(targets, want);
+}
+
 #[tokio::test]
 async fn mcp_is_not_gated_when_its_block_is_off() {
     let app = app(json!({"blocks": {"mcp": {"enabled": false}}}));

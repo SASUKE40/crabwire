@@ -76,6 +76,10 @@ pub fn get(app: &SharedApp, slug: &str) -> Result<Option<Value>> {
     app.store.with(|c| read(c, &slug))
 }
 
+pub(super) fn exists(c: &Connection, slug: &str) -> Result<bool> {
+    Ok(read(c, slug)?.is_some())
+}
+
 /// Normalises `project:<slug>` or `<slug>`, any case, and fails when it does not exist.
 pub fn require(app: &SharedApp, slug: &str) -> Result<String> {
     let slug = normalise(slug);

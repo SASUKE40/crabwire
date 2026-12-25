@@ -2,7 +2,7 @@
 
 use super::verify::Scheme;
 use crate::{Result, app::SharedApp, bus::Event, core::claims, util};
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -207,6 +207,22 @@ fn read(r: &Row) -> Result<Hook> {
         previous_until: r.get(12)?,
         revoked_at: r.get(13)?,
     })
+}
+
+/// A renamed agent stays the target of its incoming hooks and a sender of its outgoing ones.
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    let (from, to) = (format!("agent:{from}"), format!("agent:{to}"));
+    tx.execute(
+        "UPDATE webhooks SET settings=json_set(settings, '$.to', ?2) WHERE json_extract(settings, '$.to')=?1",
+        [&from, &to],
+    )?;
+    tx.execute(
+        "UPDATE webhooks SET settings=json_set(settings, '$.senders', json((
+             SELECT json_group_array(iif(value=?1, ?2, value)) FROM json_each(settings, '$.senders'))))
+         WHERE EXISTS (SELECT 1 FROM json_each(settings, '$.senders') WHERE value=?1)",
+        [&from, &to],
+    )?;
+    Ok(())
 }
 
 fn select(app: &SharedApp, tail: &str, args: impl rusqlite::Params) -> Result<Vec<Hook>> {

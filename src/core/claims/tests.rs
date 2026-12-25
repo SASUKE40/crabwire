@@ -87,6 +87,22 @@ async fn the_page_for_a_signed_in_owner() {
 }
 
 #[tokio::test]
+async fn a_proxy_header_does_not_hide_the_session() {
+    let app = app(json!({}));
+    let (cookie, csrf) = sign_in(&app).await;
+    let path = token_link(&app, "TOKEN_A");
+    let proxy = format!("Basic {}", util::b64("me:proxy"));
+    let headers = [("cookie", cookie.as_str()), ("origin", BASE), ("authorization", proxy.as_str())];
+    for _ in 0..25 {
+        assert_eq!(call(&app, "POST", &path, &headers, "token=abc").await.status, 403, "it still needs csrf");
+    }
+    assert_eq!(call(&app, "POST", &path, &headers, &format!("token=abc&csrf={csrf}")).await.status, 200);
+    let path = token_link(&app, "TOKEN_B");
+    let wrong = script(&app, &path, "wrong", "token=abc").await;
+    assert_eq!((wrong.status, &wrong.json()["error"]), (403, &json!("claim_owner_key")));
+}
+
+#[tokio::test]
 async fn without_sign_in_methods_the_page_asks_for_the_key() {
     let app = app(json!({}));
     let path = token_link(&app, "TOKEN_A");

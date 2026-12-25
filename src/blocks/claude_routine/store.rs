@@ -9,7 +9,7 @@ use crate::{
     core::{claims, wakes::Routine},
     util,
 };
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -32,6 +32,13 @@ CREATE TABLE IF NOT EXISTS claude_pickups (
     text TEXT NOT NULL, sender TEXT NOT NULL, trust TEXT NOT NULL, at REAL NOT NULL, UNIQUE (block, routine, handle)
 );
 ";
+
+/// A renamed agent keeps the registrations it asked for and the routines it added.
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    tx.execute("UPDATE claude_registrations SET requested_by=?2 WHERE requested_by=?1", [from, to])?;
+    tx.execute("UPDATE claude_routines SET created_by=?2 WHERE created_by=?1", [from, to])?;
+    Ok(())
+}
 
 pub(super) const LINK_LIFE: f64 = claims::LINK_LIFE;
 

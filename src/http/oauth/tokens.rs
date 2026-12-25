@@ -61,9 +61,11 @@ pub async fn revoke(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let done = async {
+    let done = || {
         let form = fields(&headers, &body)?;
-        let client = authenticate(&app, &headers, &form).await?;
+        let claim = Claim::read(&headers, &form)?;
+        // A client that holds tokens is stored, so nobody's document has to be fetched here.
+        let client = claim.prove(clients::stored(&app, &claim.id)?, &form)?;
         let agents = app.store.tx(|tx| {
             let sql = "SELECT family FROM oauth_tokens WHERE hash=?1 AND client_id=?2";
             let hash = util::sha256_hex(form.get("token"));
@@ -73,7 +75,7 @@ pub async fn revoke(
         announce(&app, &agents);
         Ok(())
     };
-    match done.await {
+    match done() {
         Ok(()) => (StatusCode::OK, [(header::CACHE_CONTROL, "no-store")]).into_response(),
         Err(e) => challenge(refused(&app, ip, "/revoke", e)),
     }
@@ -99,28 +101,42 @@ fn fields(headers: &HeaderMap, body: &[u8]) -> Result<Form> {
 
 // ---- Client authentication ----
 
-async fn authenticate(app: &SharedApp, headers: &HeaderMap, form: &Form) -> Result<Client> {
-    let refuse = || Error::new(401, "invalid_client", "Unknown client, or its credentials are wrong.");
-    let basic = match headers.get(header::AUTHORIZATION) {
-        Some(value) => Some(basic_credentials(value.to_str().unwrap_or_default()).ok_or_else(refuse)?),
-        None => None,
-    };
-    let in_body = form.find("client_id").filter(|id| !id.is_empty());
-    let id = match (&basic, in_body) {
-        (Some((id, _)), Some(other)) if id != other => return Err(refuse()),
-        (Some((id, _)), _) => id.as_str(),
-        (None, Some(id)) => id,
-        (None, None) => return Err(refuse()),
-    };
-    let client = clients::resolve(app, id).await?.ok_or_else(refuse)?;
-    let secret = match client.auth_method.as_str() {
-        "none" => return Ok(client),
-        "client_secret_basic" => basic.as_ref().map(|(_, secret)| secret.as_str()),
-        _ if basic.is_some() => None,
-        _ => form.find("client_secret"),
-    };
-    let matches = secret.zip(client.secret_hash.as_ref()).is_some_and(|(s, h)| util::ct_eq(util::sha256_hex(s), h));
-    if matches { Ok(client) } else { Err(refuse()) }
+/// Who a request says it comes from.
+struct Claim {
+    id: String,
+    /// Secret of an HTTP Basic header.
+    basic: Option<String>,
+}
+
+impl Claim {
+    fn read(headers: &HeaderMap, form: &Form) -> Result<Self> {
+        let in_body = form.find("client_id").filter(|id| !id.is_empty());
+        let Some(value) = headers.get(header::AUTHORIZATION) else {
+            return Ok(Self { id: in_body.ok_or_else(unknown_client)?.into(), basic: None });
+        };
+        let (id, secret) = basic_credentials(value.to_str().unwrap_or_default()).ok_or_else(unknown_client)?;
+        if in_body.is_some_and(|other| other != id) {
+            return Err(unknown_client());
+        }
+        Ok(Self { id, basic: Some(secret) })
+    }
+
+    /// The client with this id, if the request holds its credentials.
+    fn prove(&self, client: Option<Client>, form: &Form) -> Result<Client> {
+        let client = client.ok_or_else(unknown_client)?;
+        let secret = match client.auth_method.as_str() {
+            "none" => return Ok(client),
+            "client_secret_basic" => self.basic.as_deref(),
+            _ if self.basic.is_some() => None,
+            _ => form.find("client_secret"),
+        };
+        let matches = secret.zip(client.secret_hash.as_ref()).is_some_and(|(s, h)| util::ct_eq(util::sha256_hex(s), h));
+        if matches { Ok(client) } else { Err(unknown_client()) }
+    }
+}
+
+fn unknown_client() -> Error {
+    Error::new(401, "invalid_client", "Unknown client, or its credentials are wrong.")
 }
 
 /// Id and secret of an HTTP Basic header, both form-decoded.
@@ -142,7 +158,8 @@ fn basic_credentials(value: &str) -> Option<(String, String)> {
 
 async fn exchange(app: &SharedApp, headers: &HeaderMap, body: &[u8]) -> Result<Value> {
     let form = fields(headers, body)?;
-    let client = authenticate(app, headers, &form).await?;
+    let claim = Claim::read(headers, &form)?;
+    let client = claim.prove(clients::resolve(app, &claim.id).await?, &form)?;
     match form.get("grant_type") {
         "authorization_code" => exchange_code(app, &client, &form),
         "refresh_token" => refresh(app, &client, &form),

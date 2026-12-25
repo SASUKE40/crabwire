@@ -3,6 +3,7 @@
 use crate::{
     Error, Result,
     app::SharedApp,
+    blocks,
     bus::Event,
     core::{
         access, agents, audit,
@@ -218,7 +219,15 @@ pub fn issue(
 ) -> Result<(String, String)> {
     let to = Grantee::new(app, agent, project, client)?;
     let grants = grants(app, &to)?;
-    let made = app.store.tx(|tx| insert_key(tx, &to, &grants, by))?;
+    let made = app.store.tx(|tx| {
+        // A rename may have come in between.
+        if let Some(project) = &to.project
+            && !projects::exists(tx, project)?
+        {
+            return Err(Error::conflict(format!("The project {project} is no longer there. Try again.")));
+        }
+        insert_key(tx, &to, &grants, by)
+    })?;
     app.bus.emit(Event::Changed { topic: "tokens" });
     Ok(made)
 }
@@ -265,22 +274,42 @@ fn insert_code(tx: &Transaction, to: &Grantee, by: &str, expires_at: f64) -> Res
 /// Swaps a code for a key. `None` when it is unknown, used or expired.
 fn redeem(app: &SharedApp, code: &str) -> Result<Option<(Grantee, String, String)>> {
     let code = util::sha256_hex(normalise_code(code));
-    let usable = "code=?1 AND used_at IS NULL AND expires_at>=?2";
+    // A rename that comes between the two steps leaves the code unused, so that it is read again.
+    for _ in 0..3 {
+        let Some((to, by)) = read_code(app, &code)? else { return Ok(None) };
+        let grants = grants(app, &to)?;
+        if let Some((id, token)) = use_code(app, &code, &to, &grants, &by)? {
+            return Ok(Some((to, id, token)));
+        }
+    }
+    Ok(None)
+}
+
+const USABLE: &str = "code=?1 AND used_at IS NULL AND expires_at>=?2";
+
+/// What a usable code is for, and who made it.
+fn read_code(app: &SharedApp, code: &str) -> Result<Option<(Grantee, String)>> {
     let read = |r: &Row| Ok((Grantee { agent: r.get(0)?, project: r.get(1)?, client: r.get(2)? }, r.get(3)?));
-    let found: Option<(Grantee, String)> = app.store.with(|c| {
-        let sql = format!("SELECT agent, project, client, created_by FROM pair_codes WHERE {usable}");
+    app.store.with(|c| {
+        let sql = format!("SELECT agent, project, client, created_by FROM pair_codes WHERE {USABLE}");
         Ok(c.query_row(&sql, params![code, util::now()], read).optional()?)
-    })?;
-    let Some((to, by)) = found else { return Ok(None) };
-    let grants = grants(app, &to)?;
+    })
+}
+
+/// Uses the code up and inserts its key, provided it is still for the same agent and project.
+fn use_code(
+    app: &SharedApp,
+    code: &str,
+    to: &Grantee,
+    grants: &[String],
+    by: &str,
+) -> Result<Option<(String, String)>> {
     app.store.tx(|tx| {
-        // The agent is part of the condition: a rename may have come in between.
-        let sql = format!("UPDATE pair_codes SET used_at=?2 WHERE {usable} AND agent=?3");
-        if tx.execute(&sql, params![code, util::now(), to.agent])? == 0 {
+        let sql = format!("UPDATE pair_codes SET used_at=?2 WHERE {USABLE} AND agent=?3 AND project IS ?4");
+        if tx.execute(&sql, params![code, util::now(), to.agent, to.project])? == 0 {
             return Ok(None);
         }
-        let (id, token) = insert_key(tx, &to, &grants, &by)?;
-        Ok(Some((to, id, token)))
+        insert_key(tx, to, grants, by).map(Some)
     })
 }
 
@@ -598,11 +627,10 @@ async fn connect_code(app: &SharedApp, who: &Caller, args: CodeArgs) -> Result<V
 
 /// True when the agent already has a sign-in that may call `secrets_get`.
 fn can_collect(app: &SharedApp, agent: &str) -> Result<bool> {
-    if app.cfg.strings(&format!("auth.key_tools.{agent}")).is_some_and(|t| !t.iter().any(|t| t == "secrets_get")) {
+    if !access::may_use(app, agent, "secrets_get")? {
         return Ok(false);
     }
-    let inbox_only = app.cfg.get("auth.inbox_keys").is_some_and(|keys| keys.get(agent).is_some());
-    let static_key = !inbox_only && agent != "channel" && app.cfg.static_keys().contains_key(agent);
+    let static_key = access::inbox_agent(app, agent).is_none() && app.cfg.static_keys().contains_key(agent);
     Ok(static_key || has_oauth(app, agent)? || agents(app)?.iter().any(|a| a == agent))
 }
 
@@ -695,6 +723,7 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
         visibility::rename_agent(tx, &old, &new)?;
         super::modes::rename_agent(tx, &old, &new)?;
         events::rename_agent(tx, &old, &new)?;
+        blocks::rename_agent(tx, &old, &new)?;
         for table in Store::tables_with(tx, "agent")? {
             tx.execute(&format!("UPDATE OR REPLACE \"{table}\" SET agent=?2 WHERE agent=?1"), [&old, &new])?;
         }
@@ -703,7 +732,7 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
     audit::record(app, audit::Entry::by(who, "core", "agent_rename").target(&old).outcome("ok", &new));
     targets::invalidate(app);
     app.bus.emit(Event::Access { agent: old.clone() });
-    for topic in ["agents", "connections", "routes", "memory", "visibility", "tokens"] {
+    for topic in ["agents", "connections", "routes", "memory", "visibility", "tokens", "webhooks"] {
         app.bus.emit(Event::Changed { topic });
     }
     Ok(json!({"old": old, "new": new, "keys": keys}))

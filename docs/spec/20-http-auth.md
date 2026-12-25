@@ -301,7 +301,8 @@ Decides whether a signed-in agent can use owner-only tools. Precedence: `auth.ow
 
 - Applies only to static keys and OAuth agents with no scope, tool or target limit.
 - Suspended while the agent acts on third-party content (window `trust.third_party_window_seconds`, default 900 s).
-- An agent without it can request a one-time grant. It gets a link `/grant/<43-character token>`.
+- An agent without it can request a one-time grant, for any owner-only tool but `login_link`. It gets a link
+  `/grant/<43-character token>`.
 - `GET /grant/{token}` shows the request. `POST` takes `decision=once|always|deny` and `csrf`; owner sign-in is required.
 - Request TTL 15 min, at most 3 open per agent. A one-time grant lasts 10 min and covers one tool. `always` is not offered to agents in `auth.scoped_agents`.
 - Unknown, used or expired → 410 page. Unknown decision → 400.

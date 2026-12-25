@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     app::App,
     config::test_config,
-    core::{agents, audit, claims, inbox, messaging, notices, projects, targets, visibility},
+    core::{agents, audit, claims, inbox, messaging, notices, pairing, projects, targets, visibility},
     http::router,
     util,
 };
@@ -803,6 +803,23 @@ async fn a_message_is_signed_and_sent_again_after_a_failure() {
     let id = json!({"webhook_id": sent["id"]});
     let logged = crate::core::delivery::call(&app, &agent("claude"), "event_get", id).await.unwrap().structured;
     assert_eq!(logged["payload"], body);
+}
+
+#[tokio::test]
+async fn hooks_follow_a_renamed_agent() {
+    let app = app();
+    pairing::issue(&app, "helper", None, None, "owner").unwrap();
+    incoming(&app, "alerts", json!({"to": "agent:helper", "verify": "standard"})).await;
+    incoming(&app, "others", json!({"verify": "standard"})).await;
+    let (url, _) = receiver(&[204]).await;
+    outgoing(&app, "ops", &url, json!({"senders": ["agent:claude", "agent:helper"]})).await;
+    let args = json!({"old": "helper", "new": "aide"});
+    pairing::call(&app, &owner(), "agent_rename", args).await.unwrap();
+    let target = |name: &str| hook(&app, name).inbound().unwrap().to.clone();
+    assert_eq!((target("alerts"), target("others")), ("agent:aide".into(), "agent:claude".into()));
+    assert_eq!(hook(&app, "ops").outbound().unwrap().senders, ["agent:claude", "agent:aide"]);
+    let args = json!({"to": "webhook:out:ops", "task": "Hello"});
+    assert_eq!(messaging::send(&app, &agent("aide"), args).await.unwrap()["delivered"], true);
 }
 
 #[tokio::test]

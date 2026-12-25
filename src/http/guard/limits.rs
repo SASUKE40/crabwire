@@ -19,7 +19,7 @@ fn rule(name: &str) -> (usize, f64) {
         "owner setup" => (8, 600.0),
         "owner setup all" => (120, 600.0),
         "sign in refusal audit" => (1, 60.0),
-        "missing bearer audit" | "webhook duplicate audit" => (1, 600.0),
+        "missing bearer audit" | "webhook duplicate audit" | "device key audit" | "large body audit" => (1, 600.0),
         "hook state" => (300, 600.0),
         // pairing, companion pair, login link, passkey and hook failures
         _ => (10, 600.0),

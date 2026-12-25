@@ -1,6 +1,13 @@
 //! Agent registry: presets, configured agents, agents that blocks bring, and agents known from credentials.
 
-use crate::{Error, Result, app::SharedApp, config::address, core::pairing, http::oauth, util};
+use crate::{
+    Error, Result,
+    app::SharedApp,
+    config::address,
+    core::{access, pairing},
+    http::oauth,
+    util,
+};
 use regex::Regex;
 use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
@@ -296,7 +303,8 @@ impl Names {
         out.taken.extend(app.cfg.static_keys().into_keys());
         out.taken.extend(app.cfg.inbox_keys().into_values());
         out.taken.extend(pairing::agents(app)?);
-        out.taken.extend(app.cfg.strings("auth.owner_agents").unwrap_or_default());
+        let approved = oauth::approved_agent(app, client_id)?;
+        out.taken.extend(access::owner_agents(app)?.into_iter().filter(|name| Some(name) != approved.as_ref()));
         for route in super::routes::list(app)? {
             let target = route.get("target").and_then(|t| t.get("agent"));
             let names = [route.get("agent"), target].into_iter().flatten();
@@ -383,6 +391,21 @@ mod tests {
         assert_eq!(label(&app, "dsh"), "DeepSeek");
         assert_eq!(label(&app, "helper"), "helper");
         assert!(is_known(&app, "codex").unwrap() && !is_known(&app, "helper").unwrap());
+    }
+
+    #[test]
+    fn owner_access_keeps_a_name_from_new_clients() {
+        let app = app(json!({"auth": {"owner_agents": "boss"}}));
+        let on = json!({"owner_access": true});
+        access::change(&app, &access::owner_session("session:1"), "helper", on.as_object().unwrap()).unwrap();
+        let hashed = |slug: &str, id: &str| format!("{slug}-{}", &util::sha256_hex(id)[..12]);
+        assert_eq!(name(&app, "cb_new", "Helper", "https://a.example/cb"), hashed("helper", "cb_new"));
+        assert_eq!(name(&app, "cb_new2", "Boss", "https://a.example/cb"), hashed("boss", "cb_new2"));
+        // The client the owner approved under this name gets it back after its tokens expired.
+        let sql = "INSERT INTO oauth_clients (id, kind, redirect_uris, auth_method, agent, created_at)
+                   VALUES ('cb_old', 'dynamic', '[]', 'none', 'helper', 0)";
+        app.store.with(|c| Ok(c.execute(sql, [])?)).unwrap();
+        assert_eq!(name(&app, "cb_old", "Helper", "https://a.example/cb"), "helper");
     }
 
     #[test]

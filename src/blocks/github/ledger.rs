@@ -2,7 +2,7 @@
 
 use super::event::{Author, Event};
 use crate::{Result, app::SharedApp, core::conversations, util};
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{OptionalExtension, Row, Transaction, params};
 
 const DAY_S: f64 = 86_400.0;
 const MAX_OPEN: i64 = 1000;
@@ -58,6 +58,16 @@ pub fn accept(app: &SharedApp, ev: &Event) -> Result<Accepted> {
         tx.execute("DELETE FROM github_deliveries WHERE seq<=?1 AND event IS NULL", [oldest])?;
         Ok(Accepted::New)
     })
+}
+
+/// A delivery that waits for another attempt stays with its agent.
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    tx.execute(
+        "UPDATE github_deliveries SET bound=json_set(bound, '$[0]', ?2)
+         WHERE event IS NOT NULL AND json_extract(bound, '$[0]')=?1",
+        [format!("agent:{from}"), format!("agent:{to}")],
+    )?;
+    Ok(())
 }
 
 /// Repositories with unfinished deliveries.

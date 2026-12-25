@@ -57,7 +57,8 @@ pub fn credential(headers: &HeaderMap) -> Credential {
 
 /// Resolves the caller of a machine path, or gives the refusal to send.
 pub fn gate(app: &SharedApp, parts: &Parts) -> Result<Caller, Response> {
-    let path = parts.uri.path();
+    // Anything below /mcp is one place, so that made-up paths do not fill the audit log.
+    let path = if is_mcp(parts.uri.path()) { "/mcp" } else { parts.uri.path() };
     let ip = parts.extensions.get::<ClientIp>().map_or(super::NO_PEER, |c| c.0);
     let origin = parts.extensions.get::<Origin>();
     if let Some(wait) = app.guard.limiter.full(BUCKET, &label(ip)) {
@@ -118,7 +119,9 @@ fn challenged(code: &'static str, text: &str, challenge: String) -> Response {
 
 /// The answer to a device key on a path that is neither the companion's nor a machine path.
 pub fn refuse_device_key(app: &SharedApp, ip: IpAddr, path: &str) -> Response {
-    audit_refusal(app, ip, "companion_refused", path, "device key outside /companion");
+    if app.guard.limiter.hit("device key audit", &label(ip)).is_ok() {
+        audit_refusal(app, ip, "companion_refused", path, "device key outside /companion");
+    }
     challenged(
         "invalid_token",
         "A companion key works only for the companion's own endpoints.",

@@ -109,6 +109,7 @@ in `structuredContent`, and a text block that contains the link. Rules:
 - Eligible: `key` or `oauth` callers with no scope, tool or target limit, other than `owner`, outside the third-party window, on
   an instance with a public URL. Everyone else gets the plain owner refusal, without structured content. For paired keys the
   text also says that the key belongs to a connected agent.
+- `login_link` cannot be asked for: it opens a whole owner session, not a single call. Only callers with owner access see it.
 
 ### 3.5 Role of each tool
 
@@ -1041,8 +1042,8 @@ removes the override. Omitted `target` keeps the current binding; an empty strin
 
 - `connect_revoke(key_id | agent)`: `{"revoked":1}`. Neither: error. Unknown id: error. Memory and conversations stay.
 - `agent_rename(old REQ, new REQ)`: `{"old":"codex","new":"codex-laptop","keys":1}`. Moves keys, codes, routes, conversations,
-  inbox and positions, memory scope, grants, visibility, event subscriptions, all in one transaction. Refused for agents that
-  sign in with a static key or OAuth or are named in config, and for names in use.
+  inbox and positions, memory scope, grants, visibility, event subscriptions, targets and senders of webhooks, all in one
+  transaction. Refused for agents that sign in with a static key or OAuth or are named in config, and for names in use.
 
 ### 13.2 `secrets_get`
 

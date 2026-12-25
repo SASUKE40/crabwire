@@ -9,6 +9,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use axum::Router;
+use rusqlite::Transaction;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
@@ -179,6 +180,13 @@ pub trait Block: Send + Sync + 'static {
     fn unsupported(&self, verb: &str) -> Error {
         Error::invalid(format!("{} does not support {verb}", self.cfg().name))
     }
+}
+
+/// Moves a renamed agent in tables that name agents outside a column `agent`. Runs inside the caller's transaction.
+pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
+    claude_routine::rename_agent(tx, from, to)?;
+    github::rename_agent(tx, from, to)?;
+    webhook::rename_agent(tx, from, to)
 }
 
 /// Instantiates every enabled block. An unknown type is a config error.

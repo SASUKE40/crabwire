@@ -20,8 +20,8 @@ mod sample;
 mod store;
 mod verify;
 
-pub use store::SCHEMA;
 use store::{Hook, Kind};
+pub use store::{SCHEMA, rename_agent};
 
 const ACTIONS: [&str; 5] = ["create", "list", "rotate", "revoke", "test"];
 const DEFAULT_BODY_KB: u64 = 256;
