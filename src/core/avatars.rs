@@ -62,32 +62,8 @@ const INK: Colour = 0x1c2330;
 const WHITE: Colour = 0xffffff;
 
 const DRAWINGS: &[Drawing] = &[
-    // A crab.
-    Drawing {
-        name: "crabwire",
-        ground: 0x17324d,
-        shapes: &[
-            (0xd9512c, Bar(30.0, 66.0, 16.0, 78.0, 2.6)),
-            (0xd9512c, Bar(36.0, 72.0, 26.0, 86.0, 2.6)),
-            (0xd9512c, Bar(70.0, 66.0, 84.0, 78.0, 2.6)),
-            (0xd9512c, Bar(64.0, 72.0, 74.0, 86.0, 2.6)),
-            (0xd9512c, Bar(28.0, 56.0, 18.0, 40.0, 3.4)),
-            (0xd9512c, Bar(72.0, 56.0, 82.0, 40.0, 3.4)),
-            (0xf26b3f, Oval(18.0, 30.0, 11.0, 12.0)),
-            (0xf26b3f, Oval(82.0, 30.0, 11.0, 12.0)),
-            (0x17324d, Tri(18.0, 31.0, 11.0, 14.0, 25.0, 14.0)),
-            (0x17324d, Tri(82.0, 31.0, 75.0, 14.0, 89.0, 14.0)),
-            (0xf26b3f, Bar(41.0, 50.0, 40.0, 36.0, 2.2)),
-            (0xf26b3f, Bar(59.0, 50.0, 60.0, 36.0, 2.2)),
-            (0xf26b3f, Oval(50.0, 61.0, 28.0, 19.0)),
-            (WHITE, Oval(40.0, 34.0, 6.5, 6.5)),
-            (WHITE, Oval(60.0, 34.0, 6.5, 6.5)),
-            (INK, Oval(41.0, 35.0, 3.0, 3.0)),
-            (INK, Oval(59.0, 35.0, 3.0, 3.0)),
-            (0x9c3216, Bar(43.0, 66.0, 50.0, 69.0, 1.4)),
-            (0x9c3216, Bar(50.0, 69.0, 57.0, 66.0, 1.4)),
-        ],
-    },
+    // The mascot, painted from its own file.
+    Drawing { name: "crabwire", ground: 0x15684e, shapes: &[] },
     // A fox.
     Drawing {
         name: "claude",
@@ -347,6 +323,22 @@ fn drawing(file: &str) -> Option<&'static Drawing> {
 static DRAWINGS_VERSION: LazyLock<String> =
     LazyLock::new(|| util::sha256_hex(format!("{SIDE} {DRAWINGS:?}"))[..16].to_string());
 
+fn mascot() -> Result<RgbaImage> {
+    let large = image::load_from_memory(include_bytes!("../../web/icons/crabwire-512.png"));
+    let large = large.map_err(|e| Error::internal(format!("mascot not read: {e}")))?;
+    Ok(large.resize_exact(SIDE, SIDE, FilterType::Lanczos3).into_rgba8())
+}
+
+/// The version of a picture that comes with crabwire.
+pub fn preset_version(file: &str) -> Option<&'static str> {
+    drawing(file).map(|_| DRAWINGS_VERSION.as_str())
+}
+
+/// The PNG of a picture that comes with crabwire.
+pub fn preset(file: &str) -> Option<Bytes> {
+    drawn(drawing(file)?).ok()
+}
+
 /// The PNG of a drawing. Each is rendered once.
 fn drawn(drawing: &'static Drawing) -> Result<Bytes> {
     static DONE: LazyLock<Mutex<HashMap<&'static str, Bytes>>> = LazyLock::new(Default::default);
@@ -354,7 +346,8 @@ fn drawn(drawing: &'static Drawing) -> Result<Bytes> {
     if let Some(png) = done().get(drawing.name) {
         return Ok(png.clone());
     }
-    let made = Bytes::from(png(&drawing.render())?);
+    let picture = if drawing.name == "crabwire" { mascot()? } else { drawing.render() };
+    let made = Bytes::from(png(&picture)?);
     done().insert(drawing.name, made.clone());
     Ok(made)
 }

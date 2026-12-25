@@ -1,7 +1,7 @@
 //! Pictures that Slack fetches: `GET /avatars/<file>`, monograms drawn for targets, and uploaded bot icons.
 
 use super::config::is_picture;
-use crate::{Error, Result, app::SharedApp, config::Config, http::login, util};
+use crate::{Error, Result, app::SharedApp, config::Config, core::avatars, http::login, util};
 use axum::{
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
@@ -22,17 +22,6 @@ const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ICON_SIDE: u32 = 2048;
 /// Pictures of people, which only the owner may see.
 const PRIVATE_PREFIX: &str = "slack-profile-";
-
-/// Marks that exist without any file: initials and background.
-const MARKS: &[(&str, &str, &str)] = &[
-    (NEUTRAL, "CW", "#2457d6"),
-    ("claude.png", "C", "#c4633f"),
-    ("claude-code.png", "CC", "#8f3f22"),
-    ("chatgpt.png", "G", "#0f8f70"),
-    ("codex.png", "CX", "#1b2430"),
-    ("gemini.png", "GE", "#3b6fe0"),
-    ("capy.png", "CA", "#7a5236"),
-];
 
 /// Strokes of each letter on a grid of 5 by 7 points, as pairs of `x` and `y`; a space starts a new stroke.
 const STROKES: &[(char, &str)] = &[
@@ -87,12 +76,15 @@ pub struct Pictures {
 enum Source {
     File(PathBuf, u128),
     Drawn(String, String),
+    /// Comes with crabwire.
+    Preset(&'static str),
 }
 
 impl Source {
     fn version(&self) -> String {
         match self {
             Self::File(_, changed) => changed.to_string(),
+            Self::Preset(version) => version.to_string(),
             Self::Drawn(text, colour) => util::sha256_hex(format!("{text}|{colour}"))[..12].to_string(),
         }
     }
@@ -122,7 +114,7 @@ impl Pictures {
         file(&saved_dir(cfg), name)
             .or_else(|| self.dirs.iter().find_map(|dir| file(dir, name)))
             .or_else(drawn)
-            .or_else(|| mark(name))
+            .or_else(|| avatars::preset_version(name).map(Source::Preset))
     }
 
     /// Path of a picture below the public address, `None` when there is no such picture.
@@ -140,6 +132,10 @@ impl Pictures {
     async fn load(&self, cfg: &Config, name: &str) -> Option<(Vec<u8>, &'static str)> {
         let bytes = match self.find(cfg, name)? {
             Source::File(path, _) => tokio::fs::read(path).await.ok()?,
+            Source::Preset(_) => {
+                let name = name.to_string();
+                tokio::task::spawn_blocking(move || avatars::preset(&name)).await.ok()??.to_vec()
+            }
             Source::Drawn(text, colour) => tokio::task::spawn_blocking(move || monogram(&text, &colour)).await.ok()?,
         };
         let media = match name.rsplit('.').next() {
@@ -154,11 +150,6 @@ impl Pictures {
 
 fn saved_dir(cfg: &Config) -> PathBuf {
     cfg.data_dir().join("avatars")
-}
-
-fn mark(name: &str) -> Option<Source> {
-    let found = MARKS.iter().find(|(file, ..)| *file == name);
-    found.map(|(_, text, colour)| Source::Drawn((*text).into(), (*colour).into()))
 }
 
 /// `GET /avatars/{file}`. Pictures of people are for the owner only.
