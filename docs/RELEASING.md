@@ -25,7 +25,7 @@ The "Release" workflow then:
 
 A release becomes `latest`, for downloads and for the image, only if no published release has a higher version. So a fix for an older line, such as `v0.1.9` after `v0.2.0`, leaves `latest` alone. A version with a hyphen, such as `v0.2.0-rc.1`, becomes a pre-release and never changes `latest`.
 
-Dependabot proposes updates of the base images and of the workflow actions, which are pinned by digest and by commit.
+The base images and the workflow actions are pinned by digest and by commit. Update them by hand now and then.
 
 If a job fails for an outside reason, use "Re-run failed jobs". If the source has to change after the GitHub Release exists, release a new version; do not move the tag.
 
