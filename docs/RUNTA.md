@@ -7,10 +7,16 @@
 ```sh
 npm install -g @runta/runta-cli    # macOS: brew install runta-dev/tap/runta
 runta login                        # or: export RUNTA_TOKEN=rt...
+curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta
+```
+
+With crabwire installed, that is `crabwire up --tunnel runta`. Without installing it here, use `runta.sh`:
+
+```sh
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh
 ```
 
-The script prints the MCP address and a sign-in link. For a new link:
+It prints the MCP address, a sign-in link and a message to paste into your agents. For a new link:
 
 ```sh
 runta exec crabwire -- crabwire login-link --dir /var/lib/crabwire
@@ -38,7 +44,7 @@ For your own domain, set `public_url` in `/var/lib/crabwire/config/crabwire.yaml
 
 ## Update
 
-Run the script again, with the same `RUNTA_NAME`. Data, keys and address stay.
+Run `crabwire up --tunnel runta` again, with the same `RUNTA_NAME`. Data, keys and address stay.
 
 ## Backup
 

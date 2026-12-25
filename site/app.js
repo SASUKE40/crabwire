@@ -1867,16 +1867,18 @@ fonts.then(start, start);
 
 /* ---------- commands ---------- */
 const CMD = {
+  runta: 'curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta',
   unix: 'curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh',
   windows: 'irm https://github.com/SASUKE40/crabwire/releases/latest/download/install.ps1 | iex',
   docker: 'docker run --name crabwire -p 8870:8870 -v crabwire:/data ghcr.io/sasuke40/crabwire',
   cargo: 'cargo install --git https://github.com/SASUKE40/crabwire',
-  runta: 'curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh',
 };
+/* options stay in one piece where the line breaks */
+const whole = t => { if (!t.startsWith('--')) return t; const b = document.createElement('span'); b.className = 'whole'; b.textContent = t; return b; };
 function choose(os) {
   document.querySelectorAll('.install').forEach(box => {
     box.querySelectorAll('[role=tab]').forEach(t => { const on = t.dataset.os === os; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; });
-    box.querySelector('code').replaceChildren(...CMD[os].replace(/([^/:])\//g, '$1/\n').split('\n').flatMap(s => [s, document.createElement('wbr')]));
+    box.querySelector('code').replaceChildren(...CMD[os].replace(/([^/:])\//g, '$1/\n').split('\n').flatMap(s => [...s.split(/(--\w+)/).map(whole), document.createElement('wbr')]));
     box.querySelector('.cmd').scrollLeft = 0;
   });
 }
@@ -1887,7 +1889,6 @@ document.querySelectorAll('.install').forEach(box => {
     t.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; choose(n.dataset.os); n.focus(); e.preventDefault(); } });
   });
 });
-if (/Win/.test(navigator.platform || navigator.userAgent)) choose('windows');
 document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
   const code = b.parentElement.querySelector('code'), s = code.textContent;
   try { await navigator.clipboard.writeText(s); } catch (_) {

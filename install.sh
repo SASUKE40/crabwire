@@ -3,6 +3,10 @@
 #
 #   curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh
 #
+# Arguments run the program once it is installed:
+#
+#   curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up
+#
 # CRABWIRE_VERSION      release to install, such as 0.1.0 (default: the latest)
 # CRABWIRE_INSTALL_DIR  where the program goes (default: ~/.local/bin)
 # CRABWIRE_BASE_URL     replaces https://github.com/SASUKE40/crabwire/releases; https only,
@@ -158,8 +162,12 @@ crabwire_install() {
       ;;
   esac
   say ""
-  say "Next:"
-  say "  crabwire up"
+  if [ "$#" -gt 0 ]; then
+    "$dir/crabwire" "$@" </dev/null
+  else
+    say "Next:"
+    say "  crabwire up"
+  fi
 }
 
-crabwire_install
+crabwire_install "$@"

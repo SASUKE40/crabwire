@@ -243,7 +243,7 @@ Program name `crabwire`. With no arguments, print help. `crabwire --version` pri
 
 `--force` makes a new owner key, so the old one stops working.
 
-### 9.3 `crabwire up [--host H] [--public-url URL] [--tunnel cloudflare|tailscale] [--dir DIR]`
+### 9.3 `crabwire up [--host H] [--public-url URL] [--tunnel runta|cloudflare|tailscale] [--dir DIR]`
 
 Runs the server in the foreground.
 
@@ -251,6 +251,7 @@ Runs the server in the foreground.
 - Print `MCP URL: <base>/mcp`. On first run, after the server accepts requests, also print the sign-in link `<base>/login#t=<token>`. Hold back start-up logs until then so the link is easy to see.
 - A bind address beyond loopback needs a public URL, else an error.
 - `--tunnel`: bind the port first, then start `cloudflared tunnel --url` or `tailscale funnel`, and wait up to 30 s for its address. A missing program gives an install command. Say that a Cloudflare quick tunnel address is temporary. Pass only basic variables to the child, never keys. Stop the child on exit.
+- `--tunnel runta` (an addition of crabwire): sets the server up in a Runta runtime with the built-in `runta.sh` and exits. `--dir`, `--host` and `--public-url` are usage errors with it.
 - Port in use → an error that says to choose another `PORT`.
 - Ctrl-C and SIGTERM stop cleanly, exit 0. Open requests get 5 s.
 - The HTTP server itself must not trust proxy headers (doc 20, section 2 does that).

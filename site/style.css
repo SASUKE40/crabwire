@@ -70,6 +70,8 @@ h1 { font-size: min(8.5vw, 146px); letter-spacing: -.02em; line-height: .8; marg
 .tabs [aria-selected=true] { border-color: currentColor; }
 .cmd { display: flex; background: var(--code); color: var(--code-text); border-radius: 14px; overflow: hidden; }
 .cmd code { flex: 1; min-width: 0; padding: 16px 4px 17px 18px; font: 500 15px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
+.whole { white-space: nowrap; }
+.say code { font: inherit; font-size: 18px; font-weight: 600; line-height: 1.35; }
 .install .cmd { margin-top: 10px; min-height: 78px; align-items: center; }
 .copy { flex: none; align-self: stretch; width: 58px; display: grid; place-items: center; transition: background .15s; }
 .copy:hover { background: rgb(255 255 255 / .1); }
@@ -99,6 +101,7 @@ footer p { margin-left: auto; font-weight: 500; }
   .hero .stage { margin-top: -10px; }
   .tabs button { font-size: 16px; }
   .cmd code { font-size: 13px; padding: 12px 2px 13px 15px; }
+  .say code { font-size: 16px; }
   .install .cmd { margin-top: 8px; min-height: 64px; }
   .up { padding-top: 64px; }
   .up h2 { font-size: min(17.2vw, 124px); margin: 14px 0 10px -.03em; }

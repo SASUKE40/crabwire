@@ -59,7 +59,8 @@ pub enum Command {
         host: Option<String>,
         #[arg(long)]
         public_url: Option<String>,
-        #[arg(long, value_parser = ["cloudflare", "tailscale"])]
+        /// Get a public address; "runta" runs the server on Runta instead of here
+        #[arg(long, value_parser = ["runta", "cloudflare", "tailscale"])]
         tunnel: Option<String>,
     },
     /// Run the server in a container

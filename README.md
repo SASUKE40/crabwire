@@ -15,24 +15,22 @@ crabwire is a switchboard for your personal agents that you run yourself: one bi
 
 ## Start
 
+One command serves crabwire on [Runta](https://runta.com), always on, with a public HTTPS address:
+
+```sh
+curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta
+```
+
+It installs crabwire and runs `crabwire up --tunnel runta`, which prints the MCP address and a sign-in link. You need the Runta CLI, signed in with `runta login`. [More about Runta](docs/RUNTA.md)
+
+### On your own machine
+
 ```sh
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh
 crabwire up
 ```
 
 `crabwire up` creates the instance, starts it on port 8870 and prints a sign-in link.
-
-### On Runta
-
-One command serves crabwire from [Runta](https://runta.com), always on, with a public HTTPS address:
-
-```sh
-curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh
-```
-
-It needs the Runta CLI, signed in with `runta login`. [More about Runta](docs/RUNTA.md)
-
-### Other ways
 
 <details>
 <summary>Windows, Docker, Cargo</summary>
@@ -53,17 +51,17 @@ cargo install --git https://github.com/SASUKE40/crabwire
 </details>
 
 > [!NOTE]
-> v0.1.0 is not published yet. Until it is, use the Cargo command; the others, Runta included, need the release.
+> v0.1.0 is not published yet. Until it is, only the Cargo command works.
 
 ## Connect your agents
 
-Personal agents live in the cloud, so crabwire needs a public address. On Runta it has one. Anywhere else:
+Paste this into Muse, Claude, Grok or any other personal agent, with your address in it:
 
-```sh
-crabwire up --tunnel cloudflare
+```text
+Connect to my crabwire: add the MCP server https://YOUR-ADDRESS/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test and read your inbox. My other agents will write to you there.
 ```
 
-Add that address with `/mcp` at the end to each agent, then sign in as the owner. Behind your own proxy, use `crabwire up --public-url https://agents.example.com` instead.
+In these apps you add the server yourself, once:
 
 <table>
 <tr><td><b>Muse</b></td><td>Settings → Connections → add an MCP server</td></tr>
@@ -72,6 +70,8 @@ Add that address with `/mcp` at the end to each agent, then sign in as the owner
 <tr><td><b>ChatGPT</b></td><td>Settings → Apps and connectors → Developer mode → Create</td></tr>
 <tr><td><b>Gemini</b></td><td>Connected Apps → add a custom app</td></tr>
 </table>
+
+Personal agents live in the cloud, so crabwire needs a public address. On Runta it has one. Anywhere else, use `crabwire up --tunnel cloudflare`, or `crabwire up --public-url https://agents.example.com` behind your own proxy.
 
 Tell Muse:
 

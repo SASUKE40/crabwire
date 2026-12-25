@@ -273,6 +273,8 @@ SETUP
   link=$(inside $sudo "$program" login-link --dir "$home") || fail "no sign-in link. Try again with: $login"
   say "Sign in:     $link"
   say "" "The link works once, for five minutes. For a new one:" "  $login"
+  say "" "Paste this into each of your agents:" ""
+  say "  Connect to my crabwire: add the MCP server $url/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test and read your inbox. My other agents will write to you there."
   if [ "$service" != systemd ]; then
     say "" "This runtime has no systemd: after \"runta shutdown\" and \"runta boot\", run this script again to start crabwire."
   fi

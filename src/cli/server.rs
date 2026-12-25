@@ -11,6 +11,7 @@ use std::{io::ErrorKind, net::TcpListener, path::PathBuf};
 mod instance;
 pub mod logging;
 mod run;
+mod runta;
 mod tunnel;
 
 const DEFAULT_PORT: u16 = 8870;
@@ -33,6 +34,10 @@ pub async fn init(dir: Dir, public_url: Option<String>, force: bool) -> Result<i
 }
 
 pub async fn up(dir: Dir, host: Option<String>, public_url: Option<String>, tunnel: Option<String>) -> Result<i32> {
+    if tunnel.as_deref() == Some("runta") {
+        runta::check(dir.dir.is_some(), host.is_some(), public_url.is_some())?;
+        return runta::up("sh").await;
+    }
     let mut stop = run::Signals::new()?;
     let root = root_of(&dir)?;
     // Start-up logs wait until the sign-in link is on the screen.
