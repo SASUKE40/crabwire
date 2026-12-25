@@ -516,6 +516,7 @@ async fn to_block(
             },
         )?;
     }
+    let files = draft.files.clone();
     let audited = |outcome: &str, detail: &str| {
         audit::Entry { title: title.clone(), ..audit::Entry::by(who, &name, "send") }
             .target(address.as_str())
@@ -550,13 +551,21 @@ async fn to_block(
         Ok(v) => v,
         Err(e) => {
             audit::record(app, audited("error", e.code));
-            if is_new {
+            // A block that closed the conversation itself wants the failure kept.
+            if is_new && conversations::get(app, &handle)?.is_some_and(|c| c.open) {
                 conversations::remove(app, &handle)?;
             }
             return Err(e);
         }
     };
-    audit::record(app, audited("ok", ""));
+    // The block recognised a repeat and answers for the conversation of the first send.
+    if let Some(first) = own["handle"].as_str().filter(|h| *h != handle && is_new && own["mailbox"] != true) {
+        audit::record(app, audited("duplicate", first));
+        files::release(app, &files);
+        conversations::remove(app, &handle)?;
+    } else {
+        audit::record(app, audited("ok", ""));
+    }
     let own = own.as_object().cloned().unwrap_or_default();
     // A block may have put the work into a mailbox itself.
     let mailbox = own.get("mailbox") == Some(&true.into());

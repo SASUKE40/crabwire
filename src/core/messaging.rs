@@ -148,7 +148,16 @@ pub struct BlockReply {
 }
 /// Returns the item's cursor, or 0 when the conversation was cancelled and nothing is stored.
 pub async fn block_reply(app: &SharedApp, r: BlockReply) -> Result<i64> {
-    answers::from_block(app, r)
+    answers::from_block(app, r, |_| Ok(())).await
+}
+/// As [`block_reply`], with the block's own rows written in the transaction that stores the item. `also` does not run
+/// for a cancelled conversation.
+pub async fn block_reply_with(
+    app: &SharedApp,
+    r: BlockReply,
+    also: impl FnOnce(&rusqlite::Transaction) -> Result<()>,
+) -> Result<i64> {
+    answers::from_block(app, r, also).await
 }
 
 /// `send` for callers inside the server; same rules as the tool.

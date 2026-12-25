@@ -416,6 +416,20 @@ pub(super) async fn wake(app: &SharedApp, p: &Placed, routine: Option<wakes::Rou
     })
 }
 
+/// Brings an answer to the place its reader named for it, if there is one. Routines are not started for answers.
+pub(super) async fn wake_place(app: &SharedApp, p: &Placed) -> Map<String, Value> {
+    let project = p.project.as_deref();
+    let Some(agent) = p.agent.as_deref().filter(|a| !app.messaging.has_channel(a, project)) else { return Map::new() };
+    match wakes::place_for(app, agent, &p.handle, project).await {
+        Ok(Some(place)) => fire(app, p, place).await.members,
+        Ok(None) => Map::new(),
+        Err(e) => {
+            tracing::warn!(handle = p.handle, "reader not woken: {e}");
+            Map::new()
+        }
+    }
+}
+
 /// Wakes the reader: through its live channel, else its routine. `routine` is one the sender named; `allowed` is
 /// false when the sender may not start work in this project.
 async fn try_wake(app: &SharedApp, p: &Placed, routine: Option<wakes::Routine>, allowed: bool) -> Result<Woken> {
@@ -430,7 +444,10 @@ async fn try_wake(app: &SharedApp, p: &Placed, routine: Option<wakes::Routine>, 
     }
     let routine = match routine {
         Some(r) => Some(r),
-        None => wakes::routine_for(app, agent, p.project.as_deref())?,
+        None => match wakes::place_for(app, agent, &p.handle, p.project.as_deref()).await? {
+            Some(place) => Some(place),
+            None => wakes::routine_for(app, agent, p.project.as_deref())?,
+        },
     };
     if let Some(routine) = routine {
         if p.sender == *agent {

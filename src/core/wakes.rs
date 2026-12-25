@@ -92,6 +92,10 @@ pub struct Routine {
 impl Routine {
     /// `<block>:routine:<name>`
     pub fn address(&self) -> String {
+        // A place outside the list of routines names its own kind: `captain:<id>`.
+        if self.name.contains(':') {
+            return format!("{}:{}", self.block, self.name);
+        }
         format!("{}:routine:{}", self.block, self.name)
     }
 }
@@ -156,6 +160,17 @@ pub enum Fired {
 pub trait Waker: Send + Sync {
     fn routines(&self, app: &SharedApp) -> Result<Vec<Routine>>;
     async fn fire(&self, app: &SharedApp, wake: &Wake) -> Fired;
+    /// A run for this one message when it has a place of its own, such as a thread its reader named earlier. Its
+    /// `name` is whatever `fire` needs to find that place again.
+    async fn place_for(
+        &self,
+        _app: &SharedApp,
+        _agent: &str,
+        _handle: &str,
+        _project: Option<&str>,
+    ) -> Result<Option<Routine>> {
+        Ok(None)
+    }
 }
 
 pub fn register(app: &SharedApp, block: &str, waker: Arc<dyn Waker>) {
@@ -191,6 +206,16 @@ fn primary(routines: &[Routine], agent: Option<&str>, project: Option<&str>) -> 
 pub fn routine_for(app: &SharedApp, agent: &str, project: Option<&str>) -> Result<Option<Routine>> {
     let all = routines(app);
     Ok(project.and_then(|p| primary(&all, Some(agent), Some(p))).or_else(|| primary(&all, Some(agent), None)))
+}
+
+/// The place a block has for this very message; it goes before the routines that serve its reader.
+pub async fn place_for(app: &SharedApp, agent: &str, handle: &str, project: Option<&str>) -> Result<Option<Routine>> {
+    for (_, waker) in wakers(app) {
+        if let Some(found) = waker.place_for(app, agent, handle, project).await? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
 }
 
 /// The primary routine of a project, whichever agent runs it.

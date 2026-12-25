@@ -11,6 +11,7 @@ use super::super::{
 };
 use super::{BlockReply, Found, Mail, find, mail, mail::Links, relay, sending, turns};
 use crate::{Error, Result, app::SharedApp, blocks, types::*};
+use rusqlite::Transaction;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -115,8 +116,10 @@ async fn to_mailbox(app: &SharedApp, who: &Caller, c: Conversation, a: ReplyArgs
     if status == "cancelled" {
         return Ok(undelivered("cancelled"));
     }
-    answer.spread(app, &c)?;
+    answer.spread(app, &c).await?;
+    let woken = mail::wake_place(app, &placed).await;
     let mut result = placed.result;
+    result.extend(woken);
     result.insert("in_reply_to".into(), c.handle.clone().into());
     result.insert("final".into(), a.final_.into());
     if a.final_ || a.memory.is_some() {
@@ -176,14 +179,14 @@ impl Answer {
     }
 
     /// Posts the answer where the work started, and passes a final one to everyone who handed the message on.
-    fn spread(&self, app: &SharedApp, c: &Conversation) -> Result<()> {
+    async fn spread(&self, app: &SharedApp, c: &Conversation) -> Result<()> {
         if self.final_ || c.forward_of.is_none() {
             relay::queue(app, c, &self.text, self.final_, &self.files, &self.provenance.from)?;
         }
-        if self.final_ { self.pass_up(app, c) } else { Ok(()) }
+        if self.final_ { self.pass_up(app, c).await } else { Ok(()) }
     }
 
-    fn pass_up(&self, app: &SharedApp, c: &Conversation) -> Result<()> {
+    async fn pass_up(&self, app: &SharedApp, c: &Conversation) -> Result<()> {
         // Files stay with the first answer: its handle shares their root.
         let copy = Self {
             text: self.text.clone(),
@@ -199,7 +202,8 @@ impl Answer {
                 break;
             }
             if mail::note_status(app, &handle, "answered", &["delivered", "working"])? {
-                copy.place(app, &original, None)?;
+                let placed = copy.place(app, &original, None)?;
+                mail::wake_place(app, &placed).await;
                 relay::queue(app, &original, &self.text, true, &self.files, &self.provenance.from)?;
             }
             next = original.forward_of;
@@ -422,7 +426,11 @@ pub(super) async fn cancel(app: &SharedApp, who: &Caller, a: CancelArgs) -> Resu
     Ok(json!({"conversation": c.handle, "status": status}))
 }
 
-pub(super) fn from_block(app: &SharedApp, r: BlockReply) -> Result<i64> {
+pub(super) async fn from_block(
+    app: &SharedApp,
+    r: BlockReply,
+    also: impl FnOnce(&Transaction) -> Result<()>,
+) -> Result<i64> {
     let c = conversations::get(app, &r.handle)?.ok_or_else(|| Error::not_found("Conversation not found."))?;
     if c.status == "cancelled" {
         return Ok(0);
@@ -480,6 +488,7 @@ pub(super) fn from_block(app: &SharedApp, r: BlockReply) -> Result<i64> {
             (true, false) if c.status != "answered" => c.status = "working".into(),
             _ => {}
         })?;
+        also(tx)?;
         Ok(cursor)
     })?;
     conversations::changed(app, &c.handle);
@@ -493,7 +502,7 @@ pub(super) fn from_block(app: &SharedApp, r: BlockReply) -> Result<i64> {
             sender: c.destination.clone(),
             files: vec![],
         };
-        answer.spread(app, &c)?;
+        answer.spread(app, &c).await?;
     }
     Ok(cursor)
 }
