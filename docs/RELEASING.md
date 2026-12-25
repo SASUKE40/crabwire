@@ -39,6 +39,7 @@ The names hold no version, so links under `/releases/latest/download/` keep work
 | `crabwire-x86_64-apple-darwin.tar.gz` | macOS on Intel |
 | `crabwire-x86_64-pc-windows-msvc.zip` | Windows x86-64 |
 | `install.sh`, `install.ps1` | installers |
+| `runta.sh` | runs crabwire on [Runta](RUNTA.md) |
 | `SHA256SUMS` | checksums of all files above |
 
 The programs are not signed with an Apple or Microsoft certificate.

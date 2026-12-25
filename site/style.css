@@ -112,3 +112,4 @@ footer p { margin-left: auto; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .copy svg, .done .c2 { transition: none; } }
 .up h2 s { text-decoration: none; opacity: .22; }
 .up h2 i.car { display: inline-block; width: .09em; height: .74em; margin: 0 -.09em 0 0; vertical-align: -.04em; background: currentColor; }
+@media (max-width: 480px) { .tabs { gap: 0 12px; justify-content: space-between; } .tabs button { font-size: 15px; } }

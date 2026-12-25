@@ -136,7 +136,7 @@ jobs:
           path: dist
           merge-multiple: true
       - run: |
-          cp install.sh install.ps1 dist/
+          cp install.sh install.ps1 runta.sh dist/
           cd dist
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .

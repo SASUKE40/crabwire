@@ -41,7 +41,7 @@ jobs:
             target
           key: test-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: test-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
-      - run: shellcheck install.sh
+      - run: shellcheck install.sh runta.sh
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked

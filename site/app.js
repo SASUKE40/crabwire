@@ -1871,6 +1871,7 @@ const CMD = {
   windows: 'irm https://github.com/SASUKE40/crabwire/releases/latest/download/install.ps1 | iex',
   docker: 'docker run --name crabwire -p 8870:8870 -v crabwire:/data ghcr.io/sasuke40/crabwire',
   cargo: 'cargo install --git https://github.com/SASUKE40/crabwire',
+  runta: 'curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh',
 };
 function choose(os) {
   document.querySelectorAll('.install').forEach(box => {

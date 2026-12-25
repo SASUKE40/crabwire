@@ -23,7 +23,7 @@ crabwire up
 `crabwire up` creates the instance, starts it on port 8870 and prints a sign-in link.
 
 <details>
-<summary>Windows, Docker, Cargo</summary>
+<summary>Windows, Docker, Cargo, Runta</summary>
 
 ```powershell
 irm https://github.com/SASUKE40/crabwire/releases/latest/download/install.ps1 | iex
@@ -36,6 +36,12 @@ docker exec crabwire crabwire login-link
 
 ```sh
 cargo install --git https://github.com/SASUKE40/crabwire
+```
+
+On [Runta](docs/RUNTA.md), with a public HTTPS address:
+
+```sh
+curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh
 ```
 
 </details>
