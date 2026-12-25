@@ -330,16 +330,19 @@ mod tests {
     #[test]
     fn mentions_count_in_utf16_units() {
         let mention = |offset, length| json!([{"type": "mention", "offset": offset, "length": length}]);
-        assert_eq!(addressed("@crabwire_Bot hi", mention(0, 8)), ("hi".into(), true));
+        assert_eq!(addressed("@crabwire_Bot hi", mention(0, 13)), ("hi".into(), true));
         // The emoji takes two units.
-        assert_eq!(addressed("\u{1F600} @crabwire_bot hi", mention(3, 8)), ("\u{1F600} @crabwire_bot hi".into(), true));
         assert_eq!(
-            addressed("\u{1F600} @crabwire_bot hi", mention(1, 8)),
+            addressed("\u{1F600} @crabwire_bot hi", mention(3, 13)),
+            ("\u{1F600} @crabwire_bot hi".into(), true)
+        );
+        assert_eq!(
+            addressed("\u{1F600} @crabwire_bot hi", mention(1, 13)),
             ("\u{1F600} @crabwire_bot hi".into(), false)
         );
-        assert!(!addressed("@crabwire_bots hi", mention(0, 9)).1);
+        assert!(!addressed("@crabwire_bots hi", mention(0, 14)).1);
         assert!(!addressed("@crabwire_bot", mention(0, 900)).1);
-        let by_id = |id: i64| json!([{"type": "text_mention", "offset": 0, "length": 3, "user": {"id": id}}]);
+        let by_id = |id: i64| json!([{"type": "text_mention", "offset": 0, "length": 8, "user": {"id": id}}]);
         assert_eq!(addressed("crabwire hi", by_id(7)), ("hi".into(), true));
         assert_eq!(addressed("crabwire hi", by_id(8)), ("crabwire hi".into(), false));
     }

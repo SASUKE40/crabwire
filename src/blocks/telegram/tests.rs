@@ -423,7 +423,7 @@ async fn groups_need_the_bots_name() {
     let mut caption = group(4, "");
     caption.as_object_mut().unwrap().remove("text");
     caption["caption"] = "\u{1F600} @crabwire_bot look".into();
-    caption["caption_entities"] = json!([{"type": "mention", "offset": 3, "length": 8}]);
+    caption["caption_entities"] = json!([{"type": "mention", "offset": 3, "length": 13}]);
     b.update(4, caption).await;
     // Both belong to the conversation the owner has open here.
     assert_eq!(b.conversations()[0].origin["root"], "4");
