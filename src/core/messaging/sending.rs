@@ -408,14 +408,7 @@ pub(super) async fn dispatch(app: &SharedApp, who: &Caller, dest: Destination, d
     let sent = match routine(app, &dest.address)? {
         Some(r) => {
             // A general routine gives way to the project's own one.
-            let own = match (&r.project, &draft.project) {
-                (None, Some(p)) => wakes::routine_for(app, &r.agent, Some(p))?,
-                (Some(a), Some(b)) if a != b => {
-                    return Err(Error::invalid(format!("routine {} belongs to project '{a}'", r.name)));
-                }
-                _ => None,
-            };
-            let r = own.unwrap_or(r);
+            let r = wakes::routine_in_project(app, &r.address(), draft.project.as_deref())?.unwrap_or(r);
             to_mailbox(app, who, r.agent.clone(), Some(r), dest.route, draft).await
         }
         None => match dest.address {

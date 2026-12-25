@@ -25,6 +25,7 @@ pub mod lark;
 pub mod local;
 pub mod matrix;
 pub mod mcp_block;
+pub mod routines;
 pub mod slack;
 pub mod telegram;
 pub mod webhook;

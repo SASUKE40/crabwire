@@ -409,7 +409,7 @@ pub fn owner_key(app: &SharedApp) -> Option<String> {
 }
 
 /// True for the unrestricted owner key. Limits set in the console count too.
-fn is_owner_key(app: &SharedApp, given: &str) -> Result<bool> {
+pub fn is_owner_key(app: &SharedApp, given: &str) -> Result<bool> {
     if !owner_key(app).is_some_and(|key| util::ct_eq(key, given)) {
         return Ok(false);
     }
