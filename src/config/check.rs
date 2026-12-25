@@ -136,10 +136,12 @@ pub fn addresses(cfg: &Config) -> Result<()> {
         return Err(bad("public_url_aliases", "must not repeat public_url."));
     }
     if let Some(rp) = cfg.str("auth.passkey_rp_id") {
+        // The way in from the host of a container is no public address, unless there is no other.
+        let local = address::compose_origin(&cfg.env)?.filter(|url| primary.as_ref() != Some(url));
         let covered = |url: &String| {
             address::host_of(url).is_some_and(|h| h == rp || h.strip_suffix(rp).is_some_and(|rest| rest.ends_with('.')))
         };
-        if !cfg.public_urls().iter().all(covered) {
+        if !cfg.public_urls().iter().filter(|url| local.as_ref() != Some(url)).all(covered) {
             return Err(bad(
                 "auth.passkey_rp_id",
                 "must equal, or be a parent domain of, the host of every public URL.",
@@ -677,7 +679,7 @@ fn visibility(root: &mut Value) -> Result<()> {
         }
         put(root, section, out.into());
     }
-    Ok(())
+    crate::core::visibility::check_config(root).map_err(|e| error(e.message))
 }
 
 fn modes(root: &mut Value) -> Result<()> {

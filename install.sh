@@ -90,7 +90,8 @@ crabwire_install() {
       authority=${authority%%/*}
       case $authority in
         localhost | 127.0.0.1 | '[::1]') port=0 ;;
-        localhost:* | 127.0.0.1:* | '[::1]:'*) port=${authority##*:} ;;
+        localhost:* | 127.0.0.1:*) port=${authority#*:} ;;
+        '[::1]:'*) port=${authority#'[::1]:'} ;;
         *) port= ;;
       esac
       case $port in

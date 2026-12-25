@@ -548,10 +548,11 @@ fn cursor_of(item: &Value) -> Option<i64> {
     item["cursor"].as_i64()
 }
 
-/// Background items and what the mailbox's own agent wrote raise no event.
+/// Background items, what the mailbox's own agent wrote and notices about events that failed raise no event.
 fn notifies(sub: &Subscription, item: &Value) -> bool {
     !matches!(item["kind"].as_str(), Some("context" | "watch_digest"))
         && item["from"]["agent"].as_str() != Some(sub.mailbox.as_str())
+        && item["from"]["origin"] != notices::EVENTS_ORIGIN
 }
 
 fn enqueue(c: &Connection, sub: &Subscription, item: &Value) -> Result<()> {
@@ -1013,7 +1014,7 @@ fn deactivate(app: &SharedApp, id: &str) -> Result<()> {
 }
 
 fn notice_key(id: &str) -> String {
-    format!("events:{id}")
+    format!("{}{id}", notices::EVENTS)
 }
 
 fn raise_notice(app: &SharedApp, id: &str) {

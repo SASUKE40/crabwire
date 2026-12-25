@@ -8,7 +8,7 @@ use crate::{
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 pub type SharedApp = Arc<App>;
@@ -24,6 +24,8 @@ pub struct App {
     pub bus: Bus,
     pub started_at: f64,
     blocks: OnceLock<BTreeMap<String, Arc<dyn Block>>>,
+    /// Found while starting, besides those of the configuration.
+    problems: Mutex<Vec<String>>,
 
     // Per-module in-memory state; each type lives in, and is owned by, its module.
     pub guard: http::guard::State,
@@ -49,7 +51,9 @@ impl App {
         std::fs::create_dir_all(&dir)?;
         crate::util::restrict_dir(&dir)?;
         crate::cli::backup::before_open(&cfg)?;
-        let store = Store::open(&private_file(&dir.join(crate::config::DATABASE))?)?;
+        let conn = Store::connect(&private_file(&dir.join(crate::config::DATABASE))?)?;
+        core::status::check_version(&conn)?;
+        let store = Store::migrate(conn)?;
         let cfg = cfg.with_stored_blocks(&store)?;
         let sealer = Sealer::load_or_create(&dir.join("claim-key"))?;
         let file_sealer = Sealer::load_or_create(&dir.join("files-key"))?;
@@ -111,6 +115,7 @@ impl App {
             bus: Bus::default(),
             started_at: crate::util::now(),
             blocks: OnceLock::new(),
+            problems: Default::default(),
             guard: Default::default(),
             oauth: Default::default(),
             login: Default::default(),
@@ -132,15 +137,24 @@ impl App {
         })
     }
 
-    /// Starts background work: module loops, then every block.
-    pub async fn start(self: &Arc<Self>) -> Result<()> {
-        core::start(self).await?;
+    /// Starts background work: module loops, then every block. What cannot start is left out and noted.
+    pub async fn start(self: &Arc<Self>) {
+        core::start(self);
         for (name, block) in self.blocks() {
             if let Err(e) = block.clone().start(self.clone()).await {
                 tracing::error!(block = name, "start failed: {e}");
             }
         }
-        Ok(())
+    }
+
+    /// Notes something that keeps part of the instance from working, for the log and the status.
+    pub fn add_problem(&self, text: String) {
+        tracing::error!("{text}");
+        self.problems.lock().unwrap_or_else(|e| e.into_inner()).push(text);
+    }
+
+    pub fn problems(&self) -> Vec<String> {
+        [&self.cfg.problems[..], &self.problems.lock().unwrap_or_else(|e| e.into_inner())].concat()
     }
 
     /// Enabled blocks by config name, in name order. `cfg.blocks()` has config order.
@@ -156,6 +170,10 @@ impl App {
 
 /// Creates the file with mode 0600 when it is missing; SQLite gives its side files the same mode.
 fn private_file(path: &Path) -> Result<PathBuf> {
-    crate::util::private_file().append(true).create(true).open(path)?;
+    crate::util::private_file()
+        .append(true)
+        .create(true)
+        .open(path)
+        .map_err(|e| Error::conflict(format!("Cannot open {}: {e}.", path.display())))?;
     Ok(path.to_path_buf())
 }

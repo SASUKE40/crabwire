@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS notices (
 ) WITHOUT ROWID;
 ";
 
+/// Key prefix of notices about event subscriptions, and the origin of their messages, which raise no event.
+pub const EVENTS: &str = "events:";
+pub const EVENTS_ORIGIN: &str = "event_notice";
+
 /// The owner gets at most one message per key in this time.
 const REPEAT_S: f64 = 3600.0;
 /// A notice nobody raised again for this long is over.
@@ -31,7 +35,7 @@ pub fn raise(app: &SharedApp, key: &str, text: &str, data: Value) {
                 note(app, "owner_notice", key, text);
             }
             if change.tell && data["notify"] != false {
-                tell(app, text);
+                tell(app, key, text);
             }
         }
         Err(e) => tracing::error!(key, "notice not saved: {e}"),
@@ -83,22 +87,23 @@ fn upsert(app: &SharedApp, key: &str, text: &str, data: &Value, now: f64) -> Res
 }
 
 fn note(app: &SharedApp, action: &str, key: &str, text: &str) {
-    let mut entry = Entry::by(&sender(), "owner", action).target(key);
+    let mut entry = Entry::by(&sender("notice"), "owner", action).target(key);
     entry.excerpt = text.into();
     audit::record(app, entry);
     app.bus.emit(Event::Changed { topic: "notices" });
 }
 
 /// The server as author. Names in a notice can come from outside, so agents get its text framed.
-fn sender() -> Caller {
-    Caller { agent: "crabwire".into(), label: "crabwire".into(), trust: Trust::Agent, ..Caller::system("notice") }
+fn sender(origin: &str) -> Caller {
+    Caller { agent: "crabwire".into(), label: "crabwire".into(), trust: Trust::Agent, ..Caller::system(origin) }
 }
 
-fn tell(app: &SharedApp, text: &str) {
+fn tell(app: &SharedApp, key: &str, text: &str) {
     let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+    let who = sender(if key.starts_with(EVENTS) { EVENTS_ORIGIN } else { "notice" });
     let (app, args) = (app.clone(), json!({"to": "agent:owner", "task": text, "title": "crabwire notice"}));
     runtime.spawn(async move {
-        if let Err(e) = messaging::send(&app, &sender(), args).await {
+        if let Err(e) = messaging::send(&app, &who, args).await {
             tracing::debug!("notice not delivered as a message: {e}");
         }
     });

@@ -1,14 +1,12 @@
-# syntax=docker/dockerfile:1
-#
 # Packs an already built static program; it does not compile. The release workflow puts the released
 # programs at dist/amd64/crabwire and dist/arm64/crabwire. docs/RELEASING.md shows a local build.
 
 # A directory for the volume that the unprivileged user can write to.
-FROM --platform=$BUILDPLATFORM busybox:stable-musl AS files
+FROM --platform=$BUILDPLATFORM busybox:stable-musl@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213 AS files
 RUN mkdir /data
 
 # Root certificates, a user and nothing else: no shell and no package manager.
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 ARG TARGETARCH
 ARG REVISION=
 ARG BUILD_DATE=
@@ -21,10 +19,11 @@ COPY --chmod=0755 dist/${TARGETARCH}/crabwire /usr/local/bin/crabwire
 COPY --from=files --chown=65532:65532 --chmod=0700 /data /data
 
 # CRABWIRE_DEPLOY_PLATFORM makes the server create and keep an owner key in /data, which "login-link" and "status" use.
-# PUBLIC_URL is the weakest setting of the address: CRABWIRE_PUBLIC_URL or a public_url in the configuration replaces it.
+# CRABWIRE_COMPOSE_ORIGIN is the address on the computer that runs the container. It is the main one only until there is
+# another: CRABWIRE_PUBLIC_URL, a public_url in the configuration, or what a hosting platform tells.
 ENV PATH=/usr/local/bin \
     PORT=8870 \
-    PUBLIC_URL=http://localhost:8870 \
+    CRABWIRE_COMPOSE_ORIGIN=http://localhost:8870 \
     CRABWIRE_DATA_DIR=/data \
     CRABWIRE_DEPLOY_PLATFORM=compose \
     CRABWIRE_REVISION=$REVISION \

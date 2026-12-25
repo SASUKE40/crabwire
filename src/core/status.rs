@@ -13,10 +13,11 @@ use crate::{
     config::{self, discover},
     http::oauth,
     seal::Sealer,
-    store::Store,
+    store::{Store, kv_read},
     types::*,
     util,
 };
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -28,6 +29,8 @@ pub const TOOLS: &[&str] = &["switchboard_status"];
 
 /// `kv` namespace for facts about this instance.
 const NS: &str = "instance";
+/// Version that last opened the database.
+const VERSION: &str = "version";
 const SEAL_CHECK: &str = "seal-check";
 /// How long an earlier address stays valid beyond the life of a refresh token.
 const ADDRESS_MARGIN_S: f64 = 7.0 * 86_400.0;
@@ -41,16 +44,23 @@ pub fn version(app: &SharedApp) -> String {
 
 // --- start-up checks
 
-/// Checks a database that was just opened: its version, and whether its secrets belong to this key file.
-pub fn opened(store: &Store, sealer: &Sealer) -> Result<()> {
-    let major = |v: &str| v.split('.').next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
-    if let Some(last) = store.kv_get(NS, "version")?
-        && major(&last) > major(PACKAGE_VERSION)
-    {
-        let message = format!("The database was written by version {last}. Install that version or a newer one.");
-        return Err(Error::conflict(message));
+/// Refuses a database that a newer major version wrote. Call it before anything adds tables.
+pub fn check_version(conn: &Connection) -> Result<()> {
+    if !conn.table_exists(None, "kv")? {
+        return Ok(());
     }
-    store.kv_set(NS, "version", PACKAGE_VERSION)?;
+    let major = |v: &str| v.split('.').next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
+    match kv_read(conn, NS, VERSION)? {
+        Some(last) if major(&last) > major(PACKAGE_VERSION) => Err(Error::conflict(format!(
+            "The database was written by version {last}. Install that version or a newer one."
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// Marks a database as brought up to date by this version, and as sealed with this key file.
+pub fn opened(store: &Store, sealer: &Sealer) -> Result<()> {
+    store.kv_set(NS, VERSION, PACKAGE_VERSION)?;
     if store.kv_get(NS, SEAL_CHECK)?.is_none() {
         store.kv_set(NS, SEAL_CHECK, &util::b64(sealer.seal(SEAL_CHECK, b"ok")))?;
     }
@@ -212,7 +222,7 @@ fn mcp_enabled(app: &SharedApp) -> bool {
 }
 
 fn instance_problems(app: &SharedApp, totals: &messaging::Totals) -> Result<Vec<String>> {
-    let mut out = app.cfg.problems.clone();
+    let mut out = app.problems();
     let cfg = &app.cfg;
     if cfg.public_url().is_none() {
         out.push("No public address is set. Set public_url so that apps can sign in.".into());

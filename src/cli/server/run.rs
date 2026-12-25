@@ -14,13 +14,15 @@ use crate::{
 use serde_json::Value;
 use std::{net::TcpListener, time::Duration};
 use tokio::{
-    runtime::Runtime,
+    runtime::{Handle, Runtime},
     sync::{broadcast, oneshot},
     task::JoinHandle,
 };
 
 /// Lets the request that changed the settings finish, and takes several changes together.
 const SETTLE: Duration = Duration::from_millis(300);
+/// How often streams that clients open while the application stops are ended.
+const HANG_UP: Duration = Duration::from_millis(200);
 const RELOAD_NOTICE: &str = "server:reload";
 
 /// Ctrl-C and SIGTERM, or closing the console on Windows.
@@ -54,9 +56,21 @@ impl Signals {
     }
 }
 
+/// A runtime that can be dropped inside another one: what still runs in it is left to end by itself.
+struct Owned(Option<Runtime>);
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
 /// One application and the runtime that all of its tasks belong to.
 struct Generation {
-    runtime: Option<Runtime>,
+    runtime: Owned,
+    tasks: Handle,
     app: SharedApp,
     events: broadcast::Receiver<Event>,
     /// Block settings it was built with.
@@ -66,18 +80,11 @@ struct Generation {
 impl Generation {
     async fn build(cfg: Config) -> Result<Self> {
         let runtime = Runtime::new()?;
-        let built = runtime.spawn_blocking(move || {
-            let app = App::new(cfg)?;
-            let stored = config::stored_blocks(&app.store)?;
-            Ok((app, stored))
-        });
-        match built.await.unwrap_or_else(|e| Err(Error::internal(format!("start-up failed: {e}")))) {
-            Ok((app, stored)) => Ok(Self { events: app.bus.subscribe(), runtime: Some(runtime), app, stored }),
-            Err(e) => {
-                runtime.shutdown_background();
-                Err(e)
-            }
-        }
+        let tasks = runtime.handle().clone();
+        let runtime = Owned(Some(runtime));
+        let built = tasks.spawn_blocking(move || App::new(cfg)).await;
+        let app = built.unwrap_or_else(|e| Err(Error::internal(format!("start-up failed: {e}"))))?;
+        Ok(Self { runtime, tasks, events: app.bus.subscribe(), stored: app.cfg.stored.clone(), app })
     }
 
     /// Starts background work, then serves until `stop` fires. `ready` fires when requests are answered.
@@ -87,9 +94,8 @@ impl Generation {
         ready: oneshot::Sender<()>,
         stop: oneshot::Receiver<()>,
     ) -> Result<JoinHandle<Result<()>>> {
-        let runtime = self.runtime.as_ref().ok_or_else(|| Error::internal("this application has stopped"))?;
         let (app, listener) = (self.app.clone(), listener.try_clone()?);
-        Ok(runtime.spawn(async move {
+        Ok(self.tasks.spawn(async move {
             if status::record_address(&app)? {
                 let app = app.clone();
                 tokio::spawn(async move {
@@ -98,7 +104,7 @@ impl Generation {
                     }
                 });
             }
-            app.start().await?;
+            app.start().await;
             let listener = tokio::net::TcpListener::from_std(listener)?;
             let _ = ready.send(());
             http::serve(app, listener, async {
@@ -145,17 +151,9 @@ impl Generation {
 
     /// Ends every task of the application.
     async fn shutdown(mut self) {
-        if let Some(runtime) = self.runtime.take() {
+        if let Some(runtime) = self.runtime.0.take() {
             let ended = tokio::task::spawn_blocking(move || runtime.shutdown_timeout(Duration::from_secs(2)));
             let _ = ended.await;
-        }
-    }
-}
-
-impl Drop for Generation {
-    fn drop(&mut self) {
-        if let Some(runtime) = self.runtime.take() {
-            runtime.shutdown_background();
         }
     }
 }
@@ -196,7 +194,12 @@ pub async fn run(
         };
         let _ = stop.send(());
         if running {
-            let _ = (&mut server).await;
+            loop {
+                current.app.bus.emit(Event::Reload);
+                if tokio::time::timeout(HANG_UP, &mut server).await.is_ok() {
+                    break;
+                }
+            }
         }
         current.shutdown().await;
         match next {

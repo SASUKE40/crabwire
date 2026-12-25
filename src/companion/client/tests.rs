@@ -422,6 +422,25 @@ async fn events_and_health_of_capabilities() {
     rig.stop().await;
 }
 
+#[tokio::test]
+async fn a_problem_that_ends_while_disconnected_is_cleared() {
+    let rig = rig(|_| {}, Toy::default()).await;
+    let fake = &rig.fake;
+    let posted = |f: &Fake, key: &str, failed: bool| {
+        f.at("health").iter().any(|s| s.body == json!({"problem": key, "failed": failed}))
+    };
+    let codes = ["reply_retry", "capability_loop"];
+    *rig.toy.health.lock().unwrap() = json!({"codes": codes});
+    fake.until(|f| codes.iter().all(|k| posted(f, k, true))).await;
+    let hello = json!({"ok": true, "protocol": 1, "min_protocol": 1, "problems": codes});
+    fake.script("hello", &[(503, json!({})), (200, hello)]);
+    fake.drop_stream();
+    fake.until(|f| f.at("hello").len() == 2).await;
+    *rig.toy.health.lock().unwrap() = Value::Null;
+    fake.until(|f| codes.iter().all(|k| posted(f, k, false))).await;
+    rig.stop().await;
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn local_hooks_reach_the_companion_while_it_runs() {

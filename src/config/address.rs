@@ -58,9 +58,11 @@ pub fn from_env(env: &Env) -> Result<Option<String>> {
         Some("railway") => host("RAILWAY_PUBLIC_DOMAIN"),
         _ => None,
     };
-    match found {
-        Some((name, url)) => normalise(&name, &url).map(Some),
-        None => compose_origin(env),
+    match (found, env::get(env, "CRABWIRE_DEPLOY_PLATFORM")) {
+        (Some((name, url)), _) => normalise(&name, &url).map(Some),
+        // A platform has to name a real address: nobody can reach a loopback one there.
+        (None, Some("fly" | "render" | "koyeb" | "railway")) => Ok(None),
+        (None, _) => compose_origin(env),
     }
 }
 
@@ -130,7 +132,12 @@ mod tests {
             of(&[("PUBLIC_URL", "https://b.example"), ("CRABWIRE_PUBLIC_URL", "")]).unwrap(),
             "https://b.example"
         );
-        assert_eq!(of(&[("CRABWIRE_COMPOSE_ORIGIN", "http://localhost:9")]).unwrap(), "http://localhost:9");
+        let origin = ("CRABWIRE_COMPOSE_ORIGIN", "http://localhost:9");
+        assert_eq!(of(&[origin]).unwrap(), "http://localhost:9");
+        assert_eq!(of(&[origin, ("CRABWIRE_DEPLOY_PLATFORM", "compose")]).unwrap(), "http://localhost:9");
+        let fly = ("CRABWIRE_DEPLOY_PLATFORM", "fly");
+        assert_eq!(of(&[origin, fly, ("FLY_APP_NAME", "hub")]).unwrap(), "https://hub.fly.dev");
+        assert_eq!(of(&[origin, fly]), None, "the container's own address does not hide a missing one");
         assert!(from_env(&env(&[("CRABWIRE_COMPOSE_ORIGIN", "https://hub.example.com")])).is_err());
     }
 }

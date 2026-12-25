@@ -65,8 +65,9 @@ pub async fn up(dir: Dir, host: Option<String>, public_url: Option<String>, tunn
     let mut child = None;
     if let Some(kind) = &tunnel {
         let started = tokio::select! {
+            biased;
+            () = stop.wait() => return Ok(0),
             started = tunnel::start(kind, port) => started?,
-            _ = stop.wait() => return Ok(0),
         };
         if kind == "cloudflare" {
             println!("This address is temporary. Cloudflare gives a new one each time the tunnel starts.");
@@ -97,15 +98,18 @@ pub async fn up(dir: Dir, host: Option<String>, public_url: Option<String>, tunn
         }
         logs.take();
     };
-    let ended = async {
-        tokio::select! {
-            _ = stop.wait() => Ok(()),
-            e = tunnel::ended(&mut child) => Err(e),
-        }
-    };
-    let result = run::run(listener, configure, started, ended).await;
+    let result = run::run(listener, configure, started, ended(stop.wait(), tunnel::ended(&mut child))).await;
     tunnel::stop(child).await;
     result.map(|()| 0)
+}
+
+/// Ctrl-C reaches the tunnel program as well, so a signal goes before the end of the tunnel.
+async fn ended(stop: impl Future<Output = ()>, tunnel: impl Future<Output = Error>) -> Result<()> {
+    tokio::select! {
+        biased;
+        () = stop => Ok(()),
+        e = tunnel => Err(e),
+    }
 }
 
 pub async fn serve(dir: Dir, host: Option<String>) -> Result<i32> {
@@ -161,4 +165,18 @@ fn bind(host: &str, port: u16) -> Result<TcpListener> {
     })?;
     listener.set_nonblocking(true)?;
     Ok(listener)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::future::ready;
+
+    #[tokio::test]
+    async fn a_signal_is_no_failure_of_the_tunnel() {
+        for _ in 0..50 {
+            ended(ready(()), ready(Error::upstream("cloudflared ended"))).await.unwrap();
+        }
+        assert!(ended(std::future::pending(), ready(Error::upstream("cloudflared ended"))).await.is_err());
+    }
 }

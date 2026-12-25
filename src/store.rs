@@ -60,24 +60,43 @@ CREATE TABLE IF NOT EXISTS kv (
 ) WITHOUT ROWID;
 ";
 
+pub(crate) fn kv_read(c: &Connection, ns: &str, key: &str) -> Result<Option<String>> {
+    Ok(c.query_row("SELECT value FROM kv WHERE ns=?1 AND key=?2", [ns, key], |r| r.get(0)).optional()?)
+}
+
+fn kv_write(c: &Connection, ns: &str, key: &str, value: &str) -> Result<()> {
+    c.execute(
+        "INSERT INTO kv VALUES (?1,?2,?3,?4)
+         ON CONFLICT(ns,key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+        params![ns, key, value, crate::util::now()],
+    )?;
+    Ok(())
+}
+
 pub struct Store {
     conn: Mutex<Connection>,
 }
 
 impl Store {
-    pub fn open(path: &Path) -> Result<Self> {
-        Self::init(Connection::open(path)?)
+    /// Connects without a look at the tables. [`Store::migrate`] makes a store of the connection.
+    pub fn connect(path: &Path) -> Result<Connection> {
+        Self::prepare(Connection::open(path)?)
     }
 
     pub fn memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::migrate(Self::prepare(Connection::open_in_memory()?)?)
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    fn prepare(conn: Connection) -> Result<Connection> {
         conn.busy_timeout(Duration::from_secs(10))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        Ok(conn)
+    }
+
+    /// Adds the tables that are missing.
+    pub fn migrate(conn: Connection) -> Result<Self> {
         for schema in SCHEMAS {
             conn.execute_batch(schema)?;
         }
@@ -109,19 +128,23 @@ impl Store {
     }
 
     pub fn kv_get(&self, ns: &str, key: &str) -> Result<Option<String>> {
-        self.with(|c| {
-            Ok(c.query_row("SELECT value FROM kv WHERE ns=?1 AND key=?2", [ns, key], |r| r.get(0)).optional()?)
-        })
+        self.with(|c| kv_read(c, ns, key))
     }
 
     pub fn kv_set(&self, ns: &str, key: &str, value: &str) -> Result<()> {
-        self.with(|c| {
-            c.execute(
-                "INSERT INTO kv VALUES (?1,?2,?3,?4)
-                 ON CONFLICT(ns,key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
-                params![ns, key, value, crate::util::now()],
-            )?;
-            Ok(())
+        self.with(|c| kv_write(c, ns, key, value))
+    }
+
+    /// Replaces a value by what `change` makes of it, with no other write in between. Returns whether it is different.
+    pub fn kv_update(&self, ns: &str, key: &str, change: impl FnOnce(Option<&str>) -> Result<String>) -> Result<bool> {
+        self.tx(|c| {
+            let before = kv_read(c, ns, key)?;
+            let after = change(before.as_deref())?;
+            let changed = before.as_ref() != Some(&after);
+            if changed {
+                kv_write(c, ns, key, &after)?;
+            }
+            Ok(changed)
         })
     }
 

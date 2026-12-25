@@ -397,7 +397,7 @@ async fn new_items_arrive_over_http() {
 async fn a_restart_keeps_everything() {
     let dir = tempfile::tempdir().unwrap();
     let site = Site::open(&dir);
-    site.app.start().await.unwrap();
+    site.app.start().await;
     let key = site.pair("helper").await;
     let cookie = site.sign_in().await;
     let upload = json!({"name": "a.txt", "data_base64": util::b64("kept")});
@@ -409,7 +409,7 @@ async fn a_restart_keeps_everything() {
     drop(site);
 
     let site = Site::open(&dir);
-    site.app.start().await.unwrap();
+    site.app.start().await;
     assert_eq!(site.get("/auth/session", &[("cookie", &cookie)]).await.json()["signed_in"], true);
     let inbox = site.tool(&key, "inbox", json!({})).await;
     assert_eq!(inbox["items"][0]["handle"], sent["handle"]);

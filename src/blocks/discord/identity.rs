@@ -327,7 +327,7 @@ impl Discord {
 fn store_icon(app: &SharedApp, png: &[u8]) -> Result<String> {
     let dir = app.cfg.data_dir().join("avatars");
     let file = format!("bot-{}.png", &util::sha256_hex(png)[..48]);
-    std::fs::create_dir_all(&dir)?;
+    util::private_dir(&dir)?;
     let unfinished = dir.join(format!(".{file}.{}", util::token(6)));
     std::fs::write(&unfinished, png)?;
     std::fs::rename(unfinished, dir.join(&file))?;

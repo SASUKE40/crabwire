@@ -67,7 +67,7 @@ fn problems(app: &SharedApp, full: &Value, blocks: &Map<String, Value>) -> Resul
         }
         let block = text.split_once(": ").map(|(name, _)| name).filter(|name| blocks.contains_key(*name));
         let shown = match block {
-            Some(name) if !app.cfg.problems.iter().any(|p| p == text) => format!("{name}: check block status"),
+            Some(name) if !app.problems().iter().any(|p| p == text) => format!("{name}: check block status"),
             _ => text.to_string(),
         };
         if !out.contains(&shown) {

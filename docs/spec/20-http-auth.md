@@ -604,7 +604,7 @@ Shell headers:
 
 ## 15. Setup instructions from `connect`
 
-The `connect` tool (and `crabwire connect`) returns steps, not side effects. Input: `what`, optional `project`, optional `choose` object. Names are trimmed and lowercased.
+The `connect` tool (and `crabwire connect`) returns steps, not side effects. Exceptions: `dots`, `cursor` and `grok-bot` save the choices they are given at once (docs 30 and 32). Input: `what`, optional `project`, optional `choose` object. Names are trimmed and lowercased.
 
 Result:
 

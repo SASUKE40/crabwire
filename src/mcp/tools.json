@@ -425,7 +425,7 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "zip_base64": {"type": "string", "description": "The archive, base64 encoded, at most 50 MiB."},
+        "zip_base64": {"type": "string", "description": "The archive, base64 encoded. A request may have at most 16 MiB, so the archive at most about 11 MiB; the owner can import a larger one, up to 50 MiB, in the console."},
         "trust_owner": {"default": false, "type": "boolean", "description": "true to keep owner-level trust of the entries; otherwise they count as agent-written."},
         "overwrite": {"default": false, "type": "boolean", "description": "true to replace entries that differ."}
       },
@@ -1173,7 +1173,7 @@
   {
     "name": "connect",
     "title": "Set up a connection",
-    "description": "Get the next steps to connect an app, coding agent, chat service or webhook. It changes nothing by itself except where a step says so. Do the steps marked \"you\", ask the owner to do those marked \"person\", then call it again until `complete` is true. Never ask for passwords or tokens in chat: they go into the private links it returns. An unknown name returns the list of kinds.",
+    "description": "Get the next steps to connect an app, coding agent, chat service or webhook. For most kinds it only returns steps; for dots, cursor and grok-bot it also saves what you give in `choose`. Do the steps marked \"you\", ask the owner to do those marked \"person\", then call it again until `complete` is true. Never ask for passwords or tokens in chat: they go into the private links it returns. An unknown name returns the list of kinds.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",

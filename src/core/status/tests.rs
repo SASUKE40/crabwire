@@ -109,15 +109,13 @@ fn problems_of_the_instance() {
 }
 
 #[test]
-fn a_database_keeps_its_version_and_key() {
+fn a_database_keeps_its_key() {
     let app = app(json!({}));
     opened(&app.store, &app.sealer).unwrap();
     assert!(seal_matches(&app).unwrap());
     let other = Sealer::from_key(&[7; 32]);
     app.store.kv_set(NS, SEAL_CHECK, &util::b64(other.seal(SEAL_CHECK, b"ok"))).unwrap();
     assert!(!seal_matches(&app).unwrap());
-    app.store.kv_set(NS, "version", "999.0.0").unwrap();
-    assert!(opened(&app.store, &app.sealer).is_err());
 }
 
 #[test]
@@ -172,4 +170,18 @@ async fn the_tool_answers_owner_and_limited_agents() {
     let place = |k: &str| keys.iter().position(|x| *x == k).unwrap();
     assert_eq!(place("companions"), place("static_keys") + 1);
     assert_eq!(keys[keys.len() - 2..], ["agents", "connected"]);
+}
+
+#[test]
+fn a_newer_database_is_refused_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let start = || App::new(config::test_config(json!({"data_dir": dir.path()}))).map(drop);
+    start().unwrap();
+    let db = rusqlite::Connection::open(dir.path().join(config::DATABASE)).unwrap();
+    db.execute_batch("UPDATE kv SET value='999.0.0' WHERE ns='instance' AND key='version'; DROP TABLE notices")
+        .unwrap();
+    assert!(start().unwrap_err().message.contains("999.0.0"));
+    let tables: i64 =
+        db.query_row("SELECT count(*) FROM sqlite_schema WHERE name='notices'", [], |r| r.get(0)).unwrap();
+    assert_eq!(tables, 0, "refused before anything was added");
 }

@@ -21,9 +21,11 @@ The "Release" workflow then:
 2. runs the CI checks and builds all programs;
 3. writes `SHA256SUMS` and attests the build provenance of every file;
 4. creates the GitHub Release with generated notes, only if everything before succeeded;
-5. builds the container image from the released Linux programs and pushes it as `<version>` and `latest`.
+5. builds the container image from the released Linux programs and pushes it as `<version>`, and as `latest` if it is the latest release.
 
-A version with a hyphen, such as `v0.2.0-rc.1`, becomes a pre-release. It does not change `latest`, neither for downloads nor for the image.
+A release becomes `latest`, for downloads and for the image, only if no published release has a higher version. So a fix for an older line, such as `v0.1.9` after `v0.2.0`, leaves `latest` alone. A version with a hyphen, such as `v0.2.0-rc.1`, becomes a pre-release and never changes `latest`.
+
+Dependabot proposes updates of the base images and of the workflow actions, which are pinned by digest and by commit.
 
 If a job fails for an outside reason, use "Re-run failed jobs". If the source has to change after the GitHub Release exists, release a new version; do not move the tag.
 
@@ -69,8 +71,9 @@ docker exec crabwire crabwire login-link
 
 The second command prints a one-time link that works for five minutes. Run it again for a new one. With `compose.yaml` the commands are `docker compose up -d` and `docker compose exec crabwire crabwire login-link`.
 
-- The address is `http://localhost:8870` until `CRABWIRE_PUBLIC_URL` is set. Set it for a public HTTPS address, for another host port, and on every hosting platform.
+- The address is `http://localhost:8870` until `CRABWIRE_PUBLIC_URL` is set. Set it for a public HTTPS address and for another host port. On a hosting platform set `CRABWIRE_DEPLOY_PLATFORM` to `fly`, `render`, `koyeb` or `railway` as well; the address then comes from the platform, or the server stops and asks for `CRABWIRE_PUBLIC_URL`.
 - The program runs as user 65532. A named volume needs no preparation; a host directory mounted at `/data` must be writable by that user.
+- Before a new version first opens the data, it saves a copy of the database and the keys in `/data/backups/auto`. `backup.keep` and `backup.max_age_days` limit these copies. `crabwire restore FILE --force`, run with the earlier version while the server is stopped, brings one back.
 - The owner key is created in `/data` on first start, so the volume holds secrets.
 - Put a configuration file at `/data/config/crabwire.yaml` or mount it at `/config/crabwire.yaml`.
 - The image has no shell and no Git, so memory backup to a Git repository does not work in it.

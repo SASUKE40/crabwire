@@ -19,7 +19,15 @@ fn main() {
     ) {
         cli::server::logging::init(Some(env::process().get("LOG_LEVEL").map_or("WARNING", String::as_str)));
     }
-    let result = tokio::runtime::Runtime::new().map_err(Into::into).and_then(|rt| rt.block_on(cli::run(cli)));
+    let reads_input = matches!(cli.command, Command::Hook { .. } | Command::Channel);
+    let result = tokio::runtime::Runtime::new().map_err(Into::into).and_then(|rt| {
+        let result = rt.block_on(cli::run(cli));
+        // Dropping the runtime would wait for a read of standard input that may never end.
+        if reads_input {
+            rt.shutdown_background();
+        }
+        result
+    });
     std::process::exit(result.unwrap_or_else(|e| {
         eprintln!("crabwire: {}", e.message);
         if e.status == 400 { 2 } else { 1 }

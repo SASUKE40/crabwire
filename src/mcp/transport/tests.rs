@@ -359,3 +359,26 @@ async fn streams_need_their_type_and_are_limited() {
     drop(all);
     assert_eq!(listen(&call, json!({})).await.status(), 200);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_busy_bus_does_not_hold_back_pings_and_checks() {
+    let headers = header_map(&[("mcp-protocol-version", MODERN)]);
+    let mut call = call_as(caller("codex"), &headers);
+    let bus = call.app.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            bus.bus.emit(Event::Changed { topic: "routes" });
+        }
+    });
+    let limit = std::time::Duration::from_secs(20);
+    let mut frames = listen(&call, json!({})).await.into_body().into_data_stream();
+    frames.next().await.unwrap().unwrap();
+    let ping = tokio::time::timeout(limit, frames.next()).await.expect("a ping in time").unwrap().unwrap();
+    assert_eq!(ping, ": ping\n\n");
+
+    call.token = Some("expired".into());
+    let mut frames = listen(&call, json!({})).await.into_body().into_data_stream();
+    frames.next().await.unwrap().unwrap();
+    assert!(tokio::time::timeout(limit, frames.next()).await.expect("an end in time").is_none());
+}

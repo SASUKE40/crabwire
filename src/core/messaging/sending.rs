@@ -94,13 +94,14 @@ pub(super) async fn send(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<V
     sent
 }
 
-async fn checked_send(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<Value> {
-    if a.task.trim().is_empty() {
-        return Err(Error::invalid("text is empty"));
-    }
-    if a.in_reply_to.is_some() {
-        return Err(Error::invalid("use reply to answer a conversation"));
-    }
+/// What `send` decides before its checks.
+struct Plan {
+    original: Option<Conversation>,
+    project: Option<String>,
+    dest: Destination,
+}
+
+async fn plan(app: &SharedApp, who: &Caller, a: &SendArgs) -> Result<Plan> {
     let original = a.forward.as_deref().map(|h| forwardable(app, who, h)).transpose()?;
     let asked = a.project.as_deref().filter(|p| !p.trim().is_empty());
     let mut project = asked.map(|p| project_for(app, who, p)).transpose()?;
@@ -115,6 +116,26 @@ async fn checked_send(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<Valu
     }
     let to = a.to.as_deref().map(str::trim).filter(|t| !t.is_empty());
     let dest = destination(app, who, to, &mut project).await?;
+    Ok(Plan { original, project, dest })
+}
+
+/// Name of the block that `send` would hand work with these arguments to.
+pub async fn block_for(app: &SharedApp, who: &Caller, args: &Value) -> Option<String> {
+    let a = crate::types::args(args.clone()).ok()?;
+    match plan(app, who, &a).await.ok()?.dest.address {
+        Address::Block { block, .. } => Some(block),
+        _ => None,
+    }
+}
+
+async fn checked_send(app: &SharedApp, who: &Caller, a: SendArgs) -> Result<Value> {
+    if a.task.trim().is_empty() {
+        return Err(Error::invalid("text is empty"));
+    }
+    if a.in_reply_to.is_some() {
+        return Err(Error::invalid("use reply to answer a conversation"));
+    }
+    let Plan { original, project, dest } = plan(app, who, &a).await?;
     check(app, who, &dest.address, project.as_deref()).await?;
     let repos = linked_repos(app, project.as_deref(), &a.repos)?;
     let thread = own_thread(app, who, a.capy_thread.as_deref())?;

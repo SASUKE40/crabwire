@@ -18,6 +18,29 @@ const START_LIMIT: Duration = Duration::from_secs(30);
 /// Variables a tunnel program gets. Never keys.
 const PASSED: &[&str] =
     &["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR"];
+/// The same on Windows, where programs cannot open a socket without `SystemRoot`.
+const PASSED_ON_WINDOWS: &[&str] = &[
+    "PATH",
+    "PATHEXT",
+    "SystemRoot",
+    "SystemDrive",
+    "windir",
+    "ComSpec",
+    "TEMP",
+    "TMP",
+    "USERNAME",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "ProgramData",
+    "ProgramFiles",
+];
+
+fn passes(name: &str, windows: bool) -> bool {
+    if windows { PASSED_ON_WINDOWS.iter().any(|n| n.eq_ignore_ascii_case(name)) } else { PASSED.contains(&name) }
+}
 
 pub struct Tunnel {
     pub url: String,
@@ -61,11 +84,10 @@ pub async fn start(name: &str, port: u16) -> Result<Tunnel> {
 
 async fn launch(kind: Kind, limit: Duration) -> Result<Tunnel> {
     let program = kind.program;
-    let process = env::process();
     let mut child = Command::new(program)
         .args(&kind.args)
         .env_clear()
-        .envs(PASSED.iter().filter_map(|name| Some((*name, process.get(*name)?))))
+        .envs(env::process().into_iter().filter(|(name, _)| passes(name, cfg!(windows))))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -177,6 +199,16 @@ mod tests {
         let e = launch(shell(script), START_LIMIT).await.err().unwrap();
         let names: Vec<&str> = e.message.lines().nth(1).unwrap().split_whitespace().collect();
         assert!(names.contains(&"PATH") && names.iter().all(|n| PASSED.contains(n)), "{names:?}");
+    }
+
+    #[test]
+    fn windows_names_have_any_case() {
+        for name in ["Path", "SYSTEMROOT", "SystemRoot", "LocalAppData"] {
+            assert!(passes(name, true) && !passes(name, false), "{name}");
+        }
+        for name in ["CRABWIRE_KEY_OWNER", "DISCORD_BOT_TOKEN"] {
+            assert!(!passes(name, true) && !passes(name, false), "{name}");
+        }
     }
 
     #[test]

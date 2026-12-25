@@ -1,6 +1,6 @@
 ---
 name: crabwire-captain
-description: Coordinate other agents through crabwire: split work, hand it over, follow it to the end. Use when you lead a task that several agents share.
+description: Coordinate other agents through crabwire. Split work, hand it over, follow it to the end. Use when you lead a task that several agents share.
 ---
 
 # Leading work through crabwire

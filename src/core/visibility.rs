@@ -70,10 +70,9 @@ fn clean(kind: &str, value: &Value) -> Result<Value> {
     Ok(value)
 }
 
-/// Refuses a `visibility` section with bad names or values, or one that shares a tool.
-pub fn check_config(app: &SharedApp) -> Result<()> {
-    let section =
-        |name: &str| app.cfg.get(&format!("visibility.{name}")).and_then(Value::as_object).into_iter().flatten();
+/// Refuses a configuration whose `visibility` section has bad names or values, or shares a tool.
+pub fn check_config(root: &Value) -> Result<()> {
+    let section = |name: &str| root["visibility"][name].as_object().into_iter().flatten();
     for (kind, value) in section("defaults") {
         let at = |e: Error| Error::invalid(format!("visibility.defaults.{kind}: {}", e.message));
         if !KINDS.contains(&kind.as_str()) {
@@ -323,7 +322,7 @@ mod tests {
             "defaults": {"target": true},
             "resources": {"target:One": "private", "channel:acme/#general": "shared"},
         }));
-        check_config(&app).unwrap();
+        check_config(&app.cfg.root).unwrap();
         assert_eq!(rule(&app, &names(&["target:one"])).unwrap(), "private");
         assert_eq!(rule(&app, &names(&["target:other"])).unwrap(), "shared");
         assert_eq!(rule(&app, &names(&["channel:acme/c1"])).unwrap(), "private");
@@ -362,7 +361,7 @@ mod tests {
             json!({"resources": {"target:x": ["someone"]}}),
             json!({"resources": {"x": "shared"}}),
         ] {
-            assert!(check_config(&setup(bad.clone())).is_err(), "{bad}");
+            assert!(check_config(&json!({"visibility": bad})).is_err(), "{bad}");
         }
         let app = setup(json!({"defaults": {"target": "public"}, "resources": {"tool:send": "shared"}}));
         assert_eq!(rule(&app, &names(&["target:x"])).unwrap(), "private");

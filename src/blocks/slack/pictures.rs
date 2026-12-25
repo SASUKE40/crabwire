@@ -289,7 +289,7 @@ fn decode(animated: bool, decoder: impl ImageDecoder) -> Result<DynamicImage> {
 
 pub fn save_icon(cfg: &Config, name: &str, png: &[u8]) -> std::io::Result<()> {
     let dir = saved_dir(cfg);
-    std::fs::create_dir_all(&dir)?;
+    util::private_dir(&dir)?;
     std::fs::write(dir.join(name), png)
 }
 

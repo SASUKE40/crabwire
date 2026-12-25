@@ -288,11 +288,14 @@ impl Setup<'_> {
         let signs_in = client.oauth.filter(|_| self.oauth_ready(true));
         // `other` has no name of its own, so nobody can tell whether it is connected. A key from the configuration says
         // nothing about this client either: anything may be using it.
-        let signed_in = self.project.is_none() && self.signed_in(&agent)?;
+        let signed_in = self.signed_in(&agent)?;
         let connected = agent != "other" && (signed_in || self.has_key(&agent).await?);
         let title = client.title;
         if connected {
             plan.done(format!("{title} is connected as {agent}."));
+            if signed_in && let Some(project) = &self.project {
+                plan.done(format!("A sign-in is not bound to one project, so {agent} names {project} in its calls."));
+            }
         } else if let Some(snippet) = signs_in {
             let text = match client.place {
                 TERMINAL => "Run this in a terminal.".to_string(),

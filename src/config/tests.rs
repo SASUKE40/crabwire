@@ -129,6 +129,10 @@ fn public_url_rules() {
     for bad in ["localhost", "ample.com", "other.org"] {
         assert!(Case::new(&rp(bad)).fail().starts_with("auth.passkey_rp_id"));
     }
+    // The address that the container image sets is no place to use a passkey from, unless it is the only one.
+    let in_container = |yaml: &str| Case::new(yaml).var("CRABWIRE_COMPOSE_ORIGIN", "http://localhost:8870");
+    in_container(&rp("example.com")).load();
+    assert!(in_container("auth: {passkey_rp_id: example.com}").fail().starts_with("auth.passkey_rp_id"));
 }
 
 #[test]
@@ -274,6 +278,8 @@ fn wrong_values_are_named() {
         ("routes: [{match: {agent: a}}]", "routes[0].to must be"),
         ("visibility: {defaults: {room: shared}}", "visibility.defaults.room must name"),
         ("visibility: {resources: {'target:x': public}}", "visibility.resources.target:x must be"),
+        ("visibility: {defaults: {tool: shared}}", "visibility.defaults.tool: Tools are always private"),
+        ("visibility: {resources: {'tool:send': shared}}", "visibility.resources.tool:send: Tools are always private"),
         ("modes: {default: loud}", "modes.default must be"),
         ("modes: {projects: {web: {actions: []}}}", "modes.projects.web.mode must be"),
     ] {
@@ -391,6 +397,38 @@ fn saved_block_settings_merge_under_the_file() {
     app.store.kv_set(STORED, "gone", "{}").unwrap();
     let cfg = load("");
     assert_eq!(cfg.problems.len(), 1, "settings of an unknown block do not stop the server");
+}
+
+#[test]
+fn block_settings_saved_at_once_all_survive() {
+    let app = App::for_tests(test_config(json!({})));
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|s| {
+        for n in 0..8 {
+            let (app, start) = (&app, &start);
+            s.spawn(move || {
+                start.wait();
+                for m in 0..20 {
+                    let repo = format!("repo{n}-{m}");
+                    save_block(app, "github", json!({"repos": {repo: n}})).unwrap();
+                }
+            });
+        }
+    });
+    let saved: Value = serde_json::from_str(&app.store.kv_get(STORED, "github").unwrap().unwrap()).unwrap();
+    assert_eq!(saved["repos"].as_object().unwrap().len(), 160);
+}
+
+#[test]
+fn a_configuration_knows_the_settings_it_was_built_with() {
+    let app = App::for_tests(test_config(json!({})));
+    save_block(&app, "github", json!({"daily_cap": 9})).unwrap();
+    save_block(&app, "slack", json!({})).unwrap();
+    let cfg = Case::new("blocks: {github: {daily_cap: 5}}\n").load().with_stored_blocks(&app.store).unwrap();
+    save_block(&app, "github", json!({"daily_cap": 10})).unwrap();
+    assert_eq!(cfg.stored[0], ("github".into(), json!({"daily_cap": 9}).to_string()));
+    assert_ne!(cfg.stored, stored_blocks(&app.store).unwrap(), "so the later change is noticed");
+    assert_eq!(cfg.stored_only, ["slack"]);
 }
 
 #[test]

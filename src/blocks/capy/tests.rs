@@ -775,6 +775,9 @@ async fn a_send_can_be_an_mcp_task() {
     let mut args = json!({"task": "x", "to": "capy:captain:ada", "wait_s": 30});
     tasks::before_send(&w.app, &me, &mut args).await;
     assert_eq!(args["wait_s"], 0);
+    let mut unnamed = json!({"task": "x", "wait_s": 30});
+    tasks::before_send(&w.app, &me, &mut unnamed).await;
+    assert_eq!(unnamed["wait_s"], 0, "the block's own default route leads to Capy as well");
     let sent = w.send("claude", args).await.unwrap();
     let task = tasks::from_send(&w.app, &sent).unwrap();
     let id = json!({"taskId": task["taskId"]});

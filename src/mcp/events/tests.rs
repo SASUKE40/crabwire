@@ -399,6 +399,9 @@ fn background_and_own_items_raise_no_event() {
     assert!(!notifies(&sub, &item("message", "codex")));
     assert!(!notifies(&sub, &item("context", "claude")));
     assert!(!notifies(&sub, &item("watch_digest", "claude")));
+    let notice = |origin: &str| json!({"kind": "message", "from": {"agent": "crabwire", "origin": origin}});
+    assert!(notifies(&sub, &notice("notice")));
+    assert!(!notifies(&sub, &notice(notices::EVENTS_ORIGIN)), "it would fail as well and raise the next notice");
 }
 
 #[tokio::test]
@@ -453,6 +456,25 @@ async fn a_message_reaches_the_callback_also_after_a_rename() {
     let mut request = f.request(json!({}));
     request["arguments"]["mailbox_id"] = json!("aide");
     assert_eq!(rpc(&key, "events/subscribe", request).await["id"], id, "the same subscription");
+
     rpc(&key, "events/unsubscribe", json!({"id": id})).await;
     assert!(Subscription::all_active(&f.app).unwrap().is_empty());
+
+    // The notice about a lost event lands in the same mailbox, but is no event that gets lost as well.
+    let codex = "codex-key-0123456789-0123456789";
+    rpc(codex, "events/subscribe", f.request(json!({}))).await;
+    let inbox = async || tool(codex, "inbox", json!({"peek": true})).await.to_string();
+    inbox().await;
+    f.receiver.status.store(404, Ordering::SeqCst);
+    let task = json!({"to": "codex", "task": "three"});
+    crate::core::messaging::send(&f.app, &agent("claude"), task).await.unwrap();
+    for _ in 0..200 {
+        if inbox().await.contains("do not reach") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(inbox().await.contains("do not reach"), "{}", inbox().await);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!((f.got().len(), f.count("1")), (1, 1));
 }

@@ -276,14 +276,14 @@ struct SeedSlot {
     project: Option<String>,
 }
 
-/// Writes routes from config into empty slots, once.
-pub fn seed(app: &SharedApp) -> Result<()> {
-    let Some(list) = app.cfg.get("routes") else { return Ok(()) };
-    let list = list.as_array().ok_or_else(|| Error::invalid("routes: write a list of {match, to}"))?;
-    for (i, item) in list.iter().enumerate() {
-        seed_one(app, item).map_err(|e| Error::invalid(format!("routes[{i}]: {}", e.message)))?;
+/// Writes routes from config into empty slots, once. Whether a route works depends on blocks that come and go at run
+/// time, so one that does not is noted and left out.
+pub fn seed(app: &SharedApp) {
+    for (i, item) in app.cfg.get("routes").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        if let Err(e) = seed_one(app, item) {
+            app.add_problem(format!("routes[{i}] of the configuration is not used: {}", e.message));
+        }
     }
-    Ok(())
 }
 
 fn seed_one(app: &SharedApp, item: &Value) -> Result<()> {
@@ -565,7 +565,7 @@ mod tests {
             {"match": {"project": "web"}, "to": "beta:captain:b"},
             {"match": {"agent": "claude", "project": "web"}, "to": "agent:both"},
         ]));
-        seed(&app).unwrap();
+        seed(&app);
         let to = |agent, project, block| {
             let r = resolve(&app, agent, project, block).unwrap();
             (r.to.unwrap_or_default(), r.checked.join(","))
@@ -583,19 +583,22 @@ mod tests {
     #[tokio::test]
     async fn config_seeds_a_slot_once() {
         let app = setup(json!([{"match": {"project": "web"}, "to": "agent:codex", "defaults": {"model": "m"}}]));
-        seed(&app).unwrap();
+        seed(&app);
         let row = &list(&app).unwrap()[0];
         assert_eq!(row["target"], json!({"agent": "codex", "name": "agent:codex"}));
         assert_eq!((&row["defaults"], &row["updated_by"]), (&json!({}), &json!("config")));
         tool(&app, &owner(), "routes_remove", json!({"project": "web"})).await.unwrap();
-        seed(&app).unwrap();
+        seed(&app);
         assert!(list(&app).unwrap().is_empty());
 
-        for bad in [json!([{"to": "captain"}]), json!([{"to": "alpha:captain:"}]), json!([{"match": {}}]), json!({})] {
-            assert_eq!(seed(&setup(bad.clone())).unwrap_err().status, 400, "{bad}");
+        for bad in [json!({"to": "captain"}), json!({"to": "alpha:captain:"}), json!({"match": {}})] {
+            let app = setup(json!([bad, {"match": {"project": "web"}, "to": "agent:codex"}]));
+            seed(&app);
+            assert!(app.problems()[0].starts_with("routes[0] "), "{bad}");
+            assert_eq!(list(&app).unwrap().len(), 1, "the other route is used");
         }
         let missing_block = setup(json!([{"to": "gone:captain:x"}]));
-        seed(&missing_block).unwrap();
+        seed(&missing_block);
         assert!(list(&missing_block).unwrap().is_empty());
     }
 
@@ -603,7 +606,7 @@ mod tests {
     async fn seeds_do_not_replace_a_stored_route() {
         let app = setup(json!([{"to": "alpha:captain:from-file"}]));
         set(&app, &owner(), json!({"target": "alpha:captain:mine"})).unwrap();
-        seed(&app).unwrap();
+        seed(&app);
         assert_eq!(resolve(&app, None, None, None).unwrap().to.unwrap(), "alpha:captain:mine");
     }
 
@@ -667,7 +670,7 @@ mod tests {
     #[test]
     fn agents_can_be_renamed() {
         let app = setup(json!([{"match": {"agent": "codex"}, "to": "agent:helper"}, {"to": "agent:codex"}]));
-        seed(&app).unwrap();
+        seed(&app);
         app.store.tx(|tx| rename_agent(tx, "codex", "coder")).unwrap();
         assert_eq!(resolve(&app, Some("coder"), None, None).unwrap().to.unwrap(), "agent:helper");
         assert_eq!(resolve(&app, None, None, None).unwrap().route.unwrap()["target"]["name"], "agent:coder");

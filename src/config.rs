@@ -62,6 +62,10 @@ pub struct Config {
     pub file: Option<PathBuf>,
     /// Problems that do not stop the server; the status shows them.
     pub problems: Vec<String>,
+    /// Settings saved at run time that this configuration was built with, by block name.
+    pub stored: Vec<(String, String)>,
+    /// Blocks that only those settings define.
+    pub stored_only: Vec<String>,
 }
 
 /// How to load a configuration.
@@ -143,6 +147,8 @@ impl Config {
             missing_env: BTreeMap::new(),
             file: None,
             problems: vec![],
+            stored: vec![],
+            stored_only: vec![],
         }
     }
 
@@ -386,19 +392,21 @@ impl Config {
 
     /// Merges the settings saved at run time under those of the file and the environment.
     pub fn with_stored_blocks(mut self, store: &Store) -> Result<Self> {
-        for (name, text) in store.kv_list(STORED)? {
-            let mut merged: Value = serde_json::from_str(&text)?;
-            if let Some(own) = self.root.get("blocks").and_then(|b| b.get(&name)) {
-                tree::merge(&mut merged, own.clone());
+        self.stored = stored_blocks(store)?;
+        for (name, text) in &self.stored {
+            let mut merged: Value = serde_json::from_str(text)?;
+            match self.root.get("blocks").and_then(|b| b.get(name)) {
+                Some(own) => tree::merge(&mut merged, own.clone()),
+                None => self.stored_only.push(name.clone()),
             }
-            if let Err(e) = check::block(&name, &mut merged) {
+            if let Err(e) = check::block(name, &mut merged) {
                 self.problems.push(format!("Saved settings are not used: {}", e.message));
                 continue;
             }
             if !self.root.get("blocks").is_some_and(Value::is_object) {
                 self.root["blocks"] = json!({});
             }
-            self.root["blocks"][&name] = merged;
+            self.root["blocks"][name] = merged;
         }
         Ok(self)
     }
@@ -426,13 +434,13 @@ pub fn test_config(mut root: Value) -> Config {
 ///
 /// `settings` is a JSON merge patch on what was saved before: maps merge, null removes a key.
 pub fn save_block(app: &crate::app::SharedApp, name: &str, settings: Value) -> Result<()> {
-    let before = app.store.kv_get(STORED, name)?;
-    let mut saved: Value = before.as_deref().map(serde_json::from_str).transpose()?.unwrap_or_else(|| json!({}));
-    patch(&mut saved, settings);
-    check::block(name, &mut saved)?;
-    let text = saved.to_string();
-    if before.as_ref() != Some(&text) {
-        app.store.kv_set(STORED, name, &text)?;
+    let changed = app.store.kv_update(STORED, name, |before| {
+        let mut saved: Value = before.map(serde_json::from_str).transpose()?.unwrap_or_else(|| json!({}));
+        patch(&mut saved, settings);
+        check::block(name, &mut saved)?;
+        Ok(saved.to_string())
+    })?;
+    if changed {
         app.bus.emit(crate::bus::Event::Reload);
     }
     Ok(())

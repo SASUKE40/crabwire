@@ -7,7 +7,10 @@ use crate::{
 };
 use futures::StreamExt;
 use std::{convert::Infallible, time::Duration};
-use tokio::sync::{broadcast, mpsc};
+use tokio::{
+    sync::{broadcast, mpsc},
+    time::{Instant, MissedTickBehavior, interval_at},
+};
 
 const PING: Duration = Duration::from_secs(15);
 
@@ -122,19 +125,22 @@ impl Stream {
         {
             return;
         }
+        // On a clock of its own: the bus carries the events of everybody, and expiry of a token is not among them.
+        let mut ping = interval_at(Instant::now() + PING, PING);
+        ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             let event = tokio::select! {
                 () = self.out.closed() => return,
-                event = tokio::time::timeout(PING, events.recv()) => event,
-            };
-            let alive = match event {
-                Err(_) => {
-                    if self.signed_out() {
+                _ = ping.tick() => {
+                    if self.signed_out() || self.out.send(Bytes::from_static(b": ping\n\n")).await.is_err() {
                         return;
                     }
-                    self.out.send(Bytes::from_static(b": ping\n\n")).await.is_ok()
+                    continue;
                 }
-                Ok(Ok(Event::Item { owner, cursor, handle, kind })) if owner == self.who.agent => {
+                event = events.recv() => event,
+            };
+            let alive = match event {
+                Ok(Event::Item { owner, cursor, handle, kind }) if owner == self.who.agent => {
                     match &self.filter.inbox {
                         Some(uri) if self.concerns(cursor, &handle, &kind) => {
                             self.notify("notifications/resources/updated", json!({"uri": uri})).await
@@ -142,17 +148,17 @@ impl Stream {
                         _ => true,
                     }
                 }
-                Ok(Ok(Event::Access { agent })) if agent == self.who.agent => {
+                Ok(Event::Access { agent }) if agent == self.who.agent => {
                     if self.signed_out() {
                         return;
                     }
                     !self.filter.tools || self.notify("notifications/tools/list_changed", json!({})).await
                 }
-                Ok(Ok(Event::Reload)) => return self.finish().await,
-                Ok(Ok(_)) => true,
+                Ok(Event::Reload) => return self.finish().await,
+                Ok(_) => true,
                 // Too far behind to know what was missed: the client reads its inbox and listens again.
-                Ok(Err(broadcast::error::RecvError::Lagged(_))) => return,
-                Ok(Err(broadcast::error::RecvError::Closed)) => return self.finish().await,
+                Err(broadcast::error::RecvError::Lagged(_)) => return,
+                Err(broadcast::error::RecvError::Closed) => return self.finish().await,
             };
             if !alive {
                 return;

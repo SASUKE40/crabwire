@@ -68,6 +68,8 @@ struct Shared {
     pace: Pace,
     connection: Mutex<Connection>,
     problems: Problems,
+    /// What capabilities said about themselves at the last look, by place in the list.
+    unwell: Mutex<HashSet<(usize, &'static str)>>,
     revoked: CancellationToken,
     /// Cancelled when the companion ends for any reason.
     stop: CancellationToken,
@@ -232,6 +234,7 @@ impl Runner {
             pace,
             connection: Mutex::new(Connection::Connecting),
             problems: Problems::default(),
+            unwell: Mutex::default(),
             revoked: CancellationToken::new(),
             stop: CancellationToken::new(),
         });
@@ -443,7 +446,6 @@ async fn receive_hooks(_: &Shared, _: &[Enabled]) {}
 /// Collects the problems capabilities find themselves: `code`, or all of `codes`. Keys the server does not take
 /// stay on this device.
 async fn watch_health(shared: Arc<Shared>, caps: Arc<Vec<Enabled>>) {
-    let mut raised: HashSet<(usize, &'static str)> = HashSet::new();
     loop {
         for (index, enabled) in caps.iter().enumerate() {
             let health = tokio::time::timeout(Duration::from_secs(10), enabled.cap.health(&enabled.ctx)).await;
@@ -451,11 +453,15 @@ async fn watch_health(shared: Arc<Shared>, caps: Arc<Vec<Enabled>>) {
             for (key, _) in KNOWN {
                 let listed = health["codes"].as_array().is_some_and(|codes| codes.iter().any(|c| c == key));
                 let failed = listed || health["code"] == key;
-                let changed = if failed { raised.insert((index, key)) } else { raised.remove(&(index, key)) };
+                let (changed, any) = {
+                    let mut unwell = shared.unwell.lock().unwrap_or_else(PoisonError::into_inner);
+                    let changed = if failed { unwell.insert((index, key)) } else { unwell.remove(&(index, key)) };
+                    (changed, unwell.iter().any(|(_, k)| *k == key))
+                };
                 match key {
                     _ if !changed => {}
                     "capability_loop" => shared.loop_problem(&format!("{} watcher", enabled.id()), failed),
-                    _ => shared.problem(key, raised.iter().any(|(_, k)| *k == key)),
+                    _ => shared.problem(key, any),
                 }
             }
         }

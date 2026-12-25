@@ -9,8 +9,7 @@ use crate::{
     blocks::Block,
     core::{
         conversations::{self, Conversation},
-        routes,
-        targets::{self, Address},
+        messaging,
     },
     types::Caller,
     util,
@@ -74,18 +73,8 @@ pub async fn before_send(app: &SharedApp, who: &Caller, args: &mut Value) {
 }
 
 async fn goes_to_capy(app: &SharedApp, who: &Caller, args: &Value) -> bool {
-    let named = args["project"].as_str().map(|p| p.trim_start_matches("project:").to_lowercase());
-    let (to, project) = match args["to"].as_str() {
-        Some(to) => match targets::resolve(app, who, to).await {
-            Ok(Address::Project { slug }) => (None, Some(slug)),
-            Ok(address) => (Some(address.text()), named),
-            Err(_) => return false,
-        },
-        None => (None, named),
-    };
-    let to = to.or_else(|| routes::resolve(app, Some(&who.agent), project.as_deref(), None).ok()?.to);
-    let block = to.as_deref().and_then(|a| a.split(':').next()).and_then(|name| app.blocks().get(name));
-    block.is_some_and(is_capy)
+    let block = messaging::block_for(app, who, args).await;
+    block.and_then(|name| app.blocks().get(&name)).is_some_and(is_capy)
 }
 
 /// The task for a successful `send` from a client that declared tasks, given the tool's structured result. `None`
@@ -311,7 +300,7 @@ mod tests {
     #[tokio::test]
     async fn a_wait_outside_capy_is_kept() {
         let app = app(json!({"capy": {}}));
-        let mut args = json!({"task": "x", "wait_s": 30});
+        let mut args = json!({"task": "x", "to": "agent:codex", "wait_s": 30});
         before_send(&app, &Caller::system("mcp"), &mut args).await;
         assert_eq!(args["wait_s"], 30);
     }

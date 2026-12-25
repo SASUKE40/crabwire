@@ -123,10 +123,22 @@ pub fn private_dir(path: &std::path::Path) -> std::io::Result<()> {
     builder.recursive(true).create(path)
 }
 
-/// Takes the access of everyone but the owner from an existing directory, where the system has modes.
+/// Takes the access of everyone but the owner from an existing directory, where the system has modes. One that belongs
+/// to another user, such as a mounted volume, stays as it is.
 pub fn restrict_dir(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
-    std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+    {
+        use std::{fs, io, os::unix::fs::PermissionsExt};
+        if fs::metadata(path)?.permissions().mode() & 0o777 == 0o700 {
+            return Ok(());
+        }
+        match fs::set_permissions(path, PermissionsExt::from_mode(0o700)) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                tracing::warn!("{} belongs to another user, so others may be able to open it", path.display());
+            }
+            other => other.map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?,
+        }
+    }
     #[cfg(not(unix))]
     let _ = path;
     Ok(())
@@ -141,6 +153,20 @@ mod tests {
         assert_eq!(iso(0.0), "1970-01-01T00:00:00+00:00");
         assert_eq!(parse_iso("2026-12-24T01:02:03Z").map(iso).unwrap(), "2026-12-24T01:02:03+00:00");
         assert!(parse_iso("yesterday").is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_directory_of_another_user_is_left_as_it_is() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), PermissionsExt::from_mode(0o755)).unwrap();
+        restrict_dir(dir.path()).unwrap();
+        assert_eq!(std::fs::metadata(dir.path()).unwrap().permissions().mode() & 0o777, 0o700);
+        assert!(restrict_dir(&dir.path().join("gone")).is_err());
+        // Nobody may change a mode in here, root included.
+        #[cfg(target_os = "linux")]
+        restrict_dir(std::path::Path::new("/proc/self")).unwrap();
     }
 
     #[test]

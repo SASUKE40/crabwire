@@ -190,38 +190,68 @@ pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     webhook::rename_agent(tx, from, to)
 }
 
-/// Instantiates every enabled block. An unknown type is a config error.
+/// An unknown type is a config error.
+fn build_one(app: &SharedApp, cfg: BlockCfg) -> Result<Arc<dyn Block>> {
+    match cfg.kind.as_str() {
+        "mcp" => mcp_block::build(app, cfg),
+        "webhook" => webhook::build(app, cfg),
+        "github" => github::build(app, cfg),
+        "claude-routine" => claude_routine::build(app, cfg),
+        "grok-routine" => grok_routine::build(app, cfg),
+        "slack" => slack::build(app, cfg),
+        "discord" => discord::build(app, cfg),
+        "telegram" => telegram::build(app, cfg),
+        "matrix" => matrix::build(app, cfg),
+        "lark" => lark::build(app, cfg),
+        "wechat" => wechat::build(app, cfg),
+        "imessage" => imessage::build(app, cfg),
+        "capy" => capy::build(app, cfg),
+        "dots" => dots::build(app, cfg),
+        "conductor" | "cloud-session" | "amp-cloud" | "antigravity-cloud" => cloud::build(app, cfg),
+        "local" => local::build(app, cfg),
+        other => Err(Error::invalid(format!("blocks.{}: unknown block type '{other}'", cfg.name))),
+    }
+}
+
+/// Instantiates every enabled block. One that only settings saved at run time define is left out when it cannot be
+/// built: they can only be changed while the server runs.
 pub fn build(app: &SharedApp) -> Result<BTreeMap<String, Arc<dyn Block>>> {
     let mut out = BTreeMap::new();
     for cfg in app.cfg.blocks() {
         let name = cfg.name.clone();
-        let block: Arc<dyn Block> = match cfg.kind.as_str() {
-            "mcp" => mcp_block::build(app, cfg)?,
-            "webhook" => webhook::build(app, cfg)?,
-            "github" => github::build(app, cfg)?,
-            "claude-routine" => claude_routine::build(app, cfg)?,
-            "grok-routine" => grok_routine::build(app, cfg)?,
-            "slack" => slack::build(app, cfg)?,
-            "discord" => discord::build(app, cfg)?,
-            "telegram" => telegram::build(app, cfg)?,
-            "matrix" => matrix::build(app, cfg)?,
-            "lark" => lark::build(app, cfg)?,
-            "wechat" => wechat::build(app, cfg)?,
-            "imessage" => imessage::build(app, cfg)?,
-            "capy" => capy::build(app, cfg)?,
-            "dots" => dots::build(app, cfg)?,
-            "conductor" | "cloud-session" | "amp-cloud" | "antigravity-cloud" => cloud::build(app, cfg)?,
-            "local" => local::build(app, cfg)?,
-            other => return Err(Error::invalid(format!("blocks.{name}: unknown block type '{other}'"))),
-        };
-        out.insert(name, block);
+        match build_one(app, cfg) {
+            Ok(block) => {
+                out.insert(name, block);
+            }
+            Err(e) if app.cfg.stored_only.contains(&name) => {
+                app.add_problem(format!("The saved settings of {name} do not work, so it is off: {}", e.message));
+            }
+            Err(e) => return Err(e),
+        }
     }
     for kind in ["local", "cloud-session"] {
         if !app.cfg.get("blocks").is_some_and(|b| b.get(kind).is_some()) {
             let cfg = BlockCfg { name: kind.into(), kind: kind.into(), raw: json!({"use": kind}) };
-            let block = if kind == "local" { local::build(app, cfg)? } else { cloud::build(app, cfg)? };
-            out.insert(kind.into(), block);
+            out.insert(kind.into(), build_one(app, cfg)?);
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{app::App, config::test_config};
+
+    #[tokio::test]
+    async fn saved_settings_that_do_not_work_turn_only_their_block_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let blocks = json!({"matrix": {"homeserver": "ftp://a.example"}, "webhook": {}});
+        let mut cfg = test_config(json!({"data_dir": dir.path(), "blocks": blocks}));
+        assert!(App::new(test_config(cfg.root.clone())).is_err(), "the file has to be right");
+        cfg.stored_only.push("matrix".into());
+        let app = App::new(cfg).unwrap();
+        assert!(app.block("matrix").is_err() && app.block("webhook").is_ok());
+        assert!(app.problems()[0].contains("matrix"), "{:?}", app.problems());
+    }
 }
