@@ -38,6 +38,9 @@ impl Files {
 
     /// First `up`: adds what is missing. Lines of an existing `.env` stay, and so does an owner key from `key`.
     pub fn complete(&self, public_url: Option<&str>, port: u16, key: Option<&str>) -> Result<()> {
+        if let Some(root) = self.env.parent() {
+            fs::create_dir_all(root)?;
+        }
         let mut text = match fs::read_to_string(&self.env) {
             Ok(text) => text,
             Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
@@ -157,6 +160,14 @@ mod tests {
         let second = read(&files.env);
         assert_ne!(first["CRABWIRE_KEY_OWNER"], second["CRABWIRE_KEY_OWNER"]);
         assert!(!second.contains_key("CRABWIRE_PORT"));
+    }
+
+    #[test]
+    fn complete_makes_a_missing_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = Files::new(&dir.path().join("new/instance"));
+        files.complete(None, DEFAULT_PORT, None).unwrap();
+        assert!(files.env.is_file() && files.config.is_file());
     }
 
     #[test]
