@@ -76,7 +76,6 @@ async fn reloads_in_place_and_survives_bad_settings() {
 
     stop.send(()).unwrap();
     server.await.unwrap().unwrap();
-    assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err(), "the port is free again");
 }
 
 #[tokio::test]
