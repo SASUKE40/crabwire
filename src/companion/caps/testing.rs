@@ -26,7 +26,8 @@ pub struct FakeHost {
 #[async_trait::async_trait]
 impl Host for FakeHost {
     async fn emit(&self, _capability: &str, kind: &str, payload: Value) -> Result<Value> {
-        if self.refuse.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
+        if self.refuse.load(Ordering::SeqCst) > 0 {
+            self.refuse.fetch_sub(1, Ordering::SeqCst);
             return Err(Error::upstream("refused"));
         }
         self.events.lock().unwrap().push((kind.into(), payload));

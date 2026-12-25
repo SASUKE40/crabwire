@@ -18,10 +18,7 @@ use reqwest::Method;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{Arc, Mutex},
     time::Duration,
 };
 use tokio::{sync::Notify, time::Instant};
@@ -397,7 +394,7 @@ pub struct OpenCode {
     known: Mutex<BTreeMap<String, Known>>,
     turns: Mutex<HashMap<String, Turn>>,
     busy: Mutex<BTreeSet<String>>,
-    last_id: AtomicU64,
+    last_id: Mutex<u64>,
     changed: Arc<Notify>,
 }
 
@@ -417,7 +414,7 @@ impl OpenCode {
             known: Mutex::default(),
             turns: Mutex::default(),
             busy: Mutex::default(),
-            last_id: AtomicU64::new(0),
+            last_id: Mutex::new(0),
             changed: Arc::default(),
         }
     }
@@ -435,9 +432,9 @@ impl OpenCode {
     /// `msg_`, milliseconds times 4096 made strictly increasing, and 14 random digits.
     fn message_id(&self) -> String {
         let now = ((util::now() * 1000.0) as u64) << 12;
-        let next = |last: u64| Some(now.max(last + 1));
-        let last = self.last_id.fetch_update(Ordering::SeqCst, Ordering::SeqCst, next).unwrap_or_default();
-        format!("msg_{:x}{}", now.max(last + 1), hex::encode(util::random_bytes::<7>()))
+        let mut last = self.last_id.lock().unwrap();
+        *last = now.max(*last + 1);
+        format!("msg_{:x}{}", *last, hex::encode(util::random_bytes::<7>()))
     }
 
     /// Reads everything again and returns the visible sessions.
