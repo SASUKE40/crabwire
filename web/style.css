@@ -388,9 +388,9 @@ tr.edited td { background: var(--tint-deep); }
 .said { display: inline-flex; align-items: baseline; gap: 12px; }
 .said .lamp { width: 10px; height: 10px; box-shadow: none; }
 .audit .choice { margin-bottom: 20px; }
-.log td:not(.what, .detail) { white-space: nowrap; }
-.log .what { width: 60%; }
-.log .detail { max-width: 260px; }
+.log td:not(.col-what, .col-detail) { white-space: nowrap; }
+.log .col-what { width: 60%; }
+.log .col-detail { max-width: 260px; }
 .pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-top: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pages .ghost { transition: scale var(--quick) var(--out), background-color .2s; }
 .pages [aria-current] { background: var(--ink); color: var(--paper); cursor: default; }
@@ -648,8 +648,8 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   td[data-label]::before { content: attr(data-label) " "; color: var(--soft); font-size: 14.5px; }
   .log td[data-label]::before, td:has(> select, > .switches)::before { content: none !important; }
   .log td:first-child { flex: none; order: 1; }
-  .log .what { flex: 1 0 100%; width: auto; order: 2; }
-  .log :is(.detail, .via) { order: 3; max-width: none; }
+  .log .col-what { flex: 1 0 100%; width: auto; order: 2; }
+  .log :is(.col-detail, .col-via) { order: 3; max-width: none; }
   tr.edited { background: var(--tint-deep); }
 }
 @media (max-width: 560px) {

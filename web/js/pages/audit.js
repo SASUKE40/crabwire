@@ -36,7 +36,7 @@ const CELLS = {
 const NAMES = Object.keys(CELLS);
 const ALWAYS = ["when", "what"];
 
-const line = (row, names) => ({ key: row.id, cells: names.map((name) => ({ class: name, inside: CELLS[name](row) })) });
+const line = (row, names) => ({ key: row.id, cells: names.map((name) => ({ class: `col-${name}`, inside: CELLS[name](row) })) });
 
 export default (page) => {
   let tab = "all";
