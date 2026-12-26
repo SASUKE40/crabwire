@@ -307,7 +307,7 @@ pub async fn wait_for(app: &SharedApp, who: &Caller, conversation: &str, timeout
     Ok(long_poll(app, who, &filter, timeout_s).await?.json(app, who))
 }
 
-/// `(default_s, max_s)` for an agent.
+/// `(default_s, max_s)` for an agent. Proxies such as Cloudflare end a request without an answer after about 100 seconds.
 pub fn wait_limits(app: &SharedApp, agent: &str) -> (f64, f64) {
     let block = app.cfg.blocks().into_iter().find(|b| b.kind == "mcp");
     let wait = block.as_ref().and_then(|b| b.get("wait")).or_else(|| app.cfg.get("wait")).unwrap_or(&Value::Null);
@@ -317,7 +317,7 @@ pub fn wait_limits(app: &SharedApp, agent: &str) -> (f64, f64) {
         None if agent == "claude-code" => json!({"default_s": 45, "max_s": 55}),
         None => Value::Null,
     };
-    let max = number(&own, "max_s").or_else(|| number(wait, "max_s")).unwrap_or(200.0);
+    let max = number(&own, "max_s").or_else(|| number(wait, "max_s")).unwrap_or(90.0);
     let default = number(&own, "default_s").or_else(|| number(wait, "default_s")).unwrap_or(60.0);
     (default.min(max), max)
 }

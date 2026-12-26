@@ -37,7 +37,7 @@ impl Block for McpBlock {
             speaks: vec!["message", "status", "question", "result", "error"],
             config_schema: json!({"type": "object", "properties": {
                 "wait": {"type": "object", "properties": {
-                    "default_s": seconds(60), "max_s": seconds(200),
+                    "default_s": seconds(60), "max_s": seconds(90),
                     "agents": {"type": "object", "additionalProperties": {"type": "object"}},
                 }},
                 "legacy_aliases": {"type": "boolean", "default": true},

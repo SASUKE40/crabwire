@@ -530,7 +530,7 @@ Long-polls with the same selection and cursor rules as `inbox`, and returns as s
 - `handle_status` appears only with `conversation`: the stored status when not open, `following` when open. A handle the caller cannot
   see is refused before the wait starts; `unknown` is reported only if it stops being visible meanwhile. A cancelled conversation returns at once with `timed_out:false`.
 - `next` appears only on time-out. With `owner_facing` it also tells the agent to say that work is still in progress.
-- Timeout: config `wait.default_s` (60), `wait.max_s` (200), and per-agent `wait.agents.<name>.{default_s,max_s}`. With no
+- Timeout: config `wait.default_s` (60), `wait.max_s` (90, because proxies such as Cloudflare end a request without an answer after about 100 seconds), and per-agent `wait.agents.<name>.{default_s,max_s}`. With no
   `agents` map, `claude-code` gets 45/55. The value is clamped to `[0, max]`.
 
 ### 6.5 `inbox_ack`, `get_message`
@@ -1080,7 +1080,7 @@ the same name. Values are encrypted at rest.
 
 ```json
 {"you":{"agent":"codex","auth":"connect","origin":"mcp","scopes":["project:atlas"]},
- "wait":{"default_s":60,"max_s":200},"capy_wait":{"default_s":60,"max_s":200},
+ "wait":{"default_s":60,"max_s":90},"capy_wait":{"default_s":60,"max_s":90},
  "status":"ok","problems":[],"next_steps":[],"mcp_enabled":true,"oauth":true,
  "blocks":{"slack":{"use":"slack","kind":"both","level":{"out":"L3","in":"events"},"online":true,"next_step":null}},
  "block_setup":{"telegram":{"enabled":false,"missing_env":["TELEGRAM_BOT_TOKEN"]}},

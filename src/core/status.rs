@@ -392,7 +392,7 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
     if let Some(scopes) = who.limits.scopes.as_ref().or(who.grants.as_ref()) {
         you["scopes"] = json!(scopes);
     }
-    let wait = json!({"default_s": 60.0, "max_s": 200.0});
+    let wait = json!({"default_s": 60.0, "max_s": 90.0});
     let mut out = Map::from_iter([("you".into(), you), ("wait".into(), wait.clone()), ("capy_wait".into(), wait)]);
     let Value::Object(mut status) = full(app, who.owner)? else {
         return Err(Error::internal("the status is not an object"));

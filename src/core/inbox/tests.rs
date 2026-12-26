@@ -245,6 +245,6 @@ fn frames_name_the_first_requester() {
 #[test]
 fn wait_limits_by_agent() {
     let app = App::for_tests(test_config(json!({})));
-    assert_eq!(wait_limits(&app, "codex"), (60.0, 200.0));
+    assert_eq!(wait_limits(&app, "codex"), (60.0, 90.0));
     assert_eq!(wait_limits(&app, "claude-code"), (45.0, 55.0));
 }
