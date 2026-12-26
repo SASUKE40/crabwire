@@ -64,9 +64,11 @@ export function setup(page, agents) {
       ...known.routines.map((r) => (/grok/.test(r.block) ? "grok-bot" : "claude-project")),
       ...(known.dots.length ? ["dots", "dot"] : []), ...(known.captains.length ? ["captain", "capy"] : []),
     ];
+    const tick = (name, mine) => names.some((known) => known === name || mine?.test(known))
+      && h("span", { class: "tick", title: t("agents.connected") }, icon("check"), h("span", { class: "sr" }, t("agents.connected")));
     const tile = ([name, text, title = titleOf(name, text), mine]) => h("li", { key: name }, avatar(name),
       copier(fill(text), title, { wide: true }),
-      names.some((known) => known === name || mine?.test(known)) && h("span", { class: "tick", title: t("agents.connected") }, icon("check"), h("span", { class: "sr" }, t("agents.connected"))),
+      tick(name, mine),
       h("button", { type: "button", class: "ghost", "aria-label": `${t("read")}: ${title}`, title: t("read"),
         onclick: () => readPrompt(title, fill(text)) }, icon("more")));
     const group = (title, found) => section(title, found.length > 0 && h("ul", { class: "tiles" }, found.map(tile)));
@@ -74,19 +76,21 @@ export function setup(page, agents) {
     const place = ([name]) => (COMMON.indexOf(name) + COMMON.length + 1) % (COMMON.length + 1);
     const others = Object.entries(data.prompts).filter(([name]) => !personal.has(name)).sort((a, b) => place(a) - place(b));
     const { chatgpt } = data;
+    const byHand = [
+      ...(chatgpt?.connector_url ? [["chatgpt", "ChatGPT", [
+        chatgpt.instruction && h("p", {}, chatgpt.instruction), code(chatgpt.connector_url, t("copy.address")), outside(t("open"), chatgpt.plugins_url)]]] : []),
+      ...(data.coding_agents ?? []).map(({ id, where, snippet, instruction }) => {
+        const title = capital(id.replaceAll("-", " "));
+        return [id, title, [where && h("small", {}, where), snippet && code(fill(snippet), `${t("copy")}: ${title}`), instruction && h("p", {}, instruction)]];
+      }),
+    ];
     return [
-      data.any && h("div", { class: "prompt" }, h("p", {}, fill(data.any.prompt)), copier(fill(data.any.prompt), t("copy"), { wide: true })),
       group(t("setup.first"), PERSONAL.map(([name, title, mine]) => [name, personalPrompt(name, title, data), title, mine])),
-      group(t("setup.third"), others.filter(([name]) => !SOURCES.includes(name))),
+      group(t("setup.third"), [...(data.any ? [["any", data.any.prompt, t("setup.any")]] : []), ...others.filter(([name]) => !SOURCES.includes(name))]),
       group(t("setup.sources"), others.filter(([name]) => SOURCES.includes(name))),
-      section("ChatGPT", chatgpt?.connector_url && [
-        code(chatgpt.connector_url, t("copy.address")), chatgpt.instruction && h("p", {}, chatgpt.instruction),
-        outside(t("open"), chatgpt.plugins_url),
-      ]),
-      section(t("setup.coding"), data.coding_agents?.length > 0 && data.coding_agents.map((agent) =>
-        h("details", { key: agent.id }, h("summary", {}, avatar(agent.id), capital(agent.id.replaceAll("-", " "))),
-          agent.where && h("small", {}, agent.where), agent.snippet && code(fill(agent.snippet), `${t("copy")}: ${capital(agent.id.replaceAll("-", " "))}`),
-          agent.instruction && h("p", {}, agent.instruction)))),
+      section(t("setup.coding"), code(`${origin}/mcp`, t("copy.address")), byHand.length > 0 && h("ul", { class: "tiles" }, byHand.map(([name, title, steps]) => h("li", { key: name }, avatar(name),
+        h("button", { type: "button", class: "btn", "aria-haspopup": "dialog", onclick: () => dialog(title, () => steps, { wide: true }) }, h("span", {}, title)),
+        tick(name), icon("more"))))),
     ];
   });
 }

@@ -160,13 +160,13 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .btn:has(> .icon:last-child:not(.icon + .icon)) { padding-right: 14px; }
 :is(.btn, .ghost, .copy, .rail a, .rail button, .choice span, .rows a, .loose a, .mail a, .tiles li, .menu li) { transition: scale var(--quick) var(--out), background-color .2s; }
 .btn:active { scale: .97; transition-duration: 80ms, .12s; }
-:is(.ghost, .code .copy):active { scale: .92; transition-duration: 80ms, .12s; }
+:is(.ghost, .code .copy, .rows .copy):active { scale: .92; transition-duration: 80ms, .12s; }
 .btn.main { background: var(--ink); color: var(--paper); }
 .btn.danger, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet) { background: color-mix(in srgb, currentColor 13%, transparent); }
 .btn.danger { color: var(--bad); }
 .btn.quiet { background: none; padding-inline: 10px; }
 .btn.quiet:not(:hover) { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-:is(.part > div, .page, .side) > .btn.quiet { margin-left: -10px; }
+:is(.part > div, .page, .side, .dialog-body) > .btn.quiet { padding-inline: 0; }
 .btn.small { min-height: 34px; padding: 3px 12px; border-radius: 8px; font-size: 15px; color: inherit; }
 .btn.danger.small { color: var(--bad); }
 .btn .icon { width: 17px; height: 17px; }
@@ -253,7 +253,6 @@ details > * + * { margin-top: 8px; }
 .avatar.logo { outline: 1px solid light-dark(rgb(42 15 28 / .16), rgb(255 255 255 / .24)); outline-offset: -1px; }
 .avatar.symbol { background: var(--brass); color: #2a0f1c; }
 .avatar.symbol .icon { width: 21px; height: 21px; }
-summary .avatar { margin-right: 10px; }
 .avatar.external { border-radius: 9px; }
 .avatar.owner { background: var(--ink); color: var(--paper); }
 .avatar.system { background: var(--rail); color: var(--brass); }
@@ -267,7 +266,6 @@ a.project:hover { text-decoration: underline; }
 .page > section:not(.part) > h2 { margin-bottom: 16px; }
 .page > * + section:not(.part, .room) { margin-top: 38px; }
 .overview .band { margin-bottom: 0; padding-bottom: 34px; }
-.overview .band .code { max-width: min(560px, 100% - 190px); }
 .keeper { position: absolute; right: calc(var(--gut) + 6px); bottom: 0; width: 148px; height: auto; }
 .overview .heading { justify-content: start; column-gap: 26px; }
 .room { padding-top: 30px; }
@@ -356,6 +354,13 @@ a.project:hover { text-decoration: underline; }
 .rows li > * > :first-child { flex: 0 1 auto; max-width: 82%; margin-right: auto; overflow-wrap: anywhere; }
 .rows li > div > :first-child { max-width: 100%; }
 .rows time { color: var(--soft); font-size: 15px; }
+.rows .worth { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--soft); overflow-wrap: anywhere; }
+.rows .copy { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin: -3px -8px -3px 0; border: 0; border-radius: 11px; background: none; color: inherit; }
+.rows label { flex: 1 1 0; font-weight: 700; }
+.amount { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: 15px; }
+.rows .amount input { width: 104px; min-height: 36px; text-align: right; appearance: textfield; color: var(--ink); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount input::-webkit-inner-spin-button { display: none; }
+.amount input + span { width: 56px; }
 
 table { width: 100%; border-collapse: separate; border-spacing: 0; }
 th { padding: 0 14px 8px 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--soft); white-space: nowrap; }
@@ -400,15 +405,14 @@ tr.edited td { background: var(--tint-deep); }
 
 /* ---- Setup ---- */
 .prompt { display: grid; gap: 14px; justify-items: start; padding: 20px 22px; margin-bottom: 26px; border-radius: 20px; background: light-dark(#ffb3c4, #4a1228); color: light-dark(#2a0f1c, #ffdce5); }
-.prompt p { font-size: 19px; font-weight: 600; max-width: 62ch; overflow-wrap: anywhere; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 4px 8px; }
 .tiles { margin: 0 -8px; }
 .part > div > .tiles { width: calc(100% + 16px); }
 .tiles li { display: flex; align-items: center; min-width: 0; padding: 5px 8px; border-radius: 14px; position: relative; }
 /* The whole tile copies; what else it holds lies above. */
-.tiles .btn.copy { position: static; }
-.tiles .btn.copy::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.tiles .btn.copy:active { scale: none; }
+.tiles .btn { position: static; }
+.tiles .btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.tiles .btn:active { scale: none; }
 .tiles li:has(.btn:active) { scale: .985; }
 .tiles .btn:focus-visible { outline: 0; box-shadow: none; }
 .tiles .btn:focus-visible::after { outline: var(--halo); outline-offset: 0; box-shadow: var(--ring); border-radius: 14px; }
@@ -418,6 +422,7 @@ tr.edited td { background: var(--tint-deep); }
 .tiles .btn .icon { color: var(--soft); }
 .tick { display: inline-grid; color: light-dark(#14664f, #8fddb8); }
 .tiles .ghost { color: var(--soft); }
+.tiles li > .icon { flex: none; margin: 0 10px; color: var(--soft); }
 
 /* ---- Inbox and memory ---- */
 .split { display: grid; grid-template-columns: minmax(330px, 2fr) 3fr; height: 100svh; }
@@ -536,6 +541,7 @@ dialog > header h2 { padding-top: 5px; }
 dialog > header .ghost { width: 36px; height: 36px; margin: -4px -8px 0 0; border-radius: 9px; }
 dialog > header .ghost .icon { width: 19px; height: 19px; }
 .dialog-body { display: grid; gap: 16px; }
+.dialog-body > a { justify-self: start; }
 .dialog-body .actions { flex-direction: row-reverse; justify-content: flex-start; margin-top: 4px; }
 .jumper { margin-top: 12vh; padding: 0; }
 .jumper > header { display: none; }
@@ -580,18 +586,20 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
 /* Under a pointer, things answer. */
 @media (hover: hover) {
   .rail a:hover, .rail button:hover { background: var(--rail-deep); }
+  .rows .copy:hover { background: var(--tint-deep); color: var(--ink); }
   .code .copy:hover { background: rgb(255 255 255 / .1); }
   .btn:hover { background-color: color-mix(in srgb, var(--tint-deep), currentColor 12%); }
   .btn.danger:hover, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet):hover { background-color: color-mix(in srgb, currentColor 22%, transparent); }
   .btn.main:hover { background-color: color-mix(in srgb, var(--ink) 84%, var(--paper)); }
   .savebar .btn.main:hover { background-color: color-mix(in srgb, var(--paper) 84%, var(--ink)); }
   .btn.quiet:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+  :is(.part > div, .page, .side, .dialog-body) > .btn.quiet:hover { background: none; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
   .tiles .btn:hover { background: none; }
   :is(.ghost, .loose a, .tiles li, .menu li:not([aria-selected=true])):hover { background: var(--tint); }
   .tiles li .ghost:hover { background: var(--tint-deep); color: inherit; }
   .side .pages .ghost:not([aria-current]):hover { background: color-mix(in srgb, currentColor 13%, transparent); }
   .pages .ghost[aria-current]:nth-child(n):hover { background: var(--ink); }
-  .tiles li:hover .btn .icon { color: inherit; }
+  .tiles li:hover > .icon, .tiles li:hover .btn .icon { color: inherit; }
   .rows a:hover, tr:has(.row-link):hover td { background: var(--tint-deep); }
   :is(input:not([type=checkbox], [type=radio]), select, textarea, [type=checkbox]):not(:disabled, :focus-visible, :user-invalid):hover { border-color: color-mix(in srgb, var(--edge), currentColor 45%); }
   .choice :not(:checked) + span:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
@@ -657,7 +665,6 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   h1 { font-size: 44px; }
   .overview .band { padding-bottom: 92px; }
   .overview .heading { justify-content: space-between; }
-  .overview .band .code { max-width: none; }
   .keeper { width: 92px; }
   .strand { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); padding: 0 calc(var(--gut) - 8px); }
   .strand b { font-size: 16px; padding: 0 3px; }

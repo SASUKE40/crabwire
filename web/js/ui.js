@@ -246,7 +246,7 @@ export const project = (slug) =>
   slug && h("a", { class: `project ${colour(slug)}`, href: `/projects/${encodeURIComponent(slug)}` }, slug);
 
 /** What is no product has a sign instead of a logo. */
-const SYMBOLS = { "coding-agent": "terminal", "agent-tool": "tool", "cloud-session": "cloud", webhook: "hook" };
+const SYMBOLS = { any: "agents", "coding-agent": "terminal", "agent-tool": "tool", "cloud-session": "cloud", webhook: "hook" };
 
 const LOCAL_PICTURE = /^\/avatars\/[A-Za-z0-9._-]+(\?v=[A-Za-z0-9._-]+)?$/;
 

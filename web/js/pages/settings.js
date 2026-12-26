@@ -3,15 +3,16 @@
 import { forgetSession, getSession, path, post } from "../api.js";
 import { h } from "../dom.js";
 import { NAMES, available, choose, current, duration, t } from "../i18n.js";
+import { icon } from "../icons.js";
 import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  PLATFORMS, avatar, button, choice, code, confirm, facts, field, form, heading, input, lamp, link, loaded, outside, platformName, save,
+  PLATFORMS, avatar, button, choice, code, confirm, copier, field, heading, input, lamp, link, loaded, platformName, run, save,
   section, select, toast,
 } from "../ui.js";
 
 const SETTINGS = shape({
-  version: str, mcp_url: maybe(str), deploy_platform: maybe(str), public_url: maybe(str), data_dir: maybe(str),
+  version: str, mcp_url: maybe(str), public_url: maybe(str), data_dir: maybe(str),
   owner_key_masked: maybe(str), host: maybe(str), uptime_seconds: num,
 });
 const COMPANIONS = shape({ companions: list(shape({ id: str, name: maybe(str), platform: maybe(str), online: bool, capabilities: list(any) })) });
@@ -19,9 +20,7 @@ const FILES = shape({ max_bundle_bytes: num, max_file_bytes: num, max_files: num
 export const CONNECTION = { platform: str, state: str, block: maybe(str), details: maybe(any) };
 const MIB = 1024 * 1024;
 const COMMANDS = ["crabwire up", "crabwire status", "crabwire log"];
-const README = "https://github.com/SASUKE40/crabwire#";
-/** Part of the README for how this instance was started. */
-const GUIDES = { compose: "on-your-own-machine", local: "on-your-own-machine" };
+const GUIDE = "https://github.com/SASUKE40/crabwire#connect-your-agents";
 
 export const connectionLamp = (state) => ({ connected: "on", not_configured: "off" })[state] ?? "fault";
 
@@ -77,20 +76,37 @@ function companions(page) {
 
 // ---- Files ----
 
+/** Name, unit, smallest and largest value, and how many of what the server counts are in one unit. */
+const AMOUNTS = [
+  ["max_file_bytes", "mb", 1, 20_000, MIB], ["max_bundle_bytes", "mb", 1, 20_000, MIB], ["max_files", "files", 1, 100_000, 1],
+  ["retention_days", "days", 1, 3650, 1], ["url_ttl_seconds", "seconds", 30, 3600, 1],
+];
+
 function files(page) {
-  const { data } = page.read("/api/settings/files", { shape: FILES, stale: 60_000 });
-  if (!data) return null;
-  const amount = (name, max, value, min = 1) => field(t(`files.${name}`), input(name, { type: "number", inputmode: "numeric", required: true, min, max, value }));
-  const submit = (v) => {
-    const wanted = Object.fromEntries(Object.entries(v).map(([name, text]) => [name, Number(text) * (name.endsWith("bytes") ? MIB : 1)]));
-    const change = Object.fromEntries(Object.entries(wanted).filter(([name, value]) => value !== data[name]));
-    if (!Object.keys(change).length) return toast(t("unchanged"));
-    return save(post("/api/settings/files", change), t("saved"), "/api/settings/files");
+  const drafts = new Map();
+  const discard = () => { drafts.clear(); page.redraw(); };
+  return () => {
+    const { data } = page.read("/api/settings/files", { shape: FILES, stale: 60_000 });
+    if (!data) return null;
+    const saved = Object.fromEntries(AMOUNTS.map(([name, , , , size]) => [name, String(Math.round(data[name] / size))]));
+    const changed = AMOUNTS.filter(([name]) => drafts.has(name) && drafts.get(name) !== saved[name]);
+    const submit = async () => {
+      const change = Object.fromEntries(changed.map(([name, , , , size]) => [name, Number(drafts.get(name)) * size]));
+      await save(post("/api/settings/files", change), t("saved"), "/api/settings/files");
+      discard();
+    };
+    const row = ([name, unit, min, max]) => h("li", { key: name }, h("div", {}, h("label", { for: name }, t(`files.${name}`)),
+      h("span", { class: "amount" },
+        input(name, { id: name, type: "number", inputmode: "numeric", required: true, min, max, value: drafts.get(name) ?? saved[name], "aria-describedby": `${name}-unit`,
+          oninput: (event) => { drafts.set(name, event.currentTarget.value); page.redraw(); } }),
+        h("span", { id: `${name}-unit` }, t(`unit.${unit}`)))));
+    return section(t("files"), h("form", { onsubmit: (event) => {
+      event.preventDefault();
+      if (changed.length) run(event.currentTarget.querySelector("[type=submit]"), submit);
+    } }, h("ul", { class: "rows" }, AMOUNTS.map(row)),
+    changed.length > 0 && h("div", { class: "savebar", key: "savebar" }, h("span", { class: "grow" }, t("changes", { count: changed.length })),
+      button(t("discard"), discard, { kind: "quiet" }), h("button", { type: "submit", class: "btn main" }, t("save")))));
   };
-  return section(t("files"), form(h("div", { class: "pair" },
-    amount("max_file_bytes", 20000, Math.round(data.max_file_bytes / MIB)), amount("max_bundle_bytes", 20000, Math.round(data.max_bundle_bytes / MIB)),
-    amount("max_files", 100000, data.max_files), amount("retention_days", 3650, data.retention_days),
-    amount("url_ttl_seconds", 3600, data.url_ttl_seconds, 30)), t("save"), submit));
 }
 
 // ---- The page ----
@@ -105,6 +121,7 @@ export default (page) => {
   let session = null;
   getSession().then((info) => { session = info; page.redraw(); }).catch(() => {});
   const devices = companions(page);
+  const limits = files(page);
   const themed = () => page.redraw();
   addEventListener("crabwire-theme", themed);
   page.onEnd(() => removeEventListener("crabwire-theme", themed));
@@ -120,11 +137,13 @@ export default (page) => {
     section(t("connections"), connections(page)),
     devices(),
     passkeys(page),
-    files(page),
+    limits(),
     section(t("instance"), loaded(page.read("/api/settings", { shape: SETTINGS }), (s) => [
-      facts([[t("version"), s.version], [t("host"), s.host], [t("uptime"), duration(s.uptime_seconds)], [t("address"), s.public_url],
-        [t("data"), s.data_dir && h("code", {}, s.data_dir)], [t("owner.key"), s.owner_key_masked]]),
-      s.mcp_url && code(s.mcp_url, t("copy.address")), outside(t("guide"), README + (GUIDES[s.deploy_platform] ?? "start")),
+      h("ul", { class: "rows" }, [
+        [t("version"), s.version], [t("host"), s.host], [t("uptime"), duration(s.uptime_seconds)], [t("address"), s.public_url, true],
+        ["MCP", s.mcp_url, true], [t("data"), s.data_dir, true], [t("owner.key"), s.owner_key_masked],
+      ].map(([name, value, copy]) => value && h("li", { key: name }, h("div", {}, h("b", {}, name), h("span", { class: "worth" }, h("span", {}, value), copy && copier(value, `${t("copy")}: ${name}`))))),
+      h("li", { key: "guide" }, h("a", { href: GUIDE, target: "_blank", rel: "noopener noreferrer" }, h("b", {}, t("guide")), icon("out")))),
     ])),
     section(t("commands"), COMMANDS.map((command) => code(command))),
     section(t("session"), h("div", { class: "actions" },
