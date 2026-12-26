@@ -42,6 +42,8 @@ struct Snapshot<'a> {
     /// Rows of `modes_status`: channels and repositories.
     places: Vec<Value>,
     open: Vec<conversations::Conversation>,
+    /// Names of all agents.
+    known: BTreeSet<String>,
 }
 
 impl<'a> Snapshot<'a> {
@@ -59,6 +61,7 @@ impl<'a> Snapshot<'a> {
             keys: pairing::keys(app, false)?,
             places: modes::status(app, who)?["spaces"].as_array().cloned().unwrap_or_default(),
             open,
+            known: agents::known(app)?.into_iter().collect(),
         })
     }
 
@@ -155,6 +158,14 @@ impl<'a> Snapshot<'a> {
     }
 
     /// Everything that receives work for a project, or without one. Routines win over routes, routes over keys.
+    /// Agents that wrote a note of the project, or a message in it, or got one.
+    fn active(&self, slug: &str) -> Result<Vec<String>> {
+        let mut names = memory::writers(self.app, &format!("project:{slug}"))?;
+        names.extend(conversations::correspondents(self.app, slug)?);
+        names.retain(|name| name != "owner" && self.known.contains(name));
+        Ok(names.into_iter().collect())
+    }
+
     fn agents(&self, project: Option<&str>) -> Result<Vec<Value>> {
         let mine = |v: &Value| v.as_str() == project;
         // Addresses that have an item, those of the mailboxes behind routines included.
@@ -212,6 +223,13 @@ impl<'a> Snapshot<'a> {
             if matches!(t.kind.as_str(), "captain" | "dot" | "session") && !seen.contains(&t.address) {
                 let (state, role) = self.reached(&t.address)?;
                 add(self.target(&t.address), role, state, Value::Null, Value::Null);
+            }
+        }
+        if let Some(slug) = project {
+            for name in self.active(slug)? {
+                if seen.insert(format!("agent:{name}")) {
+                    add(self.agent(&name), "active", Value::Null, Value::Null, Value::Null);
+                }
             }
         }
         Ok(out)
@@ -452,7 +470,7 @@ async fn project(State(app): App, owner: Owner, Path(slug): Path<String>) -> Ans
     let linked = p["links"]["claude_project"].as_str();
     let linked = linked.filter(|n| n.chars().count() <= 120 && !n.contains(char::is_control));
     Ok(Json(json!({
-        "project": all.project(&p)?, "claude_project": linked, "routes": all.project_routes(&slug)?,
+        "project": all.project(&p)?, "agents": all.agents(Some(&slug))?, "claude_project": linked, "routes": all.project_routes(&slug)?,
         "conversations": all.open_conversations(&slug), "history": history(&app, &slug)?,
         "memory": memory::recent(&app, p["scope"].as_str().unwrap_or_default(), 4)?,
     })))

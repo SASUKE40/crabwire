@@ -3,6 +3,7 @@
 use crate::{Error, Result, app::SharedApp, bus::Event, types::*};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 /// Tables of this module; idempotent.
 pub const SCHEMA: &str = "
@@ -299,6 +300,18 @@ pub(super) fn rename_target(tx: &Transaction, from: &str, to: &str) -> Result<()
     tx.execute(sql, [from, to])?;
     Ok(())
 }
+/// Agents that sent or got a message in a project.
+pub fn correspondents(app: &SharedApp, project: &str) -> Result<BTreeSet<String>> {
+    app.store.with(|c| {
+        let mut q = c.prepare(
+            "SELECT owner FROM conversations WHERE project=?1 AND destination=?2
+             UNION SELECT ref FROM conversations WHERE project=?1 AND destination=?2 AND ref IS NOT NULL",
+        )?;
+        let rows = q.query_map([project, MAILBOX], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

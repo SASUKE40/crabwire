@@ -17,12 +17,12 @@ export const card = (p) => h("li", { key: p.slug },
     h("h3", {}, h("a", { href: `/projects/${encodeURIComponent(p.slug)}` }, p.name || p.slug)),
     p.sources.length > 0 && h("p", { class: "sources" }, p.sources.map((s) => said(s, "label")).join(", ")),
     h("ul", { class: "lines" }, p.agents.map((a) =>
-      h("li", { key: a.id }, lamp(a.state), h("span", {}, said(a, "label"))))),
+      h("li", { key: a.id }, a.state && lamp(a.state), h("span", {}, said(a, "label"))))),
     h("p", { class: "small" }, projectFacts(p))));
 
 const loose = (item) => {
   const href = agentHref(item.id) ?? sourceHref(item);
-  const inside = [avatar(said(item, "label"), item.avatar_url, agentHref(item.id) ? "agent" : "place"), h("b", {}, said(item, "label")),
+  const inside = [avatar(said(item, "label"), item.avatar_url, agentHref(item.id) ? "agent" : "place", item.kind), h("b", {}, said(item, "label")),
     h("small", {}, [PLATFORMS.includes(item.kind) && platformName(item.kind), said(item, "detail") ?? item.kind].filter(Boolean).join(" · ")), item.state && lamp(item.state)];
   return h("li", { key: item.id }, href ? h("a", { href }, inside) : h("div", {}, inside));
 };

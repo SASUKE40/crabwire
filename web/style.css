@@ -217,6 +217,7 @@ a.project:hover { text-decoration: underline; }
 .loose li > * { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 10px; margin: 0 -10px; border-radius: 12px; text-decoration: none; }
 .loose a:hover { background: var(--tint); }
 .loose .avatar { grid-row: span 2; }
+.loose li > :not(:has(small)) .avatar { grid-row: auto; }
 .loose small { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loose .lamp { grid-area: 1 / 3 / span 2; margin-right: 4px; }
 

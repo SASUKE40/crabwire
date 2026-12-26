@@ -31,7 +31,7 @@ pub use backup::{
 pub use files::rename_id as rename;
 pub use mirror::write as export_files;
 pub use pack::{field, save_handoff};
-pub use read::{ConsoleQuery, EntryRef, console_entry, console_list, count, recent};
+pub use read::{ConsoleQuery, EntryRef, console_entry, console_list, count, recent, writers};
 pub use sync::sync;
 pub use write::{delete, edit, move_to, promote, restore};
 

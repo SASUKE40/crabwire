@@ -239,12 +239,14 @@ pub fn digits(text: &str) -> Option<i64> {
 
 // ---- Shared values ----
 
-/// The path of a picture this server has; the console may load no others.
+/// The path of a picture this server has; the console may load no others. For apps without a picture of the owner it has
+/// logos of its own, so drawings are left out.
 pub fn local_url(app: &SharedApp, url: Option<&str>) -> Option<String> {
     let url = url?;
     let bases = app.cfg.public_urls();
     let path = bases.iter().find_map(|base| url.strip_prefix(base.as_str())).unwrap_or(url);
-    (path.starts_with('/') && !path.starts_with("//")).then(|| path.to_string())
+    (path.starts_with('/') && !path.starts_with("//") && !crate::core::avatars::is_stand_in(path))
+        .then(|| path.to_string())
 }
 
 /// Who created something, `{kind, name, mark?}`, from the name that was stored: `owner`, an agent, `<sign-in>:<agent>`

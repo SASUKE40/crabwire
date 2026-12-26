@@ -446,6 +446,18 @@ pub fn recent(app: &SharedApp, scope: &str, limit: i64) -> Result<Vec<Value>> {
     Ok(rows.iter().map(row).collect())
 }
 
+/// Who wrote the entries of a scope, first and last.
+pub fn writers(app: &SharedApp, scope: &str) -> Result<BTreeSet<String>> {
+    app.store.with(|c| {
+        let mut q = c.prepare(
+            "SELECT created_by FROM memory_entries WHERE scope=?1 AND deleted_at IS NULL
+             UNION SELECT content_by FROM memory_entries WHERE scope=?1 AND deleted_at IS NULL",
+        )?;
+        let rows = q.query_map([scope], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

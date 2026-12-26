@@ -391,6 +391,12 @@ pub fn path(app: &SharedApp, file: &str) -> Option<String> {
     })
 }
 
+/// Whether a path leads to a drawing that stands in for an app. The mascot stands for crabwire itself.
+pub fn is_stand_in(path: &str) -> bool {
+    let version = path.rsplit_once("?v=").map(|(_, version)| version);
+    version == Some(DRAWINGS_VERSION.as_str()) && !path.starts_with("/avatars/crabwire.png")
+}
+
 /// Picture of an agent: file name and path.
 pub fn of_agent(app: &SharedApp, agent: &str) -> Option<(String, String)> {
     let file = format!("{agent}.png");

@@ -101,8 +101,8 @@ All paths here are under `/api`. Authentication, CSRF and origin rules are in do
 | `label` | display name |
 | `kind` | agent or platform id; clients choose an icon from it |
 | `short_label`, `detail` | text or null |
-| `avatar_url` | optional |
-| `role` | agents only: `primary routine`, `routine`, `captain`, `dot`, `project`, `thread`, `session`, `agent`, `channel`, `out`, `destination`, `MCP client` |
+| `avatar_url` | optional: a picture the owner put there. The drawings that come with crabwire are left out here and in every other answer; the console shows logos instead |
+| `role` | agents only: `primary routine`, `routine`, `captain`, `dot`, `project`, `thread`, `session`, `agent`, `channel`, `out`, `destination`, `MCP client`, `active` |
 | `state` | agents only: `on`, `off`, `fault` or null |
 | `by` | who placed it: an item plus `identity` (registrant), or null |
 | `at` | when it was placed, or null |
@@ -124,7 +124,7 @@ State rules:
 | route to an agent mailbox | `on` when the agent is known, else `off` |
 | paired key | null, role `MCP client` |
 
-An item appears once per project. Routines win over routes, routes over paired keys. Captains, dots and sessions with no route appear in `unassigned`.
+An item appears once per project. Routines win over routes, routes over paired keys, those over role `active`: known agents (never the owner) that wrote a live memory entry of the project, or sent or got a mailbox message in it. Captains, dots and sessions with no route appear in `unassigned`.
 
 ### `GET /projects/{slug}` and `GET /board/projects/{slug}`
 
@@ -133,6 +133,7 @@ Same response. Unknown or malformed slug → 404 `project not found`. Archived p
 | Field | Shape |
 | --- | --- |
 | `project` | the project fields of `/board` without `sources` and `agents` |
+| `agents` | the project's `agents` as in `/board` |
 | `claude_project` | name of the linked Claude project or null (null when over 120 characters or with control characters) |
 | `routes` | `[{id, from, to, direction, by, at, state, delivery}]`; `direction` is `route` or `reply`; `from` and `to` are items; no agent → `any-agent` |
 | `conversations` | up to 5 open ones, latest first: `{handle, endpoint, title, at}` |

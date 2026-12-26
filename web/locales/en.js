@@ -44,7 +44,7 @@ export default {
   "project.cap": { one: "{count} turn at most", other: "{count} turns at most" }, "project.cap.off": "no turn limit",
   "project.board": "Board", "project.prompt": "Copy coordinator prompt", "project.unknown": "No such project", "project.sources": "Sources",
   "project.fact.cap": "Turn limit", "project.fact.open": "Open", "project.fact.created": "Created", "project.fact.claude": "Claude project",
-  "project.fact.archived": "Archived", conversations: "Conversations", conversation: "Conversation", routes: "Routes", "routes.none": "Nothing is plugged in yet",
+  "project.fact.archived": "Archived", "project.unused": "No agent has used this project yet", conversations: "Conversations", conversation: "Conversation", routes: "Routes",
 
   "agents.none": "No agents yet", "agents.connect": "Connect", "agents.connected": "Connected", "agents.unknown": "No such agent",
   "kind.client": "Client", "kind.key": "Client", "kind.mailbox": "Mailbox", "kind.routine": "Routine", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Waiting",

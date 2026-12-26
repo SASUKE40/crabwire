@@ -771,6 +771,47 @@ async fn projects_get_their_slug_from_the_name() {
 }
 
 #[tokio::test]
+async fn a_project_shows_who_is_active_in_it() {
+    let app = setup();
+    let owner = access::owner_session("t");
+    for slug in ["trip", "other"] {
+        projects::create(&app, &owner, slug, slug, "", Value::Null, false).unwrap();
+    }
+    for (name, slug) in [("muse", "trip"), ("late", "other")] {
+        let (id, key) = pairing::issue(&app, name, Some(slug), None, "owner").unwrap();
+        let who = access::authenticate(&app, &key).unwrap().unwrap();
+        let note = json!({
+            "title": "Note", "body": "text", "scope": format!("project:{slug}"), "namespace": "notes", "key": name,
+        });
+        memory::call(&app, &who, "memory_write", note).await.unwrap();
+        pairing::call(&app, &owner, "connect_revoke", json!({"key_id": id})).await.unwrap();
+        pairing::issue(&app, name, None, None, "owner").unwrap();
+    }
+    let note = json!({"title": "Mine", "body": "text", "scope": "project:trip", "namespace": "notes", "key": "mine"});
+    memory::call(&app, &owner, "memory_write", note).await.unwrap();
+    let message = json!({"task": "hi", "to": "agent:claude", "project": "trip"});
+    messaging::send(&app, &agent(&app, "codex"), message).await.unwrap();
+    let console = Console::new(&app).await;
+    let agents = console.get("/projects/trip").await.1["agents"].clone();
+    let found: Vec<_> = agents.as_array().unwrap().iter().map(|a| (&a["id"], &a["role"])).collect();
+    let active = json!("active");
+    assert_eq!(
+        found,
+        [(&json!("agent:claude"), &active), (&json!("agent:codex"), &active), (&json!("agent:muse"), &active)]
+    );
+    // A drawing gives way to the logo in the console, a picture of the owner does not.
+    assert!(agents.as_array().unwrap().iter().all(|a| a.get("avatar_url").is_none_or(Value::is_null)));
+    let folder = app.cfg.data_dir().join("avatars");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("muse.png"), b"mine").unwrap();
+    let agents = console.get("/projects/trip").await.1["agents"].clone();
+    assert!(agents[2]["avatar_url"].as_str().unwrap().starts_with("/avatars/muse.png?v="));
+    let board = console.get("/board").await.1;
+    let trip = board["projects"].as_array().unwrap().iter().find(|p| p["slug"] == "trip").unwrap();
+    assert_eq!(trip["agents"], agents);
+}
+
+#[tokio::test]
 async fn slack_channels_and_direct_messages_are_sources() {
     let space = |team: &str| json!({"team_id": team, "intake": "none", "identities": {"bot": {"token_env": "NONE"}}});
     let app = app_with(

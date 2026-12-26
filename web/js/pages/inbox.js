@@ -118,7 +118,7 @@ function conversationRow(c, state) {
     unread ? h("input", { type: "checkbox", checked: state.marked.has(c.handle), "aria-label": `${t("select")}: ${c.title}`, onchange: mark })
       : h("i", { class: "nobox" }),
     h("a", { href: conversationHref(c.handle) + location.search, "aria-current": state.open === c.handle ? "page" : null },
-      avatar(nameOf(from), from.avatar_url, side(from)),
+      avatar(nameOf(from), from.avatar_url, side(from), from.agent),
       h("span", { class: "who" }, nameOf(from), " → ", c.first_target ?? c.destination), time(c.updated_at),
       h("b", { class: "title" }, said(c, "title")),
       h("span", { class: "small" }, unread && h("span", { class: "sr" }, t("inbox.unread")),
@@ -219,7 +219,7 @@ function jumpTo(event) {
 const message = (item) => {
   const from = item.from ?? { kind: "system", name: "crabwire" };
   return h("li", { key: `${item.cursor}`, class: `message ${side(from)}`, "data-handle": item.handle },
-    avatar(nameOf(from), from.avatar_url, side(from)),
+    avatar(nameOf(from), from.avatar_url, side(from), from.agent),
     h("div", {}, h("header", {}, h("b", {}, nameOf(from)),
       item.kind && !["message", "reply"].includes(item.kind) && h("span", { class: "chip" }, t(`item.${item.kind}`)),
       item.count > 1 && h("span", { class: "chip" }, t("item.count", { count: item.count })), time(item.at)),

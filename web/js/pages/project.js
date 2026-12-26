@@ -3,17 +3,17 @@
 import { get, path } from "../api.js";
 import { board } from "../board.js";
 import { h } from "../dom.js";
-import { t } from "../i18n.js";
-import { conversationHref } from "../links.js";
+import { said, t } from "../i18n.js";
+import { agentHref, conversationHref } from "../links.js";
 import { modeTable } from "../modes.js";
 import { sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
-import { copier, empty, facts, heading, loaded, notFound, section, tabs, time } from "../ui.js";
+import { avatar, copier, empty, facts, heading, lamp, loaded, notFound, section, tabs, time } from "../ui.js";
 import { ENDPOINT } from "./overview.js";
 
 const PROJECT = shape({
   project: shape({ slug: str, name: str, archived: bool, created_at: maybe(str), turn_cap: maybe(num), memory_count: num, open_count: num }),
-  claude_project: maybe(str),
+  agents: list(shape(ENDPOINT)), claude_project: maybe(str),
   routes: list(shape({ id: any, from: shape(ENDPOINT), to: shape(ENDPOINT), direction: str, at: maybe(str), state: maybe(str), delivery: maybe(str) })),
   conversations: list(shape({ handle: str, title: str, at: maybe(str), endpoint: maybe(shape(ENDPOINT)) })),
   history: list(shape({ id: num, at: str, action: str, by: any, destination: maybe(str), outcome: maybe(str) })),
@@ -24,6 +24,9 @@ const name = (by) => (by && typeof by === "object" ? by.label ?? by.name : by);
 
 const rows = (items, row) => h("ul", { class: "rows" }, items.map(row));
 
+const member = (agent) => h("li", { key: agent.id }, h("a", { href: agentHref(agent.id) },
+  avatar(said(agent, "label"), agent.avatar_url, "agent", agent.kind), h("b", {}, said(agent, "label")), agent.detail && h("small", {}, said(agent, "detail")), agent.state && lamp(agent.state)));
+
 function details(slug, d) {
   const scope = encodeURIComponent(`project:${slug}`);
   return [
@@ -32,7 +35,9 @@ function details(slug, d) {
       [t("project.fact.open"), d.project.open_count], [t("project.fact.created"), time(d.project.created_at)],
       [t("project.fact.claude"), d.claude_project], [t("project.fact.archived"), d.project.archived && t("yes")],
     ]),
-    d.routes.length ? board(d.routes) : empty(t("routes.none")),
+    d.agents.length ? section(t("nav.agents"), h("ul", { class: "loose" }, d.agents.map(member)))
+      : !d.routes.length && empty(t("project.unused")),
+    d.routes.length > 0 && board(d.routes),
     section(t("conversations"), d.conversations.length > 0 && rows(d.conversations, (c) =>
       h("li", { key: c.handle }, h("a", { href: conversationHref(c.handle) }, h("b", {}, c.title),
         h("small", {}, c.endpoint?.label), time(c.at))))),
