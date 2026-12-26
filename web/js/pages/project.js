@@ -8,7 +8,7 @@ import { agentHref, conversationHref } from "../links.js";
 import { modeTable } from "../modes.js";
 import { sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
-import { avatar, copier, empty, facts, heading, lamp, loaded, notFound, section, tabs, time } from "../ui.js";
+import { avatar, colour, copier, empty, facts, heading, lamp, loaded, notFound, section, tabs, time } from "../ui.js";
 import { ENDPOINT } from "./overview.js";
 
 const PROJECT = shape({
@@ -30,11 +30,6 @@ const member = (agent) => h("li", { key: agent.id }, h("a", { href: agentHref(ag
 function details(slug, d) {
   const scope = encodeURIComponent(`project:${slug}`);
   return [
-    facts([
-      [t("project.fact.cap"), d.project.turn_cap ?? t("off")], [t("nav.memory"), d.project.memory_count],
-      [t("project.fact.open"), d.project.open_count], [t("project.fact.created"), time(d.project.created_at)],
-      [t("project.fact.claude"), d.claude_project], [t("project.fact.archived"), d.project.archived && t("yes")],
-    ]),
     d.agents.length ? section(t("nav.agents"), h("ul", { class: "loose" }, d.agents.map(member)))
       : !d.routes.length && empty(t("project.unused")),
     d.routes.length > 0 && board(d.routes),
@@ -45,13 +40,18 @@ function details(slug, d) {
       h("li", { key: m.id }, h("a", { href: `/memory?scope=${scope}&id=${encodeURIComponent(m.id)}` }, h("b", {}, m.title || m.key),
         h("small", {}, name(m.by)), time(m.updated_at))))),
     section(t("history"), d.history.length > 0 && [rows(d.history, (e) =>
-      h("li", { key: e.id }, h("div", {}, h("span", {}, sentence({ ...e, destination: null })), h("small", {}, name(e.by)), time(e.at)))),
+      h("li", { key: e.id }, h("div", {}, h("span", {}, sentence({ ...e, destination: e.action.startsWith("connect_") ? name(e.by) : null })), h("small", {}, name(e.by)), time(e.at)))),
     h("a", { class: "btn quiet", href: `/audit?project=${encodeURIComponent(slug)}` }, t("nav.audit"))]),
+    facts([
+      [t("project.fact.cap"), d.project.turn_cap ?? t("off")], [t("project.fact.created"), time(d.project.created_at)],
+      [t("project.fact.claude"), d.claude_project], [t("project.fact.archived"), d.project.archived && t("yes")],
+    ]),
   ];
 }
 
 export default (page) => {
   const [slug] = page.args;
+  page.host.classList.add(colour(slug));
   const base = `/projects/${encodeURIComponent(slug)}`;
   const modes = modeTable(page, (row) => row.project === slug);
   return () => {
@@ -61,8 +61,8 @@ export default (page) => {
     page.title = read.data?.project.name || slug;
     const prompt = () => get("/api/prompts/coordinator", { as: "text" });
     return [
-      heading(page.title, tab === "board" && copier(prompt, t("project.prompt"), { wide: true })),
-      tabs(page.title, [[base, t("project.board"), tab === "board"], [`${base}?tab=modes`, t("modes"), tab === "modes"]]),
+      heading(page.title, tab === "board" && copier(prompt, t("project.prompt"), { wide: true }),
+        tabs(page.title, [[base, t("project.board"), tab === "board"], [`${base}?tab=modes`, t("modes"), tab === "modes"]])),
       tab === "modes" ? modes() : loaded(read, (d) => details(slug, d)),
     ];
   };

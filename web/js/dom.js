@@ -73,6 +73,8 @@ function settled(node) {
 }
 
 function sync(old, node) {
+  // An element that a script places by itself keeps what it has.
+  if (old.$own) return;
   if (old.nodeType !== Node.ELEMENT_NODE) {
     if (old.data !== node.data) old.data = node.data;
     return;

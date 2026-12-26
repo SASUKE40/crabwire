@@ -41,7 +41,6 @@ export default {
 
   "runtime.on": "Online", "runtime.off": "Offline", host: "Host", uptime: "Up", version: "Version", "projects.none": "No projects yet", "projects.new": "New project", unassigned: "Without a project",
   "project.open": { one: "{count} open", other: "{count} open" }, "project.notes": { one: "{count} note", other: "{count} notes" },
-  "project.cap": { one: "{count} turn at most", other: "{count} turns at most" }, "project.cap.off": "no turn limit",
   "project.board": "Board", "project.prompt": "Copy coordinator prompt", "project.unknown": "No such project", "project.sources": "Sources",
   "project.fact.cap": "Turn limit", "project.fact.open": "Open", "project.fact.created": "Created", "project.fact.claude": "Claude project",
   "project.fact.archived": "Archived", "project.unused": "No agent has used this project yet", conversations: "Conversations", conversation: "Conversation", routes: "Routes",

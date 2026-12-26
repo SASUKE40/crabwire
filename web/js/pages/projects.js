@@ -8,17 +8,17 @@ import { PLATFORMS, avatar, button, colour, empty, field, formDialog, heading, i
 import { BOARD } from "./overview.js";
 
 const projectFacts = (p) => [
-  t("project.open", { count: p.open_count }), t("project.notes", { count: p.memory_count }),
-  p.turn_cap ? t("project.cap", { count: p.turn_cap }) : t("project.cap.off"),
-].join(" · ");
+  p.open_count > 0 && t("project.open", { count: p.open_count }), p.memory_count > 0 && t("project.notes", { count: p.memory_count }),
+].filter(Boolean).join(" · ");
 
 export const card = (p) => h("li", { key: p.slug },
   h("article", { class: `card ${colour(p.slug)}` },
     h("h3", {}, h("a", { href: `/projects/${encodeURIComponent(p.slug)}` }, p.name || p.slug)),
     p.sources.length > 0 && h("p", { class: "sources" }, p.sources.map((s) => said(s, "label")).join(", ")),
-    h("ul", { class: "lines" }, p.agents.map((a) =>
-      h("li", { key: a.id }, a.state && lamp(a.state), h("span", {}, said(a, "label"))))),
-    h("p", { class: "small" }, projectFacts(p))));
+    h("div", { class: "stand" },
+      h("ul", {}, p.agents.map((a) => h("li", { key: a.id, title: said(a, "label") }, avatar(said(a, "label"), a.avatar_url, "agent", a.kind),
+        h("span", { class: "sr" }, said(a, "label"))))),
+      h("p", {}, projectFacts(p)))));
 
 const loose = (item) => {
   const href = agentHref(item.id) ?? sourceHref(item);

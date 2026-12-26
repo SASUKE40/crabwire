@@ -1,9 +1,10 @@
 // The switchboard at a glance: the instance, who is connected, and the projects.
 
 import { h } from "../dom.js";
-import { duration, number, t } from "../i18n.js";
+import { number, t } from "../i18n.js";
+import { lines } from "../lines.js";
 import { bool, list, maybe, num, shape, str } from "../shape.js";
-import { avatar, code, empty, facts, heading, lamp, link, loaded } from "../ui.js";
+import { code, heading, lamp, loaded } from "../ui.js";
 import { AGENTS, all } from "./agents.js";
 import { card } from "./projects.js";
 
@@ -19,27 +20,24 @@ export const BOARD = shape({
   unassigned: list(shape(ENDPOINT)),
 });
 
-const line = (agent) => h("li", { key: agent.id }, h("a", { href: `/agents/${encodeURIComponent(agent.id)}` },
-  avatar(agent.name, agent.picture, "agent", agent.app), h("b", {}, agent.name), h("small", {}, agent.kind), lamp(agent.state)));
-
-const part = (title, items, list) => h("section", {}, h("h2", {}, title, h("small", {}, number(items.length))), list);
+const count = (items) => items.length > 0 && h("small", {}, number(items.length));
 
 export default (page) => {
   const board = page.read("/api/board", { shape: BOARD, stale: 15_000 });
   const agents = page.read("/api/agents", { shape: AGENTS });
-  return () => [
-    heading(t("nav.overview")),
-    loaded([board, agents], ({ runtime, projects }, data) => {
-      const connected = all(data);
-      return [
-        h("div", { class: "runtime" },
-          lamp(runtime.online ? "on" : "fault", runtime.online ? t("runtime.on") : t("runtime.off"), { words: true }),
-          facts([[t("host"), runtime.host], [t("uptime"), duration(runtime.uptime_seconds)], [t("version"), runtime.version]]),
-          runtime.mcp_url && code(runtime.mcp_url, t("copy.address"))),
-        connected.length ? part(t("nav.agents"), connected, h("ul", { class: "loose" }, connected.map(line)))
-          : empty(t("agents.none"), link(t("agents.connect"), "/agents?view=setup", "main")),
-        projects.length > 0 && part(t("projects"), projects, h("ul", { class: "cards" }, projects.map(card))),
-      ];
-    }),
-  ];
+  return () => {
+    const { runtime } = board.data ?? {};
+    const online = runtime && lamp(runtime.online ? "on" : "fault", runtime.online ? t("runtime.on") : t("runtime.off"), { words: true });
+    return [
+      heading(t("nav.overview"), online, [runtime?.mcp_url && code(runtime.mcp_url, t("copy.address")),
+        h("img", { class: "keeper", src: "/assets/crabwire.svg", alt: "", width: 148, height: 120 })]),
+      loaded([board, agents], ({ projects }, data) => {
+        const connected = all(data);
+        return [
+          h("section", { class: "room", "data-place": "agents", key: "agents" }, h("h2", {}, t("nav.agents"), count(connected)), lines(connected)),
+          projects.length > 0 && h("section", { key: "projects" }, h("h2", {}, t("projects"), count(projects)), h("ul", { class: "cards" }, projects.map(card))),
+        ];
+      }),
+    ];
+  };
 };

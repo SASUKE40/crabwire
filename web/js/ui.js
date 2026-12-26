@@ -12,7 +12,7 @@ export const mountToasts = () => document.body.append(toasts);
 
 /** Shows a short message. `action` is `{label, run}`; `wait` is how long it stays. Returns a way to take it back. */
 export function toast(text, { bad = false, action, wait = bad ? 8000 : 4000 } = {}) {
-  const leave = () => { clearTimeout(timer); el.remove(); };
+  const leave = () => { clearTimeout(timer); fade(el).then(() => el.remove()); };
   const el = h("div", { class: bad ? "toast bad" : "toast" }, h("span", {}, text),
     action && h("button", { type: "button", onclick: () => { leave(); action.run(); } }, action.label));
   // An open dialog covers the page, toasts included, unless they are inside it.
@@ -20,6 +20,13 @@ export function toast(text, { bad = false, action, wait = bad ? 8000 : 4000 } = 
   toasts.append(el);
   const timer = setTimeout(leave, wait);
   return leave;
+}
+
+/** Plays the way out of an element. A close is quicker than an open, and nothing waits for it for long. */
+function fade(el) {
+  el.classList.add("leaving");
+  const moves = el.getAnimations().map((move) => move.finished.catch(() => {}));
+  return Promise.race([Promise.all(moves), new Promise((done) => setTimeout(done, 400))]);
 }
 
 /** What went wrong, for people. */
@@ -98,20 +105,24 @@ export const code = (text, label) => h("div", { class: "code" }, h("code", {}, t
 let ids = 0;
 export const uid = () => `u${++ids}`;
 
-/** Opens a modal. `body(close, redraw)` returns its children. Resolves with what `close` was given. */
-export function dialog(title, body, { wide = false } = {}) {
+/** Opens a modal. `body(close, redraw)` returns its children, `kind` is a class. Resolves with what `close` was given. */
+export function dialog(title, body, { wide = false, kind = wide ? "wide" : "" } = {}) {
   return new Promise((resolve) => {
     let result;
     const id = uid();
-    const close = (value) => { result = value; el.close(); };
+    const close = (value) => { result = value; leave(); };
+    const leave = () => {
+      if (!el.classList.contains("leaving")) fade(el).then(() => el.close());
+    };
     const content = h("div", { class: "dialog-body" });
     const redraw = () => patch(content, body(close, redraw));
     const el = h("dialog", {
-      class: wide ? "wide" : "", "aria-labelledby": id,
+      class: kind, "aria-labelledby": id,
       onclose: () => { document.body.append(toasts); el.remove(); resolve(result); },
-      onclick: (event) => { if (event.target === el) el.close(); },
+      oncancel: (event) => { if (event.target === el) { event.preventDefault(); leave(); } },
+      onclick: (event) => { if (event.target === el) leave(); },
     }, h("header", {}, h("h2", { id }, title),
-      h("button", { type: "button", class: "ghost", "aria-label": t("close"), onclick: () => el.close() }, icon("close"))),
+      h("button", { type: "button", class: "ghost", "aria-label": t("close"), onclick: leave }, icon("close"))),
     content);
     redraw();
     document.body.append(el);
@@ -165,7 +176,7 @@ export function select(options, value, change, props) {
 /** One of a few choices, side by side. */
 export function choice(label, options, value, change, { disabled } = {}) {
   const name = `c-${label}`;
-  return h("div", { class: "choice", role: "radiogroup", "aria-label": label }, options.map(([id, text]) =>
+  return h("div", { class: "choice", role: "radiogroup", "aria-label": label, after: slide("label:has(:checked)") }, slider(), options.map(([id, text]) =>
     h("label", { key: id }, h("input", {
       type: "radio", name, value: id, checked: id === value, disabled,
       onchange: () => change(id),
@@ -178,6 +189,29 @@ export function toggle(label, on, change, { disabled, hidden = false } = {}) {
     "aria-label": hidden ? label : null, onclick: (event) => run(event.currentTarget, () => change(!on)),
   }, h("i", {}), !hidden && h("span", {}, label));
 }
+
+// ---- The mark behind the current one of a few ----
+
+const sizes = new ResizeObserver((all) => { for (const { target } of all) target.$place?.(); });
+
+/** The mark itself. It glides to the element that `slide` finds, and is simply there the first time or after a resize. */
+export const slider = () => Object.assign(h("i", { class: "slider", key: "slider", "aria-hidden": "true" }), { $own: true });
+
+export const slide = (current) => (host) => {
+  const mark = host.querySelector(":scope > .slider");
+  host.$place = (glide = false) => {
+    const at = [...host.querySelectorAll(current)].find((el) => el.offsetWidth);
+    mark.hidden = !at;
+    if (mark.hidden) return;
+    mark.classList.toggle("glides", glide);
+    Object.assign(mark.style, { width: `${at.offsetWidth}px`, height: `${at.offsetHeight}px`, translate: `${at.offsetLeft}px ${at.offsetTop}px` });
+  };
+  host.$place(Boolean(host.$placed) && !mark.hidden);
+  if (host.$placed) return;
+  host.$placed = true;
+  sizes.observe(host);
+  document.fonts.ready.then(() => host.$place());
+};
 
 // ---- Small marks ----
 
@@ -258,8 +292,9 @@ export const registrant = (who) => who && (who.kind === "owner" ? t("owner") : w
 
 // ---- Page parts ----
 
-/** Title line of a page. */
-export const heading = (title, ...rest) => h("header", { class: "heading" }, h("h1", {}, title), rest);
+/** The top of a page, in the colour of its place: title, one action, and tabs. */
+export const heading = (title, action, nav) => h("header", { class: "band", key: "band" },
+  h("div", { class: "heading" }, h("h1", {}, title), action), nav);
 
 /** A block with its title beside it. */
 export const section = (title, ...children) => {
@@ -290,7 +325,7 @@ export function table(columns, rows) {
 
 /** Tabs that are links. `items` are `[href, label, current]`. */
 export const tabs = (label, items) =>
-  h("nav", { class: "tabs", "aria-label": label }, items.map(([href, text, current]) =>
+  h("nav", { class: "tabs", "aria-label": label, after: slide("[aria-current]") }, slider(), items.map(([href, text, current]) =>
     h("a", { key: text, href, "aria-current": current ? "page" : null }, text)));
 
 /** The state of one or more reads: `show` runs once all have data. */

@@ -4,7 +4,7 @@ import { get, getSession, watch } from "./api.js";
 import { h, patch } from "./dom.js";
 import { start, t } from "./i18n.js";
 import { icon } from "./icons.js";
-import { dialog, mountToasts, notFound, refreshTimes, uid } from "./ui.js";
+import { dialog, mountToasts, notFound, refreshTimes, slide, slider, uid } from "./ui.js";
 import about from "./pages/about.js";
 import agent from "./pages/agent.js";
 import agents from "./pages/agents.js";
@@ -68,7 +68,7 @@ class Page {
     this.args = route.args;
     this.reads = new Map();
     this.endings = [];
-    this.host = h("div", { class: `page ${route.section ?? ""}` });
+    this.host = h("div", { class: `page ${route.section ?? ""}`, "data-place": route.section });
     this.title = null;
     this.view = route.view(this);
   }
@@ -121,6 +121,7 @@ class Page {
     this.used = null;
     this.dropReads((key, entry) => entry.lasting || used.has(key));
     patch(this.host, children);
+    tintBrowser();
     const goal = aim && document.getElementById(aim);
     if (goal) {
       goal.scrollIntoView();
@@ -133,6 +134,13 @@ class Page {
     this.dropReads(() => false);
     for (const run of this.endings) run();
   }
+}
+
+/** The bar of a phone's browser takes the colour at the top of the page. */
+function tintBrowser() {
+  const top = [...document.querySelectorAll(".page .content .thread, .side, .band")].find((el) => el.offsetWidth);
+  const { backgroundColor } = getComputedStyle(top ?? document.body);
+  for (const meta of document.querySelectorAll("meta[name=theme-color]")) meta.content = backgroundColor;
 }
 
 // ---- Navigation ----
@@ -179,14 +187,18 @@ function followLink(event) {
 // ---- Frame ----
 
 const rail = h("nav", { class: "rail" });
+const settle = slide("[aria-current]");
 
 function drawRail() {
   const item = ([href, name], i) =>
-    h("a", { href, key: name, class: i < ON_PHONES ? "" : "later", "aria-current": page.section === name ? "page" : null },
+    h("a", { href, key: name, class: i < ON_PHONES ? "" : "later", "data-place": name, "aria-current": page.section === name ? "page" : null },
       h("i", { class: "jack" }), i < ON_PHONES && icon(name), h("span", {}, t(`nav.${name}`)));
   const later = SECTIONS.slice(ON_PHONES).some(([, name]) => name === page.section);
   rail.setAttribute("aria-label", t("nav.label"));
+  // Dialogs and toasts are of the place they were opened in.
+  document.body.dataset.place = rail.dataset.place = page.section ?? "";
   patch(rail, [
+    slider(),
     h("a", { class: "mark", href: "/", "aria-label": "crabwire", key: "mark" },
       h("img", { src: "/assets/crabwire.svg", alt: "", width: 48, height: 39 })),
     SECTIONS.map(item),
@@ -195,6 +207,7 @@ function drawRail() {
     h("button", { type: "button", class: "more", key: "more", onclick: openMore, "aria-current": later ? "page" : null,
       "aria-haspopup": "dialog" }, icon("more"), h("span", {}, t("nav.more"))),
   ]);
+  settle(rail);
 }
 
 /** The sections that do not fit on a phone. Closes on a choice, a tap outside, Escape or a swipe down. */
@@ -205,8 +218,7 @@ function openMore() {
     ontouchstart: (event) => { from = event.touches[0].clientY; },
     ontouchend: (event) => { if (from !== null && event.changedTouches[0].clientY - from > 60) close(); },
   }, SECTIONS.slice(ON_PHONES).map(([href, name]) =>
-    h("li", {}, h("a", { href, "aria-current": page.section === name ? "page" : null }, t(`nav.${name}`))))));
-  document.querySelector("dialog[open]")?.classList.add("bottom");
+    h("li", {}, h("a", { href, "data-place": name, "aria-current": page.section === name ? "page" : null }, t(`nav.${name}`))))), { kind: "bottom" });
 }
 
 /** The command menu: every section and project, filtered while typing. */
@@ -220,11 +232,12 @@ async function openMenu() {
   ];
   const hits = () => all().filter((i) => `${i.label} ${i.note ?? ""}`.toLowerCase().includes(text.trim().toLowerCase()));
   let redraw;
-  const open = dialog(t("jump"), (close, draw) => {
+  const open = dialog(t("jump"), (_, draw) => {
     redraw = draw;
     const found = hits();
     at = Math.min(at, Math.max(0, found.length - 1));
-    const pick = (item) => { close(); go(item.href); };
+    // At once: the next page takes the focus, which an open dialog would keep.
+    const pick = (item) => { document.querySelector("dialog[open]").close(); go(item.href); };
     const keys = (event) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (step && found.length) at = (at + step + found.length) % found.length;
@@ -242,8 +255,7 @@ async function openMenu() {
           item.label, item.note && item.note !== item.label && h("small", {}, item.note)))),
       !found.length && h("p", { class: "soft" }, t("nothing")),
     ];
-  });
-  document.querySelector("dialog[open]")?.classList.add("jumper");
+  }, { kind: "jumper" });
   projects = (await get("/api/projects").catch(() => null))?.projects ?? [];
   redraw();
   await open;
@@ -264,6 +276,8 @@ async function begin() {
     }
   });
   addEventListener("crabwire-locale", () => { skip.textContent = t("skip"); page.draw(); drawRail(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tintBrowser);
+  addEventListener("crabwire-theme", tintBrowser);
   setInterval(refreshTimes, 30_000);
   getSession().catch(() => {});
   arrive(true);

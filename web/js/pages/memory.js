@@ -102,10 +102,11 @@ function theNote(page, state, id) {
   const back = h("a", { class: "btn quiet back", href: query("/memory", { scope: page.params.get("scope") }) }, icon("back"), t("nav.memory"));
   const read = page.read(query("/api/memory", { id }), { shape: ONE });
   if (read.error?.status === 404) return [back, notFound(t("note.unknown"))];
-  return [back, loaded(read, ({ entry: note }) => {
-    if (state.editing === id) return editor(page, note, () => { state.editing = null; page.redraw(); });
+  if (!read.data) return [back, loaded(read, () => null)];
+  return loaded(read, ({ entry: note }) => {
+    if (state.editing === id) return [back, editor(page, note, () => { state.editing = null; page.redraw(); })];
     return [
-      h("header", { class: "thread" }, h("h2", {}, note.title || note.key || note.path), h("p", { class: "small" }, h("code", {}, note.path))),
+      h("header", { class: "thread" }, back, h("h2", {}, note.title || note.key || note.path), h("p", { class: "small" }, h("code", {}, note.path))),
       h("div", { class: "actions" },
         button(t("edit"), () => { state.editing = id; page.redraw(); }, { kind: "main" }),
         button(t("rename"), () => rename(page, note)), button(t("note.move"), () => move(page, note)),
@@ -118,7 +119,7 @@ function theNote(page, state, id) {
         h("li", { key: r.rev }, h("div", {}, h("b", {}, `#${r.rev}`), h("span", {}, r.action), h("small", {}, r.source), time(r.at),
           i > 0 && button(t("note.restore"), () => restore(note, r.rev), { kind: "small" })))))),
     ];
-  })];
+  });
 }
 
 // ---- The list ----
@@ -159,10 +160,8 @@ export default (page) => {
     const scope = params.get("scope") ?? "general";
     const id = params.get("id");
     const saving = params.get("view") === "backup";
-    const top = [
-      heading(t("nav.memory")),
-      tabs(t("nav.memory"), [["/memory", t("notes"), !saving], ["/memory?view=backup", t("backup"), saving]]),
-    ];
+    const top = heading(t("nav.memory"), null,
+      tabs(t("nav.memory"), [["/memory", t("notes"), !saving], ["/memory?view=backup", t("backup"), saving]]));
     if (saving) return [top, saveCopies()];
     const sync = page.read("/api/memory/settings", { shape: SETTINGS, stale: 60_000 });
     return h("div", { class: `split ${id ? "open" : ""}` },

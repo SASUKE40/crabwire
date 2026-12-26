@@ -71,12 +71,13 @@ function lines(data) {
   if (!rows.length) return empty(t("agents.none"), link(t("agents.connect"), "/agents?view=setup", "main"));
   // Worth a column only when somebody else registered an agent.
   const others = rows.some((row) => row.who && !["owner", "delegate"].includes(row.who.kind));
-  const columns = [t("name"), t("kind"), t("projects"), ...(others ? [t("registrant")] : []), t("seen")];
+  const plain = rows.every((row) => row.kind === t("kind.client"));
+  const columns = [t("name"), ...(plain ? [] : [t("kind")]), t("projects"), ...(others ? [t("registrant")] : []), t("seen")];
   return table(columns, rows.map((row) => ({
     key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
     cells: [
       [avatar(row.name, row.picture, "agent", row.app), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
-      [row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]],
+      ...(plain ? [] : [[row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]]]),
       [...row.projects].map(project), ...(others ? [registrant(row.who)] : []), time(row.seen),
     ],
   })));
@@ -93,8 +94,8 @@ export default (page) => {
   return () => {
     const connecting = page.params.get("view") === "setup";
     return [
-      heading(t("nav.agents")),
-      tabs(t("nav.agents"), [["/agents", t("agents.connected"), !connecting], ["/agents?view=setup", t("agents.connect"), connecting]]),
+      heading(t("nav.agents"), null,
+        tabs(t("nav.agents"), [["/agents", t("agents.connected"), !connecting], ["/agents?view=setup", t("agents.connect"), connecting]])),
       connecting ? view() : loaded(agents, (data) => [
         lines(data), section(t("static"), data.static_keys?.length > 0 && h("ul", { class: "inline" }, data.static_keys.map((key) => h("li", { key }, h("a", { href: `/agents/${encodeURIComponent(key)}` }, key))))),
       ]),

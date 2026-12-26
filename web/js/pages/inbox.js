@@ -50,6 +50,16 @@ function side(from) {
 
 const nameOf = (from) => from.label ?? from.user_name ?? from.name ?? from.agent ?? "crabwire";
 
+/** The title without "Muse asks: " in front: the line above it names both ends. */
+function subject(c) {
+  const title = said(c, "title");
+  const start = `${nameOf(c.first_sender ?? {})} asks: `;
+  return title.startsWith(start) && title.length > start.length ? title.slice(start.length) : title;
+}
+
+/** A state worth a word. That a message was sent or delivered is no news. */
+const news = (c) => c.status && !["sent", "delivered"].includes(c.status) && t(`status.${c.status}`);
+
 // ---- The list ----
 
 let typed;
@@ -114,15 +124,14 @@ function conversationRow(c, state) {
     state.marked[event.currentTarget.checked ? "add" : "delete"](c.handle);
     state.page.redraw();
   };
-  return h("li", { key: c.handle, class: unread ? "unread" : "" },
-    unread ? h("input", { type: "checkbox", checked: state.marked.has(c.handle), "aria-label": `${t("select")}: ${c.title}`, onchange: mark })
-      : h("i", { class: "nobox" }),
+  return h("li", { key: c.handle, class: [unread && "unread", state.fresh.has(c.handle) && "fresh"].filter(Boolean).join(" ") },
     h("a", { href: conversationHref(c.handle) + location.search, "aria-current": state.open === c.handle ? "page" : null },
       avatar(nameOf(from), from.avatar_url, side(from), from.agent),
       h("span", { class: "who" }, nameOf(from), " → ", c.first_target ?? c.destination), time(c.updated_at),
-      h("b", { class: "title" }, said(c, "title")),
+      h("b", { class: "title" }, subject(c)),
       h("span", { class: "small" }, unread && h("span", { class: "sr" }, t("inbox.unread")),
-        c.project && h("span", { class: `project ${colour(c.project)}` }, c.project), c.status && t(`status.${c.status}`))));
+        c.project && h("span", { class: `project ${colour(c.project)}` }, c.project), news(c))),
+    unread && h("input", { type: "checkbox", checked: state.marked.has(c.handle), "aria-label": `${t("select")}: ${c.title}`, onchange: mark }));
 }
 
 /** Holds a "mark read" back for a moment so that it can be undone. */
@@ -160,6 +169,10 @@ function theList(state, read, address) {
     const [rows, more] = paged(state.page, address, data, {
       rows: "conversations", next: "next_cursor", param: "cursor", check: INBOX, id: (c) => c.handle,
     });
+    // What arrived above a row that was there before is new, and says so once.
+    const last = rows.findLastIndex((c) => state.known.has(c.handle));
+    rows.forEach((c, i) => { if (i < last && !state.known.has(c.handle)) state.fresh.add(c.handle); });
+    for (const c of rows) state.known.add(c.handle);
     const chosen = [...state.marked].filter((handle) => rows.some((c) => c.handle === handle));
     const asks = [...data.pending_writes.map(waitingWrite), ...data.pauses.map((p) => paused(p, data.turn_cap, rows.find((c) => c.handle === p.root)?.title))];
     return [
@@ -200,14 +213,19 @@ async function readThread({ conversation, items }) {
 
 function provenance(item, from) {
   const place = [from.workspace ?? from.space, from.channel_name ?? from.repo ?? from.channel, from.topic_name ?? from.topic].filter(Boolean).join(" / ");
+  // The picture and the name tell owners and agents apart; only what comes from elsewhere is spelled out.
+  const ours = ["owner", "agent"];
+  const trust = item.trust ?? from.trust;
   const facts = [
-    side(from) === from.kind ? null : t(`side.${side(from)}`), from.kind && has(`side.${from.kind}`) ? t(`side.${from.kind}`) : platformName(from.kind ?? ""), place,
-    (item.trust ?? from.trust) && t("item.trust", { level: item.trust ?? from.trust }),
+    ours.includes(side(from)) || side(from) === from.kind ? null : t(`side.${side(from)}`),
+    from.kind && !ours.includes(from.kind) && (has(`side.${from.kind}`) ? t(`side.${from.kind}`) : platformName(from.kind)), place,
+    trust && !["owner", "owner-agent"].includes(trust) && t("item.trust", { level: trust }),
     (from.thread_ts ?? from.thread_id) && t("item.thread", { id: String(from.thread_ts ?? from.thread_id) }),
     (from.message_id ?? from.ts) && t("item.message.id", { id: String(from.message_id ?? from.ts) }),
   ];
-  return h("p", { class: "provenance" }, facts.filter(Boolean).join(" · "),
-    item.in_reply_to && [" · ", h("a", { href: `#${item.in_reply_to}`, onclick: jumpTo }, t("item.answers"))]);
+  const known = facts.filter(Boolean).join(" · ");
+  return (known || item.in_reply_to) && h("p", { class: "provenance" }, known,
+    item.in_reply_to && [known && " · ", h("a", { href: `#${item.in_reply_to}`, onclick: jumpTo }, t("item.answers"))]);
 }
 
 function jumpTo(event) {
@@ -236,16 +254,15 @@ function theThread(state) {
   const { conversation, items } = thread.data;
   const report = () => import("../report.js").then((m) => m.openReport({ notice: items.at(-1)?.text ?? conversation.title }));
   return [
-    h("header", { class: "thread" }, back, h("h2", {}, said(conversation, "title")),
-      h("p", { class: "small" }, project(conversation.project), conversation.status && t(`status.${conversation.status}`),
-        ` · ${conversation.handle}`), conversation.notice && button(t("report"), report, { kind: "small" })),
+    h("header", { class: "thread" }, back, h("h2", {}, subject(conversation)),
+      h("p", { class: "small" }, project(conversation.project), news(conversation)), conversation.notice && button(t("report"), report, { kind: "small" })),
     h("ol", { class: "messages" }, items.map(message)),
   ];
 }
 
 export default (page) => {
   const state = {
-    page, open: undefined, thread: {}, marked: new Set(), held: new Set(), waiting: new Set(),
+    page, open: undefined, thread: {}, marked: new Set(), held: new Set(), waiting: new Set(), known: new Set(), fresh: new Set(),
     async load(handle) {
       const thread = { at: Date.now(), data: state.thread.handle === handle ? state.thread.data : null, handle };
       state.thread = thread;

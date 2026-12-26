@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · crabwire</title>
+<style>
+  @font-face { font-family: Truculenta; src: url(../../web/fonts/text.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Truculenta Display"; src: url(../../web/fonts/display.woff2) format("woff2"); font-weight: 900; }
+  :root { --canvas: #e9e9ec; --canvas-ink: #6e6e73; }
+  :root {
+    --taste-ink: #2a0f1c;
+    --taste-ground: #ffb3c4;
+    --taste-floor: #f48da7;
+    --taste-rail: #14664f;
+    --taste-brass: #f5bf45;
+    --taste-accent: #ffd152;
+    --taste-sans: Truculenta, "Arial Narrow", system-ui, sans-serif;
+    --taste-display: "Truculenta Display", Truculenta, system-ui, sans-serif;
+    --taste-radius: 14px;
+    --taste-ease: cubic-bezier(.22, 1, .36, 1);
+    --taste-bounce: cubic-bezier(.34, 1.36, .64, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · crabwire
+Source:   the project's own website (site/), captured 2026-12-26; drawn parts read from site/app.js
+          source.png is the reference: not committed, remove it before sharing
+Feels:    a toy switchboard: flat fields of loud colour, fat lettering, brass and cords, almost no words
+Rules:    - One place = one full-bleed field in 1 of 7 flat colours; the next place gets another
+          - Every field ends in a floor strip about 12% darker (#ffb3c4 over #f48da7); things stand on it or hang from the rail
+          - Headlines 900 at 7% of the width, line height 0.9, tracking -0.012em; everything else 500 to 700 at 17px
+          - No hairlines, no outlines: 0px borders; parts are told apart by fill, radius 14px on blocks
+          - Depth is a second flat tone at lower right, offset 3px 5px at 22%; never a blur, never a gradient
+          - Yellow #ffd152 is current: a lit lamp, a plugged cord, the copy mark; under 5% of any field
+Swaps:    none; Truculenta is under the Open Font License
+Avoid:    hairline tables, outlined buttons, grey text, captions that repeat the headline, soft shadows
+Motion:   a cord plugs in with a small overshoot, then its lamp lights; surfaces open in 250ms and close in 150ms
+-->
+
+<template id="source" data-name="Source · the website, first screen" data-w="720">
+  <style>:host { display: block; background: #ffb3c4; } img { display: block; width: 100%; }</style>
+  <img src="source.png" alt="First screen of the crabwire website">
+</template>
+
+<template id="palette" data-name="Palette · seven fields, their floors, ink and brass" data-w="700">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink); font: 600 14px/1.3 var(--taste-sans); }
+    .strip { display: flex; height: 170px; } .strip div { border-bottom: 18px solid var(--f); background: var(--g); }
+    ul { list-style: none; margin: 0; padding: 22px 26px 26px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    i { display: block; height: 34px; border-radius: 9px; margin-bottom: 6px; background: var(--g); border-bottom: 8px solid var(--f, var(--g)); }
+    b { display: block; font-size: 16px; }
+  </style>
+  <div class="strip">
+    <div style="flex:26;--g:#ffb3c4;--f:#f48da7"></div><div style="flex:14;--g:#14664f;--f:#0b4536"></div><div style="flex:13;--g:#ffd152;--f:#f0b42c"></div>
+    <div style="flex:13;--g:#ff9a5a;--f:#e67634"></div><div style="flex:12;--g:#86cff5;--f:#52aee1"></div><div style="flex:12;--g:#8fddb8;--f:#5fc094"></div>
+    <div style="flex:11;--g:#cdb0f5;--f:#ac85e1"></div><div style="flex:3;--g:#2a0f1c;--f:#0e030a"></div>
+  </div>
+  <ul>
+    <li><i style="--g:#ffb3c4;--f:#f48da7"></i><b>#ffb3c4</b>home; dark #4a1228</li>
+    <li><i style="--g:#ffd152;--f:#f0b42c"></i><b>#ffd152</b>agents; dark #5c4000</li>
+    <li><i style="--g:#86cff5;--f:#52aee1"></i><b>#86cff5</b>messages; dark #0b4c69</li>
+    <li><i style="--g:#cdb0f5;--f:#ac85e1"></i><b>#cdb0f5</b>memory; dark #432870</li>
+    <li><i style="--g:#8fddb8;--f:#5fc094"></i><b>#8fddb8</b>who may; dark #28551f</li>
+    <li><i style="--g:#ff9a5a;--f:#e67634"></i><b>#ff9a5a</b>own things; dark #7e310d</li>
+    <li><i style="--g:#14664f;--f:#0b4536"></i><b>#14664f</b>the switchboard</li>
+    <li><i style="--g:#2a0f1c;--f:#f5bf45"></i><b>#2a0f1c, #f5bf45</b>ink; brass</li>
+  </ul>
+</template>
+
+<template id="fonts" data-name="Fonts · Truculenta, fat and plain" data-w="620">
+  <style>
+    :host { display: block; background: #ffd152; color: var(--taste-ink); font: 500 17px/1.4 var(--taste-sans); }
+    div { padding: 26px 30px 28px; } .d { font: 900 150px/.8 var(--taste-display); } .a { font: 900 30px/1.05 var(--taste-display); margin: 16px 0 6px; }
+    .t { background: var(--taste-ink); color: #ffe3ea; } .t p { margin: 0; } .w5 { font-weight: 500; } .w7 { font-weight: 700; }
+    code { font: 500 15px/1.5 ui-monospace, Menlo, monospace; color: #ffd152; }
+  </style>
+  <div><span class="d">Aa</span><p class="a">ABCDEFGHIJKLM nopqrstuvwxyz 0123456789</p>900: headlines, and names of things</div>
+  <div class="t"><p class="w7">700: buttons, tabs, the name of an agent</p><p class="w5">500: what someone said</p><code>monospace 500: what you paste</code></div>
+</template>
+
+<template id="type-scale" data-name="Type scale · six sizes, one voice" data-w="700">
+  <style>
+    :host { display: block; background: #86cff5; color: var(--taste-ink); font: 500 13px/1.3 var(--taste-sans); }
+    div { padding: 26px 30px; display: grid; gap: 18px; } p { margin: 0; }
+    .h { font: 900 100px/.9 var(--taste-display); letter-spacing: -.012em; } .p { font: 900 44px/.95 var(--taste-display); letter-spacing: -.01em; }
+    .s { font: 900 27px/.95 var(--taste-display); } .l { font: 700 28px/1.15 var(--taste-sans); } .b { font: 700 17px/1.45 var(--taste-sans); } .c { font: 500 15px/1.5 ui-monospace, Menlo, monospace; }
+  </style>
+  <div>
+    <p class="h">Plug it in</p><p>headline · 900 · 100/90 · -0.012em</p>
+    <p class="p">Sunday dinner</p><p>place · 900 · 44/42 · -0.01em</p>
+    <p class="l">They sort it out.</p><p>lead · 700 · 28/32 · 0</p>
+    <p class="s">Notes</p><p>part · 900 · 27/26 · -0.01em</p>
+    <p class="b">Table for six at half past seven</p><p>text · 500 to 700 · 17/25 · 0</p>
+    <p class="c">crabwire up</p><p>command · 500 · 15/22 · 0</p>
+  </div>
+</template>
+
+<template id="signature" data-name="Signature · the rail, a jack and a cord for each" data-w="920" data-h="400">
+  <style>
+    :host { display: block; height: 100%; background: linear-gradient(#ffd152 0 372px, #f0b42c 372px); color: var(--taste-ink); font: 700 19px/1.2 var(--taste-sans); }
+    svg { display: block; width: 100%; height: 100%; }
+    text { fill: var(--taste-ink); font: 700 21px var(--taste-sans); text-anchor: middle; }
+  </style>
+  <svg viewBox="0 0 920 400" role="img" aria-label="Three agents plugged into a green rail, one waiting">
+    <defs>
+      <g id="jack"><circle cx="4" cy="7" r="26" fill="#000" opacity=".2"/><circle r="25" fill="#b67a1b"/><path d="M17.6 17.6A25 25 0 1 1 17.6 -17.6 A30 30 0 0 1 17.6 17.6Z" fill="#f5bf45"/><path d="M-17-9A19 19 0 0 1-5-18" stroke="#ffe49a" stroke-width="4" fill="none" stroke-linecap="round"/><circle r="12.5" fill="#2a0f1c"/><circle cx="2" cy="2" r="9" fill="#0e030a"/></g>
+      <g id="lit"><circle r="25" fill="#fff0a8" opacity=".22"/><circle r="17" fill="#fff0a8" opacity=".34"/><circle r="12" fill="#f5bf45"/><circle r="8.5" fill="#fff0a8"/></g>
+      <g id="dark"><circle r="12" fill="#f5bf45"/><circle r="8.5" fill="#7a3a2e"/><circle cx="-3" cy="-3" r="2.4" fill="#fff" opacity=".85"/></g>
+      <g id="plug"><path d="M-13 14h26v30l-6 14h-14l-6-14z" fill="var(--s)"/><path d="M-2 14h15v28h-15z" fill="var(--k)"/><path d="M-10-4h20v18h-20z" fill="#b67a1b"/><path d="M-2-4h12v18h-12z" fill="#f5bf45"/></g>
+      <g id="eyes"><circle cx="-17" r="13" fill="#fff"/><circle cx="17" r="13" fill="#fff"/><circle cx="-15" cy="2" r="7" fill="#2a0f1c"/><circle cx="19" cy="2" r="7" fill="#2a0f1c"/><path d="M-11 20q11 10 22 0" stroke="#2a0f1c" stroke-width="4.5" fill="none" stroke-linecap="round"/></g>
+    </defs>
+    <path d="M0 24h920v112H0z" fill="#14664f"/><path d="M0 24h920v10H0z" fill="#46af8e"/><path d="M0 122h920v14H0z" fill="#0b4536"/>
+    <g fill="none" stroke-width="13" stroke-linecap="round"><path d="M148 160V262M378 160V262M608 160V262" stroke="#000" opacity=".16" transform="translate(9 6)"/>
+      <path d="M140 150V262" stroke="#f2482e"/><path d="M370 150V262" stroke="#3b92cb"/><path d="M600 150V262" stroke="#8859c4"/><path d="M800 306c-60 20-70-50-26-62" stroke="#de6a8e"/></g>
+    <g style="--k:#ff8fb0;--s:#de6a8e" transform="translate(778 238) rotate(64) scale(.8)"><use href="#plug"/></g>
+    <g transform="translate(140 92)"><use href="#jack"/><g style="--k:#f2482e;--s:#c02a1c"><use href="#plug"/></g></g><g transform="translate(370 92)"><use href="#jack"/><g style="--k:#6fc3f2;--s:#3b92cb"><use href="#plug"/></g></g><g transform="translate(600 92)"><use href="#jack"/><g style="--k:#b78ceb;--s:#8859c4"><use href="#plug"/></g></g><g transform="translate(820 92)"><use href="#jack"/></g>
+    <use href="#lit" x="140" y="50"/><use href="#lit" x="370" y="50"/><use href="#lit" x="600" y="50"/><use href="#dark" x="820" y="50"/>
+    <g opacity=".18"><ellipse cx="146" cy="380" rx="66" ry="7"/><ellipse cx="376" cy="380" rx="66" ry="7"/><ellipse cx="606" cy="380" rx="66" ry="7"/><ellipse cx="826" cy="380" rx="60" ry="7"/></g>
+    <path d="M90 262h100a14 14 0 0 1 14 14v88a14 14 0 0 1-14 14H90a14 14 0 0 1-14-14v-88a14 14 0 0 1 14-14z" fill="#f2482e"/><path d="M178 262h12a14 14 0 0 1 14 14v88a14 14 0 0 1-14 14h-22q14-50 10-116z" fill="#c02a1c"/><use href="#eyes" x="138" y="306"/>
+    <circle cx="370" cy="320" r="59" fill="#3b92cb"/><path d="M401 370A59 59 0 1 1 404 272Q430 324 401 370z" fill="#6fc3f2"/><use href="#eyes" x="366" y="308"/>
+    <path d="M600 254l62 124H538z" fill="#8859c4"/><path d="M600 254l40 124H538z" fill="#b78ceb"/><use href="#eyes" x="597" y="334"/>
+    <path d="M766 318a54 54 0 0 1 108 0v60H766z" fill="#ff9db8"/><path d="M846 268q28 14 28 50v60h-24q6-60-4-110z" fill="#de6a8e"/><path d="M786 326q12 9 24 0M824 326q12 9 24 0" stroke="#2a0f1c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  </svg>
+</template>
+
+<template id="command" data-name="Command · tabs above a dark block, copied and not" data-w="560">
+  <style>
+    :host { display: block; background: #ffb3c4; color: var(--taste-ink); font: 700 17px/1.45 var(--taste-sans); }
+    .w { padding: 28px 30px 32px; display: grid; gap: 12px; } button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    .tabs { display: flex; gap: 20px; } .tabs button { padding: 8px 0 7px; border-bottom: 4px solid transparent; } .tabs [aria-selected=true] { border-color: currentColor; }
+    .cmd { display: flex; background: var(--taste-ink); color: #ffe3ea; border-radius: var(--taste-radius); overflow: hidden; }
+    code { flex: 1; padding: 16px 18px; font: 500 15px/1.5 ui-monospace, Menlo, monospace; }
+    .copy { width: 58px; display: grid; place-items: center; transition: background .15s; } .copy:hover { background: rgb(255 255 255 / .1); } .copy:active svg { transform: scale(.82); }
+    svg { width: 24px; fill: none; stroke: #ffd152; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; transition: transform .15s; }
+    :focus-visible { outline: 3px solid var(--taste-ink); outline-offset: 2px; } .cmd :focus-visible { outline-color: #ffd152; outline-offset: -5px; }
+    @media (prefers-reduced-motion: reduce) { .copy, svg { transition: none; } }
+  </style>
+  <div class="w">
+    <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Laptop</button><button role="tab" aria-selected="false">Server</button><button role="tab" aria-selected="false">Phone</button></div>
+    <div class="cmd"><code>crabwire connect muse</code><button class="copy" aria-label="Copy"><svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg></button></div>
+    <div class="cmd"><code>crabwire connect claude</code><button class="copy" aria-label="Copied"><svg viewBox="0 0 24 24"><path d="M5 13l5 5L20 7"/></svg></button></div>
+  </div>
+</template>
+
+<template id="buttons" data-name="Button · filled, rest, hover, press, focus" data-w="560">
+  <style>
+    :host { display: block; background: #cdb0f5; color: var(--taste-ink); font: 700 17px/1.15 var(--taste-sans); }
+    .w { padding: 30px; display: grid; grid-template-columns: repeat(4, auto); gap: 14px; justify-content: start; }
+    button { min-height: 44px; padding: 7px 18px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: rgb(42 15 28 / .12); cursor: pointer; transition: scale .15s var(--taste-ease), background-color .2s; }
+    button:hover, .h { background: rgb(42 15 28 / .2); } button:active, .p { scale: .97; background: rgb(42 15 28 / .26); }
+    .m { background: var(--taste-ink); color: #fff; } .m:hover, .m.h, .m.p { background: #4a2436; } button:focus-visible, .f { outline: 3px solid var(--taste-ink); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="w"><button class="m">Connect</button><button class="m h">Connect</button><button class="m p">Connect</button><button class="m f">Connect</button><button>Rename</button><button class="h">Rename</button><button class="p">Rename</button><button class="f">Rename</button></div>
+</template>
+
+<template id="talk" data-name="Bubble · who says what, by fill" data-w="480">
+  <style>
+    :host { display: block; background: #14664f; font: 700 20px/1.3 var(--taste-sans); color: var(--taste-ink); }
+    .w { padding: 32px 34px; display: grid; gap: 12px; } p { margin: 0; padding: 11px 18px 12px; border-radius: 16px; justify-self: start; background: #fff; }
+    .me { justify-self: end; background: #1873c9; color: #fff; border-bottom-right-radius: 3px; } .it { border-bottom-left-radius: 3px; }
+    .tag { background: #ffd152; border-radius: 4px; rotate: -4deg; box-shadow: 4px 5px 0 rgb(0 0 0 / .2); }
+  </style>
+  <div class="w"><p class="me">Anyone near a bakery?</p><p class="it">Muse is. Two loaves?</p><p class="me">Three.</p><p class="tag">Done, 8:10.</p></div>
+</template>
+
+<template id="motion" data-name="Motion · plug in, overshoot, light up" data-w="360" data-h="300">
+  <style>
+    :host { display: block; height: 100%; background: #ffd152; font: 700 15px/1 var(--taste-sans); color: var(--taste-ink); }
+    svg { display: block; width: 100%; height: 100%; }
+    button { position: absolute; right: 14px; bottom: 14px; border: 0; border-radius: 10px; padding: 9px 13px; font: inherit; color: #fff; background: var(--taste-ink); cursor: pointer; }
+    button:focus-visible { outline: 3px solid var(--taste-ink); outline-offset: 3px; }
+    .cord { animation: in 3.6s infinite var(--taste-bounce); } .lit { transform-origin: 180px 44px; animation: on 3.6s infinite var(--taste-bounce); }
+    .stop .cord, .stop .lit { animation-play-state: paused; }
+    @keyframes in { 0% { transform: translateY(46px); } 11%, 88% { transform: none; } 95%, 100% { transform: translateY(46px); } }
+    @keyframes on { 0%, 9% { opacity: 0; scale: .4; } 18%, 86% { opacity: 1; scale: 1; } 90%, 100% { opacity: 0; scale: 1; } }
+    @media (prefers-reduced-motion: reduce) { .cord, .lit { animation: none; } button { display: none; } }
+  </style>
+  <svg viewBox="0 0 360 300" aria-hidden="true"><path d="M0 14h360v112H0z" fill="#14664f"/><path d="M0 14h360v10H0z" fill="#46af8e"/><path d="M0 112h360v14H0z" fill="#0b4536"/>
+    <circle cx="180" cy="44" r="12" fill="#f5bf45"/><circle cx="180" cy="44" r="8.5" fill="#7a3a2e"/><g class="lit"><circle cx="180" cy="44" r="25" fill="#fff0a8" opacity=".25"/><circle cx="180" cy="44" r="17" fill="#fff0a8" opacity=".4"/><circle cx="180" cy="44" r="8.5" fill="#fff0a8"/></g>
+    <circle cx="180" cy="86" r="25" fill="#b67a1b"/><circle cx="177" cy="83" r="22" fill="#f5bf45"/><circle cx="180" cy="86" r="12.5" fill="#2a0f1c"/>
+    <g class="cord"><path d="M180 146V340" stroke="#c02a1c" stroke-width="14"/><path d="M182 146V340" stroke="#f2482e" stroke-width="9"/><path d="M167 100h26v30l-6 16h-14l-6-16z" fill="#c02a1c"/><path d="M178 100h15v28h-15z" fill="#f2482e"/><path d="M170 82h20v18h-20z" fill="#b67a1b"/><path d="M178 82h12v18h-12z" fill="#f5bf45"/></g></svg>
+  <button type="button">Pause</button>
+</template>
+<script>
+  taste.setup('motion', (root) => {
+    const button = root.querySelector('button'), svg = root.querySelector('svg');
+    button.onclick = () => { button.textContent = svg.classList.toggle('stop') ? 'Play' : 'Pause'; };
+  });
+</script>
+
+<template id="application" data-name="Application · a project in the dashboard" data-w="390">
+  <style>
+    :host { display: block; background: #fff; color: var(--taste-ink); font: 500 17px/1.4 var(--taste-sans); }
+    header { background: #ff9a5a; border-bottom: 12px solid #e67634; padding: 26px 20px 0; } h2, h3 { font-family: var(--taste-display); font-weight: 900; margin: 0; line-height: .95; letter-spacing: -.01em; }
+    h2 { font-size: 46px; } nav { display: flex; gap: 22px; margin-top: 18px; font-weight: 700; } nav a { padding: 8px 0 7px; border-bottom: 4px solid transparent; color: inherit; text-decoration: none; } nav [aria-current] { border-color: currentColor; }
+    section { padding: 24px 20px 28px; display: grid; gap: 12px; } h3 { font-size: 27px; }
+    ul { list-style: none; margin: 0; padding: 6px; border-radius: 18px; background: #ffe9dc; } li { display: flex; justify-content: space-between; padding: 11px 12px; font-weight: 700; } time { font-weight: 500; }
+    a:focus-visible { outline: 3px solid var(--taste-ink); outline-offset: 2px; }
+  </style>
+  <header><h2>Garden shed</h2><nav><a href="#" aria-current="page">Board</a><a href="#">Modes</a></nav></header>
+  <section><h3>Memory</h3><ul><li>Paint is RAL 6005<time>2h</time></li><li>Mia has the drill<time>1d</time></li><li>Skip on Thursday<time>3d</time></li></ul></section>
+</template>
+</body>
+</html>
