@@ -642,7 +642,9 @@ names are offered by `connect`.
 
 The actor is the owner when the sender's numeric id is in the effective `owner_ids` and the sender is not a bot. Each text
 part has its own author: title and parent body belong to the item's author, `body` to the comment or review author, `title`
-of a check to nobody.
+of a check to nobody. For action `edited`, the parts named in `changes` count as the owner's only if the owner is both the
+author and the sender; if the sender is somebody else, the sender is their author. Later events do not say who edited a text,
+so there the original author counts again.
 
 - Envelope trust is `owner` only if the actor and every present part's author are the owner. If actor and authors differ
   either way, trust is `external` and the subject's sender reads `Mixed authors`.

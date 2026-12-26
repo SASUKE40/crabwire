@@ -125,6 +125,11 @@ pub struct Event {
     pub title_author: Option<Author>,
     pub body_author: Option<Author>,
     pub parent_author: Option<Author>,
+    /// The sender changed the title or `body` with this event, so its author alone no longer answers for the words.
+    #[serde(default)]
+    pub title_edited: bool,
+    #[serde(default)]
+    pub body_edited: bool,
     pub pull_request: bool,
     /// Review comment that an answer belongs under.
     pub review_comment: Option<i64>,
@@ -222,6 +227,9 @@ impl Event {
             self.body_author = parent.as_ref().map(|_| author);
             self.body = parent;
         }
+
+        let edited = |part: &str| self.action.as_deref() == Some("edited") && !p["changes"][part].is_null();
+        (self.title_edited, self.body_edited) = (edited("title"), edited("body"));
 
         let remark_id = config::id(&remark["id"]);
         if matches!(self.event.as_str(), "pull_request_review_comment" | "pull_request_review_thread") {

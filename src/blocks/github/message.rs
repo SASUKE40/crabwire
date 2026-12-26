@@ -40,10 +40,10 @@ impl Message {
         let repo = place.repo.as_str();
         let located = format!("GitHub {repo}");
         let texts = [
-            ("title", &ev.title, ev.title_author),
-            ("body", &ev.body, ev.body_author),
-            ("issue_body", &ev.issue_body, ev.parent_author),
-            ("pull_request_body", &ev.pull_request_body, ev.parent_author),
+            ("title", &ev.title, ev.title_author, ev.title_edited),
+            ("body", &ev.body, ev.body_author, ev.body_edited),
+            ("issue_body", &ev.issue_body, ev.parent_author, false),
+            ("pull_request_body", &ev.pull_request_body, ev.parent_author, false),
         ];
 
         let by_owner = is_owner(&ev.sender);
@@ -52,8 +52,10 @@ impl Message {
             text::frame(Trust::External, "", &sender_id(author), &located, "", text)
         };
         let mut parts = vec![("metadata", framed(Some(ev.sender), &metadata(ev).to_string()))];
-        for (key, value, author) in texts {
+        for (key, value, author, edited) in texts {
             let Some(value) = value else { continue };
+            // An edited text is the owner's only if the owner both wrote and edited it.
+            let author = if edited && !by_owner { Some(ev.sender) } else { author };
             let owned = author.as_ref().is_some_and(is_owner);
             all &= owned;
             any |= owned;
