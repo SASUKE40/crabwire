@@ -1,6 +1,7 @@
 // Start, navigation and the frame around every page.
 
 import { get, getSession, watch } from "./api.js";
+import { crab } from "./crab.js";
 import { h, patch } from "./dom.js";
 import { start, t } from "./i18n.js";
 import { icon } from "./icons.js";
@@ -200,7 +201,7 @@ function drawRail() {
   patch(rail, [
     slider(),
     h("a", { class: "mark", href: "/", "aria-label": "crabwire", key: "mark" },
-      h("img", { src: "/assets/crabwire.svg", alt: "", width: 48, height: 39 })),
+      crab(48, 39)),
     SECTIONS.map(item),
     h("button", { type: "button", class: "jump", key: "jump", onclick: openMenu, "aria-keyshortcuts": "Meta+K Control+K" },
       icon("search"), h("span", {}, t("jump")), h("kbd", {}, /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K")),

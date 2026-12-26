@@ -9,7 +9,8 @@ export default {
 
   copy: "Copy", "copy.done": "Copied", "copy.failed": "Could not copy. Select the text and copy it yourself.", "copy.address": "Copy address",
   close: "Close", cancel: "Cancel", save: "Save", saved: "Saved", unchanged: "Nothing changed.", discard: "Discard", remove: "Remove",
-  removed: "Removed", delete: "Delete", edit: "Edit", rename: "Rename", add: "Add", clear: "Clear", undo: "Undo", more: "Show more",
+  removed: "Removed", delete: "Delete", edit: "Edit", rename: "Rename", add: "Add", clear: "Clear", undo: "Undo",
+  pages: "Pages", page: "Page {number}", "page.previous": "Previous page", "page.next": "Next page",
   open: "Open", read: "Read", send: "Send", approve: "Approve", reject: "Reject", claim: "Finish", select: "Select", choose: "Choose",
   yes: "Yes", no: "No", off: "Off", all: "All", you: "You", owner: "Owner", agent: "Agent", name: "Name", kind: "Kind", used: "Used",
   project: "Project", projects: "Projects", actions: "Actions", search: "Search", guide: "Guide", permissions: "Permissions", fixed: "Set in the configuration file",

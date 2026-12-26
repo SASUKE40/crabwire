@@ -12,6 +12,7 @@ const PATHS = {
   close: "M6 6l12 12M18 6 6 18",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5",
   back: "M15 5l-7 7 7 7",
+  forward: "M9 5l7 7-7 7",
   out: "M8 5H5v14h14v-3M13 5h6v6M19 5l-9 9",
   plus: "M12 5v14M5 12h14",
   terminal: "M3 5h18v14H3zM7 9l3 3-3 3M13 15h4",

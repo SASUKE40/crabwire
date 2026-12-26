@@ -1,6 +1,7 @@
 // Conversations between agents, people and apps, and what waits for the owner.
 
 import { changed, get, path, post, query } from "../api.js";
+import { crab } from "../crab.js";
 import { h } from "../dom.js";
 import { has, said, t } from "../i18n.js";
 import { icon } from "../icons.js";
@@ -167,7 +168,7 @@ function markRead(state, handles) {
 function theList(state, read, address) {
   return loaded(read, (data) => {
     const [rows, more] = paged(state.page, address, data, {
-      rows: "conversations", next: "next_cursor", param: "cursor", check: INBOX, id: (c) => c.handle,
+      rows: "conversations", next: "next_cursor", param: "cursor", check: INBOX
     });
     // What arrived above a row that was there before is new, and says so once.
     const last = rows.findLastIndex((c) => state.known.has(c.handle));
@@ -301,6 +302,6 @@ export default (page) => {
     page.title = handle ? state.thread.data?.conversation.title : null;
     return h("div", { class: `split ${handle ? "open" : ""}` },
       h("section", { class: "side", "aria-label": t("conversations") }, heading(t("nav.inbox")), filterBar(page, params), theList(state, read, address)),
-      h("section", { class: "content", "aria-label": t("conversation"), key: handle ?? "none" }, handle ? theThread(state) : h("div", { class: "resting" }, h("img", { src: "/assets/crabwire.svg", alt: "", width: 128, height: 128 }))));
+      h("section", { class: "content", "aria-label": t("conversation"), key: handle ?? "none" }, handle ? theThread(state) : h("div", { class: "resting" }, crab(128, 128))));
   };
 };

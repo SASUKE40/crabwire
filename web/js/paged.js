@@ -1,32 +1,51 @@
-// Lists that grow page by page. What was loaded stays while the console is open, so that coming back finds it again.
+// Lists in pages. Where somebody was stays while the console is open, so that coming back finds it again.
 
 import { get } from "./api.js";
+import { h } from "./dom.js";
 import { t } from "./i18n.js";
-import { button } from "./ui.js";
+import { icon } from "./icons.js";
+import { run } from "./ui.js";
 
-const further = new Map();
+/** By address: where each page known so far starts, the page that is shown, and its rows when it is not the first. */
+const places = new Map();
 
-/** The rows of a list so far and, when there are more, the button that loads them. `first` is the live first page. */
-export function paged(page, address, first, { rows, next, param, check, id }) {
-  const more = further.get(address);
-  const seen = new Set(first[rows].map(id));
-  const all = [...first[rows], ...(more?.items ?? []).filter((row) => !seen.has(id(row)))];
-  const from = more ? more.next : first[next];
-  const load = async () => {
+/** The numbers to offer: all of a few, else the first, the ones around the current and the last, with gaps. */
+const offered = (at, count) => [...Array(count).keys()].filter((i) => count <= 5 || i === 0 || i === at || i === at + 1 || i === count - 1);
+
+/** The rows of the page that is shown and, when there are several, the way to the others. `first` is the live first page. */
+export function paged(page, address, first, { rows, next, param, check }) {
+  const place = places.get(address) ?? { starts: [null], at: 0 };
+  const { at, starts } = place;
+  const shown = at ? place.items : first[rows];
+  const further = at ? place.next : first[next];
+  const known = further !== null && further !== undefined;
+  const count = known ? Math.max(starts.length, at + 2) : at + 1;
+
+  const open = async (to) => {
+    const start = to === at + 1 ? further : starts[to];
     const mark = address.includes("?") ? "&" : "?";
-    const got = await get(`${address}${mark}${param}=${encodeURIComponent(from)}`, { shape: check });
-    // The first page moves on as rows arrive, so its rows are kept too.
-    further.set(address, { items: [...all, ...got[rows]], next: got[next] });
+    const got = to ? await get(`${address}${mark}${param}=${encodeURIComponent(start)}`, { shape: check }) : null;
+    // Rows that arrive move the pages: what followed the page that is opened may start elsewhere now.
+    places.set(address, { at: to, starts: [...starts.slice(0, to), start, ...starts.slice(to + 1)], items: got?.[rows], next: got?.[next] });
     page.redraw();
+    document.querySelector(".side")?.scrollTo(0, 0);
+    scrollTo(0, 0);
   };
-  const known = from !== null && from !== undefined;
-  return [all, known && button(t("more"), load, { key: "next", kind: "quiet" })];
+  const step = (to, name, sign) => h("button", { type: "button", class: "ghost", key: name, "aria-label": t(name), title: t(name),
+    disabled: to < 0 || to >= count, onclick: (event) => run(event.currentTarget, () => open(to)) }, icon(sign));
+  const numbers = offered(at, count).flatMap((i, n, all) => [
+    n > 0 && all[n - 1] < i - 1 && h("span", { key: `gap${i}`, "aria-hidden": "true" }, "…"),
+    h("button", { type: "button", class: "ghost", key: i, "aria-label": t("page", { number: i + 1 }), "aria-current": i === at ? "page" : null,
+      onclick: (event) => i !== at && run(event.currentTarget, () => open(i)) }, String(i + 1)),
+  ]);
+  return [shown, count > 1 && h("nav", { class: "pages", key: "pages", "aria-label": t("pages") },
+    step(at - 1, "page.previous", "back"), numbers, step(at + 1, "page.next", "forward"))];
 }
 
-/** Changes rows that only a further page holds. */
+/** Changes rows of a page that is not the live one. */
 export function amend(prefix, change) {
-  for (const [address, { items }] of further) if (address.startsWith(prefix)) items.forEach(change);
+  for (const [address, { items }] of places) if (address.startsWith(prefix)) items?.forEach(change);
 }
 export function forget(prefix) {
-  for (const address of [...further.keys()]) if (address.startsWith(prefix)) further.delete(address);
+  for (const address of [...places.keys()]) if (address.startsWith(prefix)) places.delete(address);
 }

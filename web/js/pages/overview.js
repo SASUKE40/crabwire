@@ -1,5 +1,6 @@
 // The switchboard at a glance: the instance, who is connected, and the projects.
 
+import { crab } from "../crab.js";
 import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
 import { lines } from "../lines.js";
@@ -30,7 +31,7 @@ export default (page) => {
     const online = runtime && lamp(runtime.online ? "on" : "fault", runtime.online ? t("runtime.on") : t("runtime.off"), { words: true });
     return [
       heading(t("nav.overview"), online, [runtime?.mcp_url && code(runtime.mcp_url, t("copy.address")),
-        h("img", { class: "keeper", src: "/assets/crabwire.svg", alt: "", width: 148, height: 120 })]),
+        crab(148, 122, "keeper")]),
       loaded([board, agents], ({ projects }, data) => {
         const connected = all(data);
         return [

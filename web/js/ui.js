@@ -1,5 +1,6 @@
 // Shared pieces of every page.
 
+import { crab } from "./crab.js";
 import { h, nodes, patch } from "./dom.js";
 import { ago, date, fullDate, has, t } from "./i18n.js";
 import { icon } from "./icons.js";
@@ -314,7 +315,7 @@ export const facts = (pairs) => {
 };
 
 export const empty = (title, ...actions) =>
-  h("div", { class: "empty" }, h("img", { src: "/assets/crabwire.svg", alt: "", width: 128, height: 128 }),
+  h("div", { class: "empty" }, crab(128, 128),
     h("p", {}, title), actions);
 
 /** Rows with named columns. `rows` are `{key, href?, cells}`; phones show each row as a small card. */
@@ -322,9 +323,10 @@ export function table(columns, rows) {
   return h("table", {}, h("thead", {}, h("tr", {}, columns.map((c) => h("th", { scope: "col" }, c || h("span", { class: "sr" }, t("actions")))))),
     h("tbody", {}, rows.map((row) => h("tr", { key: row.key, class: row.class },
       row.cells.map((cell, i) => {
-        const inside = nodes([cell]);
+        const named = cell?.class && "inside" in cell;
+        const inside = nodes([named ? cell.inside : cell]);
         const label = i > 0 && inside.length > 0 && columns[i];
-        return h("td", { "data-label": label || null }, row.href && i === 0 ? h("a", { class: "row-link", href: row.href }, inside) : inside);
+        return h("td", { class: named ? cell.class : null, "data-label": label || null }, row.href && i === 0 ? h("a", { class: "row-link", href: row.href }, inside) : inside);
       })))));
 }
 

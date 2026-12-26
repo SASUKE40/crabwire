@@ -2,6 +2,7 @@
 
 import { changed, del, path, post, query } from "../api.js";
 import { backup } from "../backup.js";
+import { crab } from "../crab.js";
 import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
 import { icon } from "../icons.js";
@@ -142,7 +143,7 @@ function theList(page, scope, id) {
       h("div", { class: "searchbar" }, icon("search"),
         input("q", { type: "search", "aria-label": t("search"), placeholder: t("search"), maxlength: 500, value: q, oninput: search }))),
     loaded(listed, (data) => {
-      const [items, more] = paged(page, address, data, { rows: "items", next: "next_offset", param: "offset", check: LIST, id: (note) => note.id });
+      const [items, more] = paged(page, address, data, { rows: "items", next: "next_offset", param: "offset", check: LIST });
       return [items.length ? h("ul", { class: "mail notes" }, items.map((note) => h("li", { key: note.id },
         h("a", { href: query("/memory", { scope, id: note.id, q }), "aria-current": String(note.id) === id ? "page" : null },
           h("b", { class: "title" }, note.title || note.key || note.path), time(note.updated_at),
@@ -168,6 +169,6 @@ export default (page) => {
       h("section", { class: "side", "aria-label": t("notes") }, top, theList(page, scope, id),
         sync.data && toggle(t("memory.sync"), sync.data.sync, (on) => save(post("/api/memory/settings", { sync: on }), t("saved"), "/api/memory/settings"))),
       h("section", { class: "content", key: id ?? "none", "aria-label": t("note") }, id ? theNote(page, state, id)
-        : h("div", { class: "resting" }, h("img", { src: "/assets/crabwire.svg", alt: "", width: 128, height: 128 }))));
+        : h("div", { class: "resting" }, crab(128, 128))));
   };
 };
