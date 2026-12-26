@@ -26,7 +26,7 @@ const FILES: &[(&str, &[u8])] = embed![
     "fonts/display.woff2" "fonts/text-ext.woff2" "fonts/text.woff2"
     "icons/apple-touch-icon.png" "icons/crabwire-512.png" "icons/crabwire.svg" "icons/favicon.ico" "icons/site.webmanifest"
     "js/api.js" "js/app.js" "js/backup.js" "js/board.js" "js/dom.js" "js/i18n.js" "js/icons.js" "js/identity.js" "js/links.js"
-    "js/modes.js" "js/paged.js"
+    "js/markdown.js" "js/modes.js" "js/paged.js"
     "js/pages/about.js" "js/pages/agent.js" "js/pages/agents.js" "js/pages/audit.js" "js/pages/connection.js"
     "js/pages/inbox.js" "js/pages/memory.js" "js/pages/overview.js" "js/pages/project.js" "js/pages/settings.js"
     "js/pages/tokens.js"

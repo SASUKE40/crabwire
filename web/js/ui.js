@@ -309,9 +309,3 @@ export async function save(write, done, ...prefixes) {
   if (done) toast(done);
   return answer;
 }
-
-/** Text with its web addresses made into links. */
-export function linked(text) {
-  return text.split(/(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/).map((part, i) =>
-    i % 2 ? h("a", { href: part, target: "_blank", rel: "noopener noreferrer" }, part) : part);
-}

@@ -5,9 +5,10 @@ import { backup } from "../backup.js";
 import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
 import { icon } from "../icons.js";
+import { markdown } from "../markdown.js";
 import { any, bool, dict, list, maybe, num, shape, str } from "../shape.js";
 import {
-  button, confirm, empty, facts, field, form, formDialog, heading, input, linked, loaded, notFound, save, select, tabs, time, toggle,
+  button, confirm, empty, facts, field, form, formDialog, heading, input, loaded, notFound, save, select, tabs, time, toggle,
 } from "../ui.js";
 import { forget, paged } from "../paged.js";
 import { PROJECTS } from "./tokens.js";
@@ -110,7 +111,7 @@ function theNote(page, state, id) {
         button(t("rename"), () => rename(page, note)), button(t("note.move"), () => move(page, note)),
         note.scope !== "general" && button(t("note.promote"), () => promote(page, note)),
         button(t("delete"), () => remove(page, note), { kind: "danger" })),
-      h("div", { class: "text note" }, linked(note.body)),
+      h("div", { class: "text note" }, markdown(note.body)),
       note.tags?.length > 0 && h("div", { class: "chips" }, note.tags.map((tag) => h("span", { class: "chip" }, tag))),
       facts([[t("note.writer"), writerOf(note)], [t("note.author"), note.created_by], [t("note.source"), note.sync_source], [t("note.updated"), time(note.updated_at)]]),
       note.history?.length > 0 && h("details", {}, h("summary", {}, t("history")), h("ul", { class: "rows" }, note.history.map((r, i) =>

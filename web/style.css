@@ -343,6 +343,34 @@ tr.edited td:first-child { box-shadow: -12px 0 0 var(--tint); border-radius: 10p
 .message time { color: var(--soft); font-size: 15px; margin-left: auto; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; line-height: 1.45; }
 .text a { color: var(--link); }
+.text > * + *, .text blockquote > * + * { margin-top: 10px; }
+.text li > * + *, .text .task > div > * + * { margin-top: 4px; }
+.text :is(h3, h4, h5, h6) { font: 800 20px/1.2 var(--text); letter-spacing: 0; }
+.text h3 { font-size: 25px; }
+.text h4 { font-size: 22px; }
+.text > * + :is(h3, h4, h5, h6) { margin-top: 18px; }
+.text :is(ul, ol) { display: grid; gap: 4px; padding-left: 1.3em; white-space: normal; }
+.text ul { list-style: disc; }
+.text ol { list-style: decimal; padding-left: 1.7em; }
+.text li p { white-space: pre-wrap; }
+.text .task { display: grid; grid-template-columns: auto 1fr; gap: 9px; margin-left: -1.3em; }
+.text .task > div { margin-top: 0; }
+.text .task input { margin-top: 4px; accent-color: currentColor; }
+.text blockquote { padding-left: 13px; border-left: 3px solid currentColor; opacity: .82; }
+.text code { padding: 1px 5px; border-radius: 5px; background: rgb(128 90 110 / .2); font-size: .82em; }
+.text pre { padding: 11px 13px; border-radius: 9px; background: rgb(128 90 110 / .2); line-height: 1.5; }
+.text pre code { padding: 0; background: none; font-size: 14px; }
+.text hr { border: 0; border-top: 2px solid currentColor; opacity: .25; }
+.text small { color: inherit; opacity: .75; }
+.text .scroll { overflow-x: auto; white-space: normal; }
+/* A table in a text stays one on narrow screens too. */
+.text table { display: table; width: auto; }
+.text thead { display: table-header-group; }
+.text tbody { display: table-row-group; }
+.text tr { display: table-row; }
+.text :is(th, td) { display: table-cell; padding: 5px 18px 5px 0; border-top: 1px solid rgb(128 90 110 / .35); overflow-wrap: normal; }
+.text th { border: 0; }
+.text th { color: inherit; font-weight: 700; }
 .message .text { padding: 11px 16px 12px; border-radius: 4px 16px 16px; background: var(--tint); }
 .message.owner .text { background: var(--ink); color: var(--paper); }
 .message.owner .text a { color: inherit; }

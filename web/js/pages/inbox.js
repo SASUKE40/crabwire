@@ -4,9 +4,10 @@ import { changed, get, path, post, query } from "../api.js";
 import { h } from "../dom.js";
 import { has, said, t } from "../i18n.js";
 import { icon } from "../icons.js";
+import { markdown } from "../markdown.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  avatar, button, choice, colour, empty, errorText, failure, field, heading, input, linked, loaded, notFound, platformName,
+  avatar, button, choice, colour, empty, errorText, failure, field, heading, input, loaded, notFound, platformName,
   project, save, select, time, toast,
 } from "../ui.js";
 import { conversationHref } from "../links.js";
@@ -222,7 +223,7 @@ const message = (item) => {
     h("div", {}, h("header", {}, h("b", {}, nameOf(from)),
       item.kind && !["message", "reply"].includes(item.kind) && h("span", { class: "chip" }, t(`item.${item.kind}`)),
       item.count > 1 && h("span", { class: "chip" }, t("item.count", { count: item.count })), time(item.at)),
-    item.text ? h("div", { class: "text" }, linked(item.text)) : item.status && h("p", { class: "soft" }, t(`status.${item.status}`)),
+    item.text ? h("div", { class: "text" }, markdown(item.text)) : item.status && h("p", { class: "soft" }, t(`status.${item.status}`)),
     provenance(item, from)));
 };
 
