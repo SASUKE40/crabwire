@@ -54,6 +54,7 @@ Default is 1 MiB (1,048,576 bytes). Exceptions:
 | Path | Limit |
 | --- | --- |
 | `/mcp`, `/mcp/*`, `/companion/results` | 16 MiB |
+| `POST /github/webhook` | 25 MiB, GitHub's own maximum; at most four bodies over 1 MiB or of unknown length are read at once, each within 10 s |
 | `/companion/update-status`, `/auth/setup` | 1024 bytes |
 | `/companion/emit` | 16 KiB + 256 bytes; a larger limit applies when the query is exactly the memory-sync event kind |
 | `POST /api/memory/import` | memory archive maximum + 64 KiB |

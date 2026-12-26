@@ -322,6 +322,8 @@ const MIB: u64 = 1024 * KIB;
 fn body_limit(method: &Method, uri: &Uri) -> u64 {
     match uri.path() {
         "/companion/results" => 16 * MIB,
+        // The largest payload that GitHub sends.
+        "/github/webhook" if method == Method::POST => 25 * MIB,
         "/companion/update-status" | "/auth/setup" => KIB,
         "/companion/emit" if uri.query() == Some("kind=memory.sync") => 128 * KIB + 256,
         "/companion/emit" => 16 * KIB + 256,

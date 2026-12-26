@@ -14,7 +14,14 @@ use crate::{
     types::*,
     util,
 };
-use axum::{Router, body::Bytes, extract::State as Shared, http::HeaderMap, response::Response, routing::post};
+use axum::{
+    Router,
+    body::{Body, Bytes},
+    extract::State as Shared,
+    http::{HeaderMap, header::CONTENT_LENGTH},
+    response::Response,
+    routing::post,
+};
 use event::Event;
 use ledger::Accepted;
 pub use ledger::rename_agent;
@@ -24,6 +31,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+use tokio::sync::Semaphore;
 
 mod api;
 mod config;
@@ -36,6 +44,25 @@ mod status;
 #[cfg(test)]
 mod tests;
 mod tools;
+
+/// Larger deliveries are read a few at a time: the signature can be checked only once the whole body is in memory.
+const LARGE: u64 = 1024 * 1024;
+static LARGE_READS: Semaphore = Semaphore::const_new(4);
+/// GitHub gives up on a delivery after this time as well.
+const READ_TIME: Duration = Duration::from_secs(10);
+
+/// The server stops a body at the limit of this path.
+async fn read_delivery(headers: &HeaderMap, body: Body) -> std::result::Result<Bytes, (u16, &'static str)> {
+    let size = headers.get(CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+    let read = async {
+        let _permit = match size {
+            Some(size) if size <= LARGE => None,
+            _ => Some(LARGE_READS.try_acquire().map_err(|_| (503, "too many large deliveries at once"))?),
+        };
+        axum::body::to_bytes(body, usize::MAX).await.map_err(|_| (400, "incomplete body"))
+    };
+    tokio::time::timeout(READ_TIME, read).await.unwrap_or(Err((408, "the body took too long")))
+}
 
 /// Tables of this module; idempotent.
 pub const SCHEMA: &str = "
@@ -248,8 +275,16 @@ impl Block for Github {
 
     fn routes(&self) -> Option<Router<SharedApp>> {
         let hub = self.hub.clone();
-        let handler = async move |Shared(app): Shared<SharedApp>, headers: HeaderMap, body: Bytes| {
-            hub.receive(&app, &headers, &body)
+        let handler = async move |Shared(app): Shared<SharedApp>, headers: HeaderMap, body: Body| match read_delivery(
+            &headers, body,
+        )
+        .await
+        {
+            Ok(body) => hub.receive(&app, &headers, &body),
+            Err((status, why)) => {
+                ledger::count_refused(&app);
+                guard::reply(status, json!({"error": why}))
+            }
         };
         Some(Router::new().route("/github/webhook", post(handler)))
     }

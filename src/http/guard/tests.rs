@@ -70,6 +70,7 @@ fn body_limit_per_path() {
     let limit = |m: Method, p: &'static str| body_limit(&m, &Uri::from_static(p));
     assert_eq!(limit(Method::POST, "/mcp/x"), 16 * MIB);
     assert_eq!(limit(Method::POST, "/mcpx"), MIB);
+    assert_eq!(limit(Method::POST, "/github/webhook"), 25 * MIB);
     assert_eq!(limit(Method::POST, "/companion/emit"), 16 * KIB + 256);
     assert_eq!(limit(Method::POST, "/companion/emit?kind=memory.sync"), 128 * KIB + 256);
     assert_eq!(limit(Method::POST, "/companion/emit?kind=memory.sync&x=1"), 16 * KIB + 256);

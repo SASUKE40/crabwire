@@ -343,6 +343,24 @@ fn message(event: &str, payload: &Value, owners: Value) -> Message {
 use message::Message;
 
 #[tokio::test]
+async fn large_deliveries_are_read_a_few_at_a_time() {
+    let of_length = |n: &str| HeaderMap::from_iter([(CONTENT_LENGTH, n.parse().unwrap())]);
+    let large = "x".repeat(3 << 20);
+    let read = read_delivery(&of_length("3145728"), Body::from(large.clone())).await;
+    assert_eq!(read.unwrap().len(), large.len());
+
+    let all = LARGE_READS.acquire_many(4).await.unwrap();
+    assert_eq!(read_delivery(&of_length("3145728"), Body::from(large)).await.unwrap_err().0, 503);
+    assert_eq!(read_delivery(&HeaderMap::new(), Body::from("{}")).await.unwrap_err().0, 503);
+    assert!(read_delivery(&of_length("2"), Body::from("{}")).await.is_ok());
+    drop(all);
+
+    tokio::time::pause();
+    let stuck = Body::from_stream(futures::stream::pending::<std::io::Result<Bytes>>());
+    assert_eq!(read_delivery(&of_length("9"), stuck).await.unwrap_err().0, 408);
+}
+
+#[tokio::test]
 async fn trust_is_owner_only_when_every_part_is() {
     let own = message("issues", &issue(OWNER, OWNER), json!([OWNER]));
     assert_eq!((own.sender.trust, own.by_owner), (Trust::Owner, true));
@@ -360,6 +378,25 @@ async fn trust_is_owner_only_when_every_part_is() {
     assert_eq!((stranger.sender.name.as_str(), stranger.by_owner), ("Mixed authors", false));
     let nobody = message("issues", &issue(OWNER, OWNER), json!([]));
     assert_eq!((nobody.sender.trust, nobody.sender.name.as_str()), (Trust::External, "User 42"));
+
+    // Somebody else changes the owner's words, or the owner changes those of somebody else.
+    let edit = |sender: i64, author: i64, part: &str| {
+        let mut p = issue(sender, author);
+        (p["action"], p["changes"]) = (json!("edited"), json!({part: {"from": "before"}}));
+        message("issues", &p, json!([OWNER]))
+    };
+    let foreign = edit(7, OWNER, "body");
+    let text = foreign.text("");
+    assert!(text.contains("Body\n[crabwire from github:7") && text.contains("Title\nIt breaks"), "{text}");
+    assert!(edit(7, OWNER, "title").text("").contains("Title\n[crabwire from github:7"));
+    assert!(edit(OWNER, 7, "body").text("").contains("Body\n[crabwire from github:7"));
+    assert_eq!(edit(OWNER, OWNER, "body").sender.trust, Trust::Owner);
+    let mut remark = comment(7, OWNER);
+    (remark["comment"]["user"]["id"], remark["issue"]["user"]["id"]) = (json!(OWNER), json!(OWNER));
+    (remark["action"], remark["changes"]) = (json!("edited"), json!({"body": {"from": "before"}}));
+    let text = message("issue_comment", &remark, json!([OWNER])).text("");
+    assert!(text.contains("Body\n[crabwire from github:7") && text.contains("Issue body\nSteps"), "{text}");
+
     let mut bot = issue(OWNER, 7);
     bot["sender"]["type"] = json!("Bot");
     assert!(!message("issues", &bot, json!([OWNER])).by_owner);
