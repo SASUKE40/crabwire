@@ -183,7 +183,10 @@ details > * + * { margin-top: 8px; }
 /* ---- Names ---- */
 .avatar { flex: none; display: inline-grid; vertical-align: middle; place-items: center; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: var(--c, var(--tint)); color: var(--ct, inherit); font: 900 19px/1 var(--display); }
 .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.avatar.logo { outline: 1px solid light-dark(rgb(42 15 28 / .16), transparent); outline-offset: -1px; }
+.avatar.logo { outline: 1px solid light-dark(rgb(42 15 28 / .16), rgb(255 255 255 / .24)); outline-offset: -1px; }
+.avatar.symbol { background: var(--tint); }
+.avatar.symbol .icon { width: 21px; height: 21px; }
+summary .avatar { margin: 0 9px 0 5px; }
 .avatar.external { border-radius: 9px; }
 .avatar.owner { background: var(--ink); color: var(--paper); }
 .avatar.system { background: var(--rail); color: var(--brass); }

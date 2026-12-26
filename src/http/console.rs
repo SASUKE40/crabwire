@@ -21,8 +21,17 @@ macro_rules! embed {
 
 /// Everything in `web/` except the shell and the font licence.
 const FILES: &[(&str, &[u8])] = embed![
-    "agents/chatgpt.webp" "agents/claude.webp" "agents/cue.webp" "agents/cursor.webp" "agents/dots.webp" "agents/duet.webp"
-    "agents/gemini.webp" "agents/grok.webp" "agents/grokbot.webp" "agents/hark.webp" "agents/instinct.webp" "agents/muse.webp"
+    "agents/amp.webp" "agents/antigravity.webp" "agents/bb.webp" "agents/capy.webp" "agents/chatgpt.webp"
+    "agents/claude.webp" "agents/cline.webp" "agents/cloudflare.webp" "agents/cmux.webp" "agents/codex.webp"
+    "agents/conductor.webp" "agents/copilot.webp" "agents/cue.webp" "agents/cursor.webp" "agents/deepseek.webp"
+    "agents/discord.webp" "agents/dots.webp" "agents/duet.webp" "agents/emdash.webp" "agents/empires.webp"
+    "agents/factory.webp" "agents/fx.webp" "agents/gemini.webp" "agents/github.webp" "agents/goose.webp"
+    "agents/grok.webp" "agents/grokbot.webp" "agents/happy.webp" "agents/hark.webp" "agents/herdr.webp"
+    "agents/imessage.webp" "agents/instinct.webp" "agents/kiro.webp" "agents/lark.webp" "agents/maestro.webp"
+    "agents/matrix.webp" "agents/mcp.webp" "agents/muse.webp" "agents/omp.webp" "agents/openclaw.webp"
+    "agents/opencode.webp" "agents/orca.webp" "agents/orchestrator.webp" "agents/paradev.webp" "agents/paseo.webp"
+    "agents/pi.webp" "agents/qwen.webp" "agents/rex.webp" "agents/slack.webp" "agents/squad.webp"
+    "agents/telegram.webp" "agents/traycer.webp" "agents/wechat.webp"
     "fonts/display.woff2" "fonts/text-ext.woff2" "fonts/text.woff2"
     "icons/apple-touch-icon.png" "icons/crabwire-512.png" "icons/crabwire.svg" "icons/favicon.ico" "icons/site.webmanifest"
     "js/api.js" "js/app.js" "js/backup.js" "js/board.js" "js/dom.js" "js/i18n.js" "js/icons.js" "js/identity.js" "js/links.js"

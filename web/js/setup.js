@@ -17,7 +17,11 @@ const FIRST_PARTY = [
   "captain", "gemini", "spark",
 ];
 const SOURCES = [...PLATFORMS, "webhooks", "email", "discourse"];
+/** Entries that are no product. */
+const SYMBOLS = { "coding-agent": "terminal", "agent-tool": "tool", "cloud-session": "cloud", webhook: "hook" };
 const EXAMPLES = /<public_url>|https:\/\/(?:crabwire|hub)\.example\.com/g;
+
+const face = (name) => (SYMBOLS[name] ? h("span", { class: "avatar symbol", "aria-hidden": "true" }, icon(SYMBOLS[name])) : avatar(name));
 
 /** The heading of a prompt. A description starts with a capital here; a one-word name such as "cmux" keeps its form. */
 function titleOf(name, text) {
@@ -40,7 +44,7 @@ export function setup(page, agents) {
       ...known.routines.map((r) => (/grok/.test(r.block) ? "grok-bot" : "claude-project")),
       ...(known.dots.length ? ["dots", "dot"] : []), ...(known.captains.length ? ["captain", "capy"] : []),
     ];
-    const tile = ([name, text]) => h("li", { key: name }, FIRST_PARTY.includes(name) && avatar(name),
+    const tile = ([name, text]) => h("li", { key: name }, face(name),
       copier(fill(text), titleOf(name, text), { wide: true }),
       names.includes(name) && h("span", { class: "tick", title: t("agents.connected") }, icon("check"), h("span", { class: "sr" }, t("agents.connected"))),
       h("button", { type: "button", class: "ghost", "aria-label": `${t("read")}: ${titleOf(name, text)}`, title: t("read"),
@@ -60,7 +64,7 @@ export function setup(page, agents) {
         outside(t("open"), chatgpt.plugins_url),
       ]),
       section(t("setup.coding"), data.coding_agents?.length > 0 && data.coding_agents.map((agent) =>
-        h("details", { key: agent.id }, h("summary", {}, agent.id),
+        h("details", { key: agent.id }, h("summary", {}, face(agent.id), agent.id),
           agent.where && h("small", {}, agent.where), agent.snippet && code(fill(agent.snippet), `${t("copy")}: ${agent.id}`),
           agent.instruction && h("p", {}, agent.instruction)))),
     ];

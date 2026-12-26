@@ -212,15 +212,24 @@ export const project = (slug) =>
 
 const LOCAL_PICTURE = /^\/avatars\/[A-Za-z0-9._-]+(\?v=[A-Za-z0-9._-]+)?$/;
 
+/** Apps whose names are common words or very short: only the whole name counts, so that an agent called "happy-home" has none. */
+const WHOLE = {
+  "agent-of-empires": "empires", bb: "bb", "claude-squad": "squad", conductor: "conductor", droid: "factory", dsh: "deepseek",
+  emdash: "emdash", fx: "fx", happy: "happy", herdr: "herdr", maestro: "maestro", "mcp-client": "mcp", omp: "omp", orca: "orca",
+  orchestrator: "orchestrator", paradev: "paradev", paseo: "paseo", pi: "pi", rex: "rex", traycer: "traycer", slack: "slack",
+  discord: "discord", telegram: "telegram", matrix: "matrix", lark: "lark", wechat: "wechat", imessage: "imessage", github: "github",
+};
 /** Logos in `web/agents`, by how the name of an agent or app starts. The first match counts. */
 const LOGOS = [
   [/^(claude-)?duet\b/, "duet"], [/^claude\b/, "claude"], [/^(gemini|spark)\b/, "gemini"], [/^grok-?bot\b/, "grokbot"],
   [/^grok\b/, "grok"], [/^(chatgpt-)?dots?\b/, "dots"], [/^chatgpt\b/, "chatgpt"], [/^cue\b/, "cue"], [/^cursor\b/, "cursor"],
   [/^hark\b/, "hark"], [/^instinct\b/, "instinct"], [/^muse\b/, "muse"],
+  ...["amp", "antigravity", "capy", "cline", "cloudflare", "cmux", "codex", "copilot", "goose", "kiro", "openclaw", "opencode", "qwen"]
+    .map((name) => [new RegExp(`^${name}\\b`), name]),
 ];
 const logoOf = (name) => {
   const plain = (name ?? "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-  const logo = LOGOS.find(([start]) => start.test(plain))?.[1];
+  const logo = (Object.hasOwn(WHOLE, plain) && WHOLE[plain]) || LOGOS.find(([start]) => start.test(plain))?.[1];
   return logo ? new URL(`../agents/${logo}.webp`, import.meta.url).pathname : null;
 };
 
