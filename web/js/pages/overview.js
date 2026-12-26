@@ -5,7 +5,7 @@ import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
 import { lines } from "../lines.js";
 import { bool, list, maybe, num, shape, str } from "../shape.js";
-import { heading, lamp, loaded } from "../ui.js";
+import { copier, heading, lamp, loaded } from "../ui.js";
 import { AGENTS, all } from "./agents.js";
 import { card } from "./projects.js";
 
@@ -30,7 +30,9 @@ export default (page) => {
     const { runtime } = board.data ?? {};
     const online = runtime && lamp(runtime.online ? "on" : "fault", runtime.online ? t("runtime.on") : t("runtime.off"), { words: true });
     return [
-      heading(t("nav.overview"), online, crab(148, 122, "keeper")),
+      heading(t("nav.overview"), online, [
+        runtime?.mcp_url && h("p", { class: "line" }, h("span", { title: runtime.mcp_url }, runtime.mcp_url), copier(runtime.mcp_url, t("copy.address"))),
+        crab(148, 122, "keeper")]),
       loaded([board, agents], ({ projects }, data) => {
         const connected = all(data);
         return [

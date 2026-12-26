@@ -160,7 +160,7 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .btn:has(> .icon:last-child:not(.icon + .icon)) { padding-right: 14px; }
 :is(.btn, .ghost, .copy, .rail a, .rail button, .choice span, .rows a, .loose a, .mail a, .tiles li, .menu li) { transition: scale var(--quick) var(--out), background-color .2s; }
 .btn:active { scale: .97; transition-duration: 80ms, .12s; }
-:is(.ghost, .code .copy, .rows .copy):active { scale: .92; transition-duration: 80ms, .12s; }
+:is(.ghost, .code .copy, .rows .copy, .line .copy):active { scale: .92; transition-duration: 80ms, .12s; }
 .btn.main { background: var(--ink); color: var(--paper); }
 .btn.danger, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet) { background: color-mix(in srgb, currentColor 13%, transparent); }
 .btn.danger { color: var(--bad); }
@@ -266,6 +266,9 @@ a.project:hover { text-decoration: underline; }
 .page > section:not(.part) > h2 { margin-bottom: 16px; }
 .page > * + section:not(.part, .room) { margin-top: 38px; }
 .overview .band { margin-bottom: 0; padding-bottom: 34px; }
+.overview .band .line { display: flex; align-items: center; gap: 2px; max-width: calc(100% - 180px); margin-top: 8px; font-size: 15px; }
+.line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .74; }
+.line .copy .icon { width: 17px; height: 17px; }
 .keeper { position: absolute; right: calc(var(--gut) + 6px); bottom: 0; width: 148px; height: auto; }
 .overview .heading { justify-content: start; column-gap: 26px; }
 .room { padding-top: 30px; }
@@ -355,7 +358,7 @@ a.project:hover { text-decoration: underline; }
 .rows li > div > :first-child { max-width: 100%; }
 .rows time { color: var(--soft); font-size: 15px; }
 .rows .worth { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--soft); overflow-wrap: anywhere; }
-.rows .copy { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin: -3px -8px -3px 0; border: 0; border-radius: 11px; background: none; color: inherit; }
+:is(.rows, .line) .copy { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin: -3px -8px -3px 0; border: 0; border-radius: 11px; background: none; color: inherit; }
 .rows .switch { width: 100%; font-weight: 700; }
 .rows .switch i { order: 1; margin: 0; }
 .rows .switch span { flex: 1 1 0; max-width: none; }
@@ -588,6 +591,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
 /* Under a pointer, things answer. */
 @media (hover: hover) {
   .rail a:hover, .rail button:hover { background: var(--rail-deep); }
+  .line .copy:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
   .rows .copy:hover { background: var(--tint-deep); color: var(--ink); }
   .code .copy:hover { background: rgb(255 255 255 / .1); }
   .btn:hover { background-color: color-mix(in srgb, var(--tint-deep), currentColor 12%); }
@@ -666,6 +670,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .dialog-body .actions { flex-direction: column; align-items: stretch; }
   h1 { font-size: 44px; }
   .overview .band { padding-bottom: 92px; }
+  .overview .band .line { max-width: none; }
   .overview .heading { justify-content: space-between; }
   .keeper { width: 92px; }
   .strand { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); padding: 0 calc(var(--gut) - 8px); }
