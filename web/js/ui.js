@@ -318,16 +318,19 @@ export const empty = (title, ...actions) =>
   h("div", { class: "empty" }, crab(128, 128),
     h("p", {}, title), actions);
 
+/** What a cell says when there is nothing: a narrow screen leaves it out. */
+export const none = () => h("span", { class: "none soft" }, "-");
+
 /** Rows with named columns. `rows` are `{key, href?, cells}`; phones show each row as a small card. */
 export function table(columns, rows) {
-  return h("table", {}, h("thead", {}, h("tr", {}, columns.map((c) => h("th", { scope: "col" }, c || h("span", { class: "sr" }, t("actions")))))),
+  return h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, columns.map((c) => h("th", { scope: "col" }, c || h("span", { class: "sr" }, t("actions")))))),
     h("tbody", {}, rows.map((row) => h("tr", { key: row.key, class: row.class },
       row.cells.map((cell, i) => {
         const named = cell?.class && "inside" in cell;
         const inside = nodes([named ? cell.inside : cell]);
         const label = i > 0 && inside.length > 0 && columns[i];
         return h("td", { class: named ? cell.class : null, "data-label": label || null }, row.href && i === 0 ? h("a", { class: "row-link", href: row.href }, inside) : inside);
-      })))));
+      }))))));
 }
 
 /** Tabs that are links. `items` are `[href, label, current]`. */

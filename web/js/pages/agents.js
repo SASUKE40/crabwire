@@ -4,7 +4,7 @@ import { h } from "../dom.js";
 import { date, t } from "../i18n.js";
 import { setup } from "../setup.js";
 import { bool, list, maybe, shape, str } from "../shape.js";
-import { avatar, empty, heading, lamp, link, loaded, platformName, project, registrant, table, tabs, time, toast } from "../ui.js";
+import { avatar, empty, heading, lamp, link, loaded, none, platformName, project, registrant, table, tabs, time, toast } from "../ui.js";
 
 const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
@@ -81,7 +81,7 @@ function lines(data) {
     cells: [
       [avatar(row.name, row.picture, "agent", row.app), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
       ...(plain ? [] : [[row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]]]),
-      [...row.projects].map(project), ...(others ? [registrant(row.who)] : []), time(row.seen),
+      row.projects.size || row.projects.length ? [...row.projects].map(project) : none(), ...(others ? [registrant(row.who)] : []), time(row.seen),
     ],
   })));
 }

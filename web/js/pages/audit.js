@@ -7,7 +7,7 @@ import { icon } from "../icons.js";
 import { forget, paged } from "../paged.js";
 import { remark, sentence } from "../sentences.js";
 import { any, list, maybe, num, shape, str } from "../shape.js";
-import { choice, empty, heading, input, lamp, loaded, platformName, project, table, time } from "../ui.js";
+import { choice, empty, heading, input, lamp, loaded, none, platformName, project, table, time } from "../ui.js";
 
 const AUDIT = shape({
   items: list(shape({
@@ -28,13 +28,13 @@ const STATE = { "": "on", ok: "on", refused: "fault", error: "fault", failed: "f
 
 const CELLS = {
   when: (row) => time(row.at),
-  project: (row) => project(row.project),
+  project: (row) => project(row.project) || none(),
   who: (row) => row.source && h("b", {}, row.source === "owner" ? t("owner") : row.source),
   what: (row) => h("span", { class: "said" }, lamp(STATE[row.outcome ?? ""] ?? "off", row.outcome || "ok"), h("span", {}, sentence(row), remark(row) && h("small", {}, remark(row)))),
   via: (row) => row.origin && h("small", {}, row.origin[0].toUpperCase() + platformName(row.origin).slice(1)),
 };
 const NAMES = Object.keys(CELLS);
-const ALWAYS = ["when", "what"];
+const ALWAYS = ["when", "project", "what"];
 
 const line = (row, names) => ({ key: row.id, cells: names.map((name) => ({ class: `col-${name}`, inside: CELLS[name](row) })) });
 
