@@ -772,7 +772,9 @@ async fn projects_get_their_slug_from_the_name() {
 
 #[tokio::test]
 async fn a_project_shows_who_is_active_in_it() {
-    let app = setup();
+    // The test adds a picture, which must not be there the next time.
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_with(json!({"data_dir": dir.path()}), vec![]);
     let owner = access::owner_session("t");
     for slug in ["trip", "other"] {
         projects::create(&app, &owner, slug, slug, "", Value::Null, false).unwrap();
