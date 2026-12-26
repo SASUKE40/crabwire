@@ -104,6 +104,10 @@ chmod 700 "$home"
 [ -e "$home/config/crabwire.yaml" ] || "$program" init --dir "$home" >/dev/null
 sed -e '/^CRABWIRE_HOST=/d' -e '/^CRABWIRE_PUBLIC_URL=/d' "$home/.env" >"$home/.env.new"
 printf 'CRABWIRE_HOST=0.0.0.0\nCRABWIRE_PUBLIC_URL=%s\n' "$url" >>"$home/.env.new"
+# All callers come through the gateway of the runtime, which names them in X-Forwarded-For. Keep a choice of the owner.
+if ! grep -q '^CRABWIRE_TRUSTED_PROXIES=' "$home/.env.new" && ! grep -q '^trusted_proxies:' "$home/config/crabwire.yaml"; then
+  echo 'CRABWIRE_TRUSTED_PROXIES=169.254.254.1' >>"$home/.env.new"
+fi
 mv -f "$home/.env.new" "$home/.env"
 
 # Service

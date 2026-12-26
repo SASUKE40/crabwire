@@ -42,7 +42,7 @@ curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.s
 
 For your own domain, set `public_url` in `/var/lib/crabwire/config/crabwire.yaml`.
 
-All callers can seem to come from one address, because Runta's proxy is in front of crabwire. Wrong keys from that address are blocked for a while; valid keys always work. If you know the addresses of the proxy, list them under `trusted_proxies` in the same file.
+Runta's gateway (`169.254.254.1`) passes on who is calling. The script lists it as a trusted proxy, unless you set `trusted_proxies` yourself.
 
 ## Update
 
