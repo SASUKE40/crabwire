@@ -288,7 +288,7 @@ export function avatar(name, url, kind = "agent", app = null) {
 
 const KINDS = {
   slack: "Slack", discord: "Discord", telegram: "Telegram", lark: "Lark", matrix: "Matrix", wechat: "WeChat",
-  imessage: "iMessage", github: "GitHub", webhook: "Webhooks", mcp: "MCP", "claude-routine": "Claude",
+  imessage: "iMessage", github: "GitHub", webhook: "Webhooks", mcp: "MCP", http: "HTTP", "claude-routine": "Claude",
   claude_routine: "Claude", grok_routine: "Grok", "grok-routine": "Grok",
 };
 export const PLATFORMS = ["slack", "discord", "telegram", "lark", "matrix", "wechat", "imessage", "github", "webhook"];

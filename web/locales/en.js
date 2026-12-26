@@ -97,7 +97,7 @@ export default {
   "import.failed": "This archive could not be read.",
 
   "audit.none": "Nothing happened yet", "audit.tab.all": "All", "audit.tab.routes": "Routes", "audit.tab.tokens": "Tokens", "audit.tab.memory": "Memory", "audit.tab.messages": "Messages",
-  "audit.when": "When", "audit.project": "Project", "audit.who": "Who", "audit.what": "What", "audit.detail": "Detail", "audit.via": "Via",
+  "audit.when": "When", "audit.project": "Project", "audit.who": "Who", "audit.what": "What", "audit.via": "Via",
   "audit.is.refused": "Refused: {what}", "audit.is.failed": "Failed: {what}", "audit.is.duplicate": "Seen before: {what}", "audit.is.dropped": "Dropped: {what}", "audit.is.queued": "Queued: {what}",
   "audit.route_set": "route to {target}", "audit.route_remove": "remove route to {target}", "audit.auto_link": "link {target}", "audit.auto_route": "automatic route to {target}",
   "audit.visibility_set": "change who sees {target}", "audit.token_claim": "store {target}", "audit.routine_claim": "store the token of {target}",

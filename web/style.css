@@ -356,6 +356,9 @@ a.project:hover { text-decoration: underline; }
 .rows time { color: var(--soft); font-size: 15px; }
 .rows .worth { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--soft); overflow-wrap: anywhere; }
 .rows .copy { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin: -3px -8px -3px 0; border: 0; border-radius: 11px; background: none; color: inherit; }
+.rows .switch { width: 100%; font-weight: 700; }
+.rows .switch i { order: 1; margin: 0; }
+.rows .switch span { flex: 1 1 0; max-width: none; }
 .rows label { flex: 1 1 0; font-weight: 700; }
 .amount { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: 15px; }
 .rows .amount input { width: 104px; min-height: 36px; text-align: right; appearance: textfield; color: var(--ink); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -393,9 +396,9 @@ tr.edited td { background: var(--tint-deep); }
 .said { display: inline-flex; align-items: baseline; gap: 12px; }
 .said .lamp { width: 10px; height: 10px; box-shadow: none; }
 .audit .choice { margin-bottom: 20px; }
-.log td:not(.col-what, .col-detail) { white-space: nowrap; }
-.log .col-what { width: 60%; }
-.log .col-detail { max-width: 260px; }
+.log td:not(.col-what) { white-space: nowrap; }
+.log .col-what { width: 100%; }
+.log .col-what small { margin-left: 10px; }
 .pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-top: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pages .ghost { transition: scale var(--quick) var(--out), background-color .2s; }
 .pages [aria-current] { background: var(--ink); color: var(--paper); cursor: default; }
@@ -435,7 +438,6 @@ tr.edited td { background: var(--tint-deep); }
 .side :is(.chip, .stale) { background: rgb(255 255 255 / .3); }
 .content { padding-inline: clamp(18px, 3vw, 48px); }
 .side h1 { font-size: 44px; }
-.side > .switch { margin-top: 26px; }
 .resting { display: grid; place-items: center; height: 100%; opacity: .9; }
 .filters { display: grid; gap: 10px; margin-bottom: 14px; }
 .filters .row { justify-content: space-between; align-items: center; }
@@ -600,7 +602,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .side .pages .ghost:not([aria-current]):hover { background: color-mix(in srgb, currentColor 13%, transparent); }
   .pages .ghost[aria-current]:nth-child(n):hover { background: var(--ink); }
   .tiles li:hover > .icon, .tiles li:hover .btn .icon { color: inherit; }
-  .rows a:hover, tr:has(.row-link):hover td { background: var(--tint-deep); }
+  .rows :is(a, .switch):hover, tr:has(.row-link):hover td { background: var(--tint-deep); }
   :is(input:not([type=checkbox], [type=radio]), select, textarea, [type=checkbox]):not(:disabled, :focus-visible, :user-invalid):hover { border-color: color-mix(in srgb, var(--edge), currentColor 45%); }
   .choice :not(:checked) + span:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
   .chip button:hover, .toast button:hover { background: color-mix(in srgb, currentColor 26%, transparent); }
@@ -657,7 +659,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .log td[data-label]::before, td:has(> select, > .switches)::before { content: none !important; }
   .log td:first-child { flex: none; order: 1; }
   .log .col-what { flex: 1 0 100%; width: auto; order: 2; }
-  .log :is(.col-detail, .col-via) { order: 3; max-width: none; }
+  .log .col-via { order: 3; }
   tr.edited { background: var(--tint-deep); }
 }
 @media (max-width: 560px) {

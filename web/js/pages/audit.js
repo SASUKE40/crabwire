@@ -29,8 +29,7 @@ const CELLS = {
   when: (row) => time(row.at),
   project: (row) => project(row.project),
   who: (row) => row.source && h("b", {}, row.source === "owner" ? t("owner") : row.source),
-  what: (row) => h("span", { class: "said" }, lamp(STATE[row.outcome ?? ""] ?? "off", row.outcome || "ok"), h("span", {}, sentence(row))),
-  detail: (row) => remark(row) && h("small", {}, remark(row)),
+  what: (row) => h("span", { class: "said" }, lamp(STATE[row.outcome ?? ""] ?? "off", row.outcome || "ok"), h("span", {}, sentence(row), remark(row) && h("small", {}, remark(row)))),
   via: (row) => row.origin && h("small", {}, row.origin[0].toUpperCase() + platformName(row.origin).slice(1)),
 };
 const NAMES = Object.keys(CELLS);

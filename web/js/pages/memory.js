@@ -7,9 +7,9 @@ import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { markdown } from "../markdown.js";
-import { any, bool, dict, list, maybe, num, shape, str } from "../shape.js";
+import { any, dict, list, maybe, num, shape, str } from "../shape.js";
 import {
-  button, confirm, empty, facts, field, form, formDialog, heading, input, loaded, notFound, save, select, tabs, time, toggle,
+  button, confirm, empty, facts, field, form, formDialog, heading, input, loaded, notFound, save, select, tabs, time,
 } from "../ui.js";
 import { forget, paged } from "../paged.js";
 import { PROJECTS } from "./tokens.js";
@@ -19,7 +19,6 @@ const LIST = shape({ scopes: dict(dict(num)), items: list(shape(NOTE)), next_off
 const ONE = shape({ entry: shape({
   ...NOTE, body: str, tags: maybe(list(str)), history: maybe(list(shape({ rev: num, at: any, source: maybe(str), action: maybe(str) }))),
 }) });
-const SETTINGS = shape({ sync: bool });
 const PAGE = 50;
 
 /** Where a path of this scope has to start. */
@@ -164,10 +163,8 @@ export default (page) => {
     const top = heading(t("nav.memory"), null,
       tabs(t("nav.memory"), [["/memory", t("notes"), !saving], ["/memory?view=backup", t("backup"), saving]]));
     if (saving) return [top, saveCopies()];
-    const sync = page.read("/api/memory/settings", { shape: SETTINGS, stale: 60_000 });
     return h("div", { class: `split ${id ? "open" : ""}` },
-      h("section", { class: "side", "aria-label": t("notes") }, top, theList(page, scope, id),
-        sync.data && toggle(t("memory.sync"), sync.data.sync, (on) => save(post("/api/memory/settings", { sync: on }), t("saved"), "/api/memory/settings"))),
+      h("section", { class: "side", "aria-label": t("notes") }, top, theList(page, scope, id)),
       h("section", { class: "content", key: id ?? "none", "aria-label": t("note") }, id ? theNote(page, state, id)
         : h("div", { class: "resting" }, crab(128, 128))));
   };

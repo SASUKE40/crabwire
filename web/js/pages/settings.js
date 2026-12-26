@@ -8,7 +8,7 @@ import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
   PLATFORMS, avatar, button, choice, code, confirm, copier, field, heading, input, lamp, link, loaded, platformName, run, save,
-  section, select, toast,
+  section, select, toast, toggle,
 } from "../ui.js";
 
 const SETTINGS = shape({
@@ -19,6 +19,7 @@ const COMPANIONS = shape({ companions: list(shape({ id: str, name: maybe(str), p
 const FILES = shape({ max_bundle_bytes: num, max_file_bytes: num, max_files: num, retention_days: num, url_ttl_seconds: num });
 export const CONNECTION = { platform: str, state: str, block: maybe(str), details: maybe(any) };
 const MIB = 1024 * 1024;
+const SYNC = "/api/memory/settings";
 const COMMANDS = ["crabwire up", "crabwire status", "crabwire log"];
 const GUIDE = "https://github.com/SASUKE40/crabwire#connect-your-agents";
 
@@ -72,6 +73,14 @@ function companions(page) {
     made && [code(`crabwire companion connect ${location.origin} --code ${made.code}`), h("p", { class: "small" }, t("companion.expires", { time: duration((made.until - Date.now()) / 1000) }))],
     h("div", { class: "actions" }, button(t("companion.pair"), pair, { icon: "plus" })));
   };
+}
+
+// ---- Memory ----
+
+function memory(page) {
+  const { data } = page.read(SYNC, { shape: shape({ sync: bool }), stale: 60_000 });
+  return section(t("nav.memory"), data && h("ul", { class: "rows" }, h("li", {},
+    toggle(t("memory.sync"), data.sync, (on) => save(post(SYNC, { sync: on }), t("saved"), SYNC)))));
 }
 
 // ---- Files ----
@@ -137,6 +146,7 @@ export default (page) => {
     section(t("connections"), connections(page)),
     devices(),
     passkeys(page),
+    memory(page),
     limits(),
     section(t("instance"), loaded(page.read("/api/settings", { shape: SETTINGS }), (s) => [
       h("ul", { class: "rows" }, [
