@@ -131,3 +131,5 @@ cargo run -- up --dir /tmp/crabwire
 ```
 
 [Architecture](docs/ARCHITECTURE.md) · [Specifications](docs/spec) · [Releasing](docs/RELEASING.md) · [Apache-2.0](LICENSE)
+
+Product names and logos belong to their owners.

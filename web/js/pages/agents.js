@@ -9,7 +9,7 @@ import { avatar, empty, heading, lamp, link, loaded, platformName, project, regi
 const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
 export const AGENTS = shape({
-  keys: list(shape({ id: str, agent: str, project: maybe(str), last_used_at: maybe(str), registrant: WHO })),
+  keys: list(shape({ id: str, agent: str, client: maybe(str), project: maybe(str), last_used_at: maybe(str), registrant: WHO })),
   clients: maybe(list(shape({ agent: str, client: maybe(str), last_used_at: maybe(str) }))),
   routines: list(shape({ name: str, block: str, agent: maybe(str), project: maybe(str), status: maybe(str), last_seen_at: maybe(str), registrant: WHO })),
   captains: list(TARGET), dots: list(TARGET),
@@ -29,14 +29,14 @@ const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
 function clients(keys, signedIn) {
   const found = new Map();
   for (const key of keys) {
-    const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), projects: new Set(), who: key.registrant };
+    const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), app: key.client, projects: new Set(), who: key.registrant };
     if (key.project) row.projects.add(key.project);
     row.seen = latest(row.seen, key.last_used_at);
     row.state = row.seen ? "on" : "off";
     found.set(key.agent, row);
   }
   for (const client of signedIn) {
-    const row = found.get(client.agent) ?? { id: `mailbox:${client.agent}`, name: client.agent, kind: t("kind.client"), projects: new Set() };
+    const row = found.get(client.agent) ?? { id: `mailbox:${client.agent}`, name: client.agent, kind: t("kind.client"), app: client.client, projects: new Set() };
     row.seen = latest(row.seen, client.last_used_at);
     row.state = row.seen ? "on" : "off";
     found.set(client.agent, row);
@@ -45,7 +45,7 @@ function clients(keys, signedIn) {
 }
 
 const target = (kind) => (x) => ({
-  id: `${kind}:${x.block}:${x.id}`, name: x.name, picture: x.avatar_url, kind: t(`kind.${kind}`), state: x.online ? "on" : "off",
+  id: `${kind}:${x.block}:${x.id}`, name: x.name, picture: x.avatar_url, app: kind === "dot" ? "dots" : null, kind: t(`kind.${kind}`), state: x.online ? "on" : "off",
   projects: x.projects ?? [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at,
 });
 
@@ -57,6 +57,7 @@ function all(data) {
     })),
     ...data.routines.map((x) => ({
       id: `routine:${x.block}:${x.name}`, name: x.name, kind: `${platformName(x.kind ?? x.block)} · ${t("kind.routine")}`,
+      app: platformName(x.kind ?? x.block),
       state: routineState(x.status), projects: [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at, primary: x.primary,
     })),
     ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? []),
@@ -74,7 +75,7 @@ function lines(data) {
   return table(columns, rows.map((row) => ({
     key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
     cells: [
-      [avatar(row.name, row.picture), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
+      [avatar(row.name, row.picture, "agent", row.app), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
       [row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]],
       [...row.projects].map(project), ...(others ? [registrant(row.who)] : []), time(row.seen),
     ],

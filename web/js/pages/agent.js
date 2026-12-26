@@ -39,6 +39,12 @@ function address(id) {
   return query("/api/agents/detail", { kind, block: rest[0], id: rest.slice(1).join(":") });
 }
 
+/** The app behind an agent, for its picture. */
+function appOf(kind, row) {
+  if (kind === "dot") return "dots";
+  return kind === "routine" ? platformName(row.kind ?? row.block) : row.client;
+}
+
 function stateOf(kind, row, keys) {
   if (kind === "routine") return routineState(row.status);
   if (kind === "captain" || kind === "dot") return row.online ? "on" : "off";
@@ -242,7 +248,7 @@ export default (page) => {
     const row = read.data?.agent ?? {};
     page.title = row.name ?? row.agent ?? id.split(":").at(-1);
     return [
-      heading([avatar(page.title, row.avatar_url), page.title],
+      heading([avatar(page.title, row.avatar_url, "agent", appOf(read.data?.kind, row)), page.title],
         row.agent && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" })),
       loaded(read, (data) => details(page, data)),
     ];

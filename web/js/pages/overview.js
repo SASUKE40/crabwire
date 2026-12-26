@@ -33,7 +33,7 @@ const card = (p) => h("li", { key: p.slug },
 
 const loose = (item) => {
   const href = agentHref(item.id) ?? sourceHref(item);
-  const inside = [avatar(said(item, "label"), item.avatar_url), h("b", {}, said(item, "label")),
+  const inside = [avatar(said(item, "label"), item.avatar_url, agentHref(item.id) ? "agent" : "place"), h("b", {}, said(item, "label")),
     h("small", {}, [PLATFORMS.includes(item.kind) && platformName(item.kind), said(item, "detail") ?? item.kind].filter(Boolean).join(" · ")), item.state && lamp(item.state)];
   return h("li", { key: item.id }, href ? h("a", { href }, inside) : h("div", {}, inside));
 };

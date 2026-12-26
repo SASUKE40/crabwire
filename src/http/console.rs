@@ -21,6 +21,8 @@ macro_rules! embed {
 
 /// Everything in `web/` except the shell and the font licence.
 const FILES: &[(&str, &[u8])] = embed![
+    "agents/chatgpt.webp" "agents/claude.webp" "agents/cue.webp" "agents/cursor.webp" "agents/dots.webp" "agents/duet.webp"
+    "agents/gemini.webp" "agents/grok.webp" "agents/grokbot.webp" "agents/hark.webp" "agents/instinct.webp" "agents/muse.webp"
     "fonts/display.woff2" "fonts/text-ext.woff2" "fonts/text.woff2"
     "icons/apple-touch-icon.png" "icons/crabwire-512.png" "icons/crabwire.svg" "icons/favicon.ico" "icons/site.webmanifest"
     "js/api.js" "js/app.js" "js/backup.js" "js/board.js" "js/dom.js" "js/i18n.js" "js/icons.js" "js/identity.js" "js/links.js"
@@ -83,6 +85,7 @@ fn asset(name: &str, plain: &'static [u8]) -> Asset {
         Some("webmanifest") => ("application/manifest+json", true),
         Some("woff2") => ("font/woff2", false),
         Some("png") => ("image/png", false),
+        Some("webp") => ("image/webp", false),
         Some("ico") => ("image/x-icon", false),
         _ => ("application/octet-stream", false),
     };

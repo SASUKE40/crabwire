@@ -23,7 +23,7 @@ const unique = (ends) => [...new Map(ends.map((end) => [end.id, end])).values()]
 
 const end = (side, state) => (item) => {
   const href = agentHref(item.id) ?? sourceHref(item);
-  const name = [avatar(said(item, "label"), item.avatar_url), h("span", {}, said(item, "label"))];
+  const name = [avatar(said(item, "label"), item.avatar_url, agentHref(item.id) ? "agent" : "place"), h("span", {}, said(item, "label"))];
   return h("li", { key: item.id }, href ? h("a", { href }, name) : h("span", { class: "end" }, name),
     h("span", { class: "port" }, side === "right" && lamp(state(item)), h("i", { class: "jack", "data-jack": `${side} ${item.id}` })));
 };

@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { any, dict, list, maybe, shape, str } from "./shape.js";
-import { PLATFORMS, code, copier, dialog, loaded, outside, platformName, section } from "./ui.js";
+import { PLATFORMS, avatar, code, copier, dialog, loaded, outside, platformName, section } from "./ui.js";
 
 const SETUP = shape({
   public_origin: maybe(str), docs_version: str, prompts: dict(str), local_drivers: maybe(list(any)),
@@ -40,7 +40,7 @@ export function setup(page, agents) {
       ...known.routines.map((r) => (/grok/.test(r.block) ? "grok-bot" : "claude-project")),
       ...(known.dots.length ? ["dots", "dot"] : []), ...(known.captains.length ? ["captain", "capy"] : []),
     ];
-    const tile = ([name, text]) => h("li", { key: name },
+    const tile = ([name, text]) => h("li", { key: name }, FIRST_PARTY.includes(name) && avatar(name),
       copier(fill(text), titleOf(name, text), { wide: true }),
       names.includes(name) && h("span", { class: "tick", title: t("agents.connected") }, icon("check"), h("span", { class: "sr" }, t("agents.connected"))),
       h("button", { type: "button", class: "ghost", "aria-label": `${t("read")}: ${titleOf(name, text)}`, title: t("read"),

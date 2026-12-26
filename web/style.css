@@ -181,8 +181,9 @@ details > * + * { margin-top: 8px; }
 .count { display: inline-grid; place-items: center; min-width: 21px; height: 21px; margin-left: 8px; border-radius: 11px; background: var(--ink); color: var(--paper); font-size: 14px; }
 
 /* ---- Names ---- */
-.avatar { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: var(--c, var(--tint)); color: var(--ct, inherit); font: 900 19px/1 var(--display); }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar { flex: none; display: inline-grid; vertical-align: middle; place-items: center; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: var(--c, var(--tint)); color: var(--ct, inherit); font: 900 19px/1 var(--display); }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.avatar.logo { outline: 1px solid light-dark(rgb(42 15 28 / .16), transparent); outline-offset: -1px; }
 .avatar.external { border-radius: 9px; }
 .avatar.owner { background: var(--ink); color: var(--paper); }
 .avatar.system { background: var(--rail); color: var(--brass); }
@@ -255,6 +256,7 @@ table { width: 100%; border-collapse: collapse; }
 th { padding: 6px 14px 8px 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--soft); white-space: nowrap; }
 td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
 td:last-child, th:last-child { padding-right: 0; }
+td > .row-link { vertical-align: middle; }
 td > * + * { margin-left: 8px; }
 td > small { display: inline-block; }
 td > small.bad { margin-left: 8px; }

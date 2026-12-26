@@ -212,11 +212,29 @@ export const project = (slug) =>
 
 const LOCAL_PICTURE = /^\/avatars\/[A-Za-z0-9._-]+(\?v=[A-Za-z0-9._-]+)?$/;
 
-/** A picture of this server, else the first letter. `shape` tells agents, owners and outsiders apart. */
-export function avatar(name, url, kind = "agent") {
-  const picture = LOCAL_PICTURE.test(url ?? "") && h("img", { src: url, alt: "", loading: "lazy" });
+/** Logos in `web/agents`, by how the name of an agent or app starts. The first match counts. */
+const LOGOS = [
+  [/^(claude-)?duet\b/, "duet"], [/^claude\b/, "claude"], [/^(gemini|spark)\b/, "gemini"], [/^grok-?bot\b/, "grokbot"],
+  [/^grok\b/, "grok"], [/^(chatgpt-)?dots?\b/, "dots"], [/^chatgpt\b/, "chatgpt"], [/^cue\b/, "cue"], [/^cursor\b/, "cursor"],
+  [/^hark\b/, "hark"], [/^instinct\b/, "instinct"], [/^muse\b/, "muse"],
+];
+const logoOf = (name) => {
+  const plain = (name ?? "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
+  const logo = LOGOS.find(([start]) => start.test(plain))?.[1];
+  return logo ? new URL(`../agents/${logo}.webp`, import.meta.url).pathname : null;
+};
+
+/**
+ * A picture of this server, else the logo of a known app, else the first letter. `kind` tells agents, owners
+ * and outsiders apart; only agents get a logo, so that nobody else can pass for one. `app` names the app behind an
+ * agent whose own name does not tell.
+ */
+export function avatar(name, url, kind = "agent", app = null) {
+  const own = LOCAL_PICTURE.test(url ?? "") ? url : null;
+  const logo = !own && kind === "agent" ? logoOf(name) ?? logoOf(app) : null;
+  const picture = (own ?? logo) && h("img", { src: own ?? logo, alt: "", loading: "lazy" });
   const letter = [...(name ?? "?").replace(/^[^\p{L}\p{N}]+/u, "")][0] ?? "?";
-  return h("span", { class: `avatar ${kind} ${colour(name ?? "")}`, "aria-hidden": "true" }, picture || letter.toUpperCase());
+  return h("span", { class: `avatar ${kind} ${logo ? "logo" : colour(name ?? "")}`, "aria-hidden": "true" }, picture || letter.toUpperCase());
 }
 
 const KINDS = {
