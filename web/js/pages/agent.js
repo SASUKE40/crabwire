@@ -2,7 +2,7 @@
 
 import { del, patch, path, post, put, query } from "../api.js";
 import { h } from "../dom.js";
-import { t } from "../i18n.js";
+import { arrow, t } from "../i18n.js";
 import { TARGETS } from "../modes.js";
 import { remark, sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
@@ -174,7 +174,7 @@ function policy(page, agent) {
 }
 
 const routeLine = (route) => h("li", { key: route.id }, h("div", {},
-  h("span", {}, h("b", {}, route.agent ?? t("route.any")), " → ", h("b", {}, route.target.name ?? route.target.id)), project(route.project),
+  h("span", {}, h("b", {}, route.agent ?? t("route.any")), arrow(), h("b", {}, route.target.name ?? route.target.id)), project(route.project),
   button(t("remove"), () => removeRoutes([route], t("route.remove.ask")), { kind: "danger small" })));
 
 const keyLine = (page) => (key) => h("li", { key: key.id }, h("div", {},

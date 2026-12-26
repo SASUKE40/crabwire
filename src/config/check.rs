@@ -6,7 +6,7 @@ use super::{
     env::{self, Env},
     error,
 };
-use crate::{Error, Result, core::agents};
+use crate::{Error, Result, core::agents, http::guard};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeSet, sync::LazyLock};
@@ -54,7 +54,6 @@ const MAPS: &[&str] = &[
     "modes",
     "modes.projects",
 ];
-const LOCALES: &[&str] = &["en", "zh-Hans", "zh-Hant", "es", "fr", "de", "ko", "ja"];
 const MODES: &[&str] = &["off", "watch", "assist", "triage", "work"];
 const ACTIONS: &[&str] = &["reply", "label", "comment", "open_issue", "link_duplicate", "notify_owner"];
 /// <https://www.cloudflare.com/ips/>
@@ -286,8 +285,8 @@ fn texts(root: &Value) -> Result<()> {
     if text(root, "branding.accent_color")?.is_some_and(|c| !COLOR.is_match(c)) {
         return Err(bad("branding.accent_color", "must be a color such as \"#64748b\"."));
     }
-    if text(root, "locale")?.is_some_and(|l| !LOCALES.contains(&l)) {
-        return Err(bad("locale", &format!("must be one of {}.", LOCALES.join(", "))));
+    if text(root, "locale")?.is_some_and(|l| !guard::LANGUAGES.contains(&l)) {
+        return Err(bad("locale", &format!("must be one of {}.", guard::LANGUAGES.join(", "))));
     }
     if text(root, "timezone")?.is_some_and(|z| z.parse::<chrono_tz::Tz>().is_err()) {
         return Err(bad("timezone", "must be a time zone name such as Europe/Berlin."));

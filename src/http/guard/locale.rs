@@ -5,6 +5,12 @@ use url::form_urlencoded;
 
 pub const COOKIE: &str = "crabwire-locale";
 
+/// Languages of the console; `NAMES` in `web/js/i18n.js` has the same.
+pub const LANGUAGES: &[&str] = &[
+    "en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "pt", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi",
+    "id", "vi", "th",
+];
+
 /// Negotiated language tag, inserted by the middleware.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Locale(pub &'static str);
@@ -25,7 +31,7 @@ pub fn supported(tag: &str) -> Option<&'static str> {
         let traditional = matches!(rest.first(), Some(&("hant" | "tw" | "hk" | "mo")));
         return Some(if traditional { "zh-Hant" } else { "zh-Hans" });
     }
-    ["en", "es", "fr", "de", "ko", "ja"].into_iter().find(|l| *l == primary)
+    LANGUAGES.iter().copied().find(|l| *l == primary)
 }
 
 /// The valid `?lang=` of a query string.
@@ -79,6 +85,7 @@ mod tests {
         assert_eq!(negotiate(&HeaderMap::new(), None, Some("de")).0, "de");
         assert_eq!(negotiate(&HeaderMap::new(), None, None).0, "en");
         assert_eq!(supported("zh-CN"), Some("zh-Hans"));
+        assert_eq!(supported("pt-BR"), Some("pt"));
         assert_eq!(supported("e_n"), None);
     }
 }

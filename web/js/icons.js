@@ -24,4 +24,4 @@ const PATHS = {
 };
 
 export const icon = (name) =>
-  h("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: PATHS[name] }));
+  h("svg", { class: /^(back|forward|out)$/.test(name) ? "icon turns" : "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: PATHS[name] }));

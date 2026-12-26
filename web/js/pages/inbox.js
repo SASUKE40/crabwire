@@ -3,7 +3,7 @@
 import { changed, get, path, post, query } from "../api.js";
 import { crab } from "../crab.js";
 import { h } from "../dom.js";
-import { has, said, t } from "../i18n.js";
+import { arrow, has, said, t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { markdown } from "../markdown.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
@@ -103,7 +103,7 @@ const decide = (write, verb) => async () => {
 const waitingWrite = (write) => h("li", { class: "ask", key: `w${write.id}` },
   h("p", { class: "small" }, t("write.waits", { who: write.persona || write.sender?.name || write.sender || write.identity || "?" }),
     " ", h("b", {}, write.channel_name || write.name || write.channel || write.action), ` · ${write.workspace}`),
-  h("p", { class: "text" }, write.text), h("p", { class: "small" }, t("tokens.expires"), " ", time(write.expires_at)),
+  h("p", { class: "text", dir: "auto" }, write.text), h("p", { class: "small" }, t("tokens.expires"), " ", time(write.expires_at)),
   h("div", { class: "actions" }, button(t("approve"), decide(write, "approve"), { kind: "main" }),
     button(t("reject"), decide(write, "reject"), { kind: "quiet" })));
 
@@ -128,7 +128,7 @@ function conversationRow(c, state) {
   return h("li", { key: c.handle, class: [unread && "unread", state.fresh.has(c.handle) && "fresh"].filter(Boolean).join(" ") },
     h("a", { href: conversationHref(c.handle) + location.search, "aria-current": state.open === c.handle ? "page" : null },
       avatar(nameOf(from), from.avatar_url, side(from), from.agent),
-      h("span", { class: "who" }, nameOf(from), " → ", c.first_target ?? c.destination), time(c.updated_at),
+      h("span", { class: "who" }, nameOf(from), arrow(), c.first_target ?? c.destination), time(c.updated_at),
       h("b", { class: "title" }, subject(c)),
       h("span", { class: "small" }, unread && h("span", { class: "sr" }, t("inbox.unread")),
         c.project && h("span", { class: `project ${colour(c.project)}` }, c.project), news(c))),
@@ -242,7 +242,7 @@ const message = (item) => {
     h("div", {}, h("header", {}, h("b", {}, nameOf(from)),
       item.kind && !["message", "reply"].includes(item.kind) && h("span", { class: "chip" }, t(`item.${item.kind}`)),
       item.count > 1 && h("span", { class: "chip" }, t("item.count", { count: item.count })), time(item.at)),
-    item.text ? h("div", { class: "text" }, markdown(item.text)) : item.status && h("p", { class: "soft" }, t(`status.${item.status}`)),
+    item.text ? h("div", { class: "text", dir: "auto" }, markdown(item.text)) : item.status && h("p", { class: "soft" }, t(`status.${item.status}`)),
     provenance(item, from)));
 };
 

@@ -32,7 +32,8 @@ const FILES: &[(&str, &[u8])] = embed![
     "agents/opencode.webp" "agents/orca.webp" "agents/orchestrator.webp" "agents/paradev.webp" "agents/paseo.webp"
     "agents/pi.webp" "agents/qwen.webp" "agents/rex.webp" "agents/slack.webp" "agents/squad.webp"
     "agents/telegram.webp" "agents/traycer.webp" "agents/wechat.webp"
-    "fonts/display.woff2" "fonts/text-ext.woff2" "fonts/text.woff2"
+    "fonts/display-accents.woff2" "fonts/display-ext.woff2" "fonts/display-vi.woff2" "fonts/display.woff2"
+    "fonts/text-ext.woff2" "fonts/text-vi.woff2" "fonts/text.woff2"
     "icons/apple-touch-icon.png" "icons/crabwire-512.png" "icons/crabwire.svg" "icons/favicon.ico" "icons/site.webmanifest"
     "js/api.js" "js/app.js" "js/backup.js" "js/board.js" "js/crab.js" "js/dom.js" "js/i18n.js" "js/icons.js" "js/identity.js" "js/lines.js" "js/links.js"
     "js/markdown.js" "js/modes.js" "js/paged.js"
@@ -40,7 +41,9 @@ const FILES: &[(&str, &[u8])] = embed![
     "js/pages/inbox.js" "js/pages/memory.js" "js/pages/overview.js" "js/pages/project.js" "js/pages/projects.js" "js/pages/settings.js"
     "js/pages/tokens.js"
     "js/passkeys.js" "js/report.js" "js/sentences.js" "js/setup.js" "js/shape.js" "js/tips.js" "js/ui.js" "js/vendor/i18next.js"
-    "locales/en.js" "style.css" "theme.js"
+    "locales/ar.js" "locales/de.js" "locales/en.js" "locales/es.js" "locales/fr.js" "locales/hi.js" "locales/id.js" "locales/it.js" "locales/ja.js"
+    "locales/ko.js" "locales/nl.js" "locales/pl.js" "locales/pt.js" "locales/ru.js" "locales/th.js" "locales/tr.js" "locales/uk.js" "locales/vi.js" "locales/zh-Hans.js" "locales/zh-Hant.js"
+    "style.css" "theme.js"
 ];
 const SHELL: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/web/index.html"));
 

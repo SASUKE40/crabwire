@@ -112,7 +112,7 @@ function theNote(page, state, id) {
         button(t("rename"), () => rename(page, note)), button(t("note.move"), () => move(page, note)),
         note.scope !== "general" && button(t("note.promote"), () => promote(page, note)),
         button(t("delete"), () => remove(page, note), { kind: "danger" })),
-      h("div", { class: "text note" }, markdown(note.body)),
+      h("div", { class: "text note", dir: "auto" }, markdown(note.body)),
       note.tags?.length > 0 && h("div", { class: "chips" }, note.tags.map((tag) => h("span", { class: "chip" }, tag))),
       facts([[t("note.writer"), writerOf(note)], [t("note.author"), note.created_by], [t("note.source"), note.sync_source], [t("note.updated"), time(note.updated_at)]]),
       note.history?.length > 0 && h("details", {}, h("summary", {}, t("history")), h("ul", { class: "rows" }, note.history.map((r, i) =>

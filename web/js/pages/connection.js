@@ -2,7 +2,7 @@
 
 import { patch, post, query } from "../api.js";
 import { h } from "../dom.js";
-import { t } from "../i18n.js";
+import { arrow, t } from "../i18n.js";
 import { identity } from "../identity.js";
 import { answerers, modeTable } from "../modes.js";
 import { platformPrompt } from "../setup.js";
@@ -81,7 +81,7 @@ const DETAILS = {
     return table([t("name"), t("webhook.where"), t("webhook.check"), t("webhook.events"), t("webhook.last")], rows.map((w) => ({
       key: `${w.direction}${w.id}`,
       cells: [
-        [lamp(w.secret === "waiting" ? "off" : "on", t(`webhook.${w.secret}`)), h("b", {}, w.name || w.id), h("small", {}, t(`webhook.${w.direction}`), w.to && ` → ${w.to}`)],
+        [lamp(w.secret === "waiting" ? "off" : "on", t(`webhook.${w.secret}`)), h("b", {}, w.name || w.id), h("small", {}, t(`webhook.${w.direction}`), w.to && [arrow(), w.to])],
         w.url ? code(w.url) : w.address, w.verify, [w.events, w.refused > 0 && h("small", { class: "bad" }, ` ${t("webhook.refused", { count: w.refused })}`)], time(w.last_event_at),
       ],
     })));

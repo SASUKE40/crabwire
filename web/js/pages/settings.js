@@ -2,7 +2,7 @@
 
 import { forgetSession, getSession, path, post } from "../api.js";
 import { h } from "../dom.js";
-import { NAMES, available, choose, current, duration, t } from "../i18n.js";
+import { NAMES, choose, current, duration, t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
@@ -34,7 +34,7 @@ function appearance(page) {
     await post("/api/settings/locale", { locale: tag }).catch(() => toast(t("error.request_failed"), { bad: true }));
   };
   return section(t("appearance"), choice(t("theme"), ["system", "light", "dark"].map((v) => [v, t(`theme.${v}`)]), theme.get(), pick),
-    available.length > 1 && field(t("language"), select(available.map((tag) => [tag, NAMES[tag]]), current(), speak, { id: "language" })));
+    field(t("language"), select(Object.entries(NAMES), current(), speak, { id: "language" })));
 }
 
 export const connections = (page) => h("ul", { class: "rows" }, PLATFORMS.map((platform) => {

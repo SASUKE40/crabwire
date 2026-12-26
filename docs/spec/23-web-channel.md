@@ -139,12 +139,12 @@ Opened from Settings, About, error states, system-notice conversations, and `/se
 
 ## A5. Localisation
 
-- Locales: `en` (default), `zh-Hans`, `zh-Hant`, `es`, `fr`, `de`, `ko`, `ja`. Cookie `crabwire-locale`; `Path=/; Max-Age=31536000; SameSite=Lax`, `Secure` on HTTPS.
+- Locales: `en` (default), `zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `pl`, `ru`, `uk`, `tr`, `ar` (right to left), `hi`, `id`, `vi`, `th`. Cookie `crabwire-locale`; `Path=/; Max-Age=31536000; SameSite=Lax`, `Secure` on HTTPS.
 - Tag matching: lowercase; must match `[a-z]{2,8}(?:-[a-z0-9]{1,8})*`. For `zh`, second subtag `hant`, `tw`, `hk` or `mo` gives `zh-Hant`, any other `zh` gives `zh-Hans`. Other tags match by primary subtag.
 - Server priority: valid `?lang=` > cookie > `Accept-Language` > `en`. `Accept-Language` picks the highest q with 0 < q <= 1 among supported tags, first wins on ties. A valid `?lang=` sets the cookie on whatever response is returned.
 - Client priority: `?lang=` (then removed from the address bar, cookie written) > cookie > browser language list > `en`. The chosen catalog loads before first render; a load failure falls back to English. A missing message falls back to English.
 - Language picker: writes the cookie, updates the document language without a reload and, when signed in, sends `POST /api/settings/locale {"locale":"<tag>"}` (`204`; `400 invalid_request` for an unknown tag). The server stores this as the owner's locale for notices sent to chat; a `locale` in server configuration overrides it.
-- Plurals have a `one` and an `other` form: `one` for |n| = 1 in en/de/es, for 0 and 1 in fr. zh/ja/ko always use `other`.
+- Plurals have the forms CLDR gives the language (`one` and `other` in English; only `other` in zh, ja, ko, id, vi, th).
 - Server-side number grouping: `.` for de and es, U+202F for fr, `,` otherwise; es leaves numbers below 10,000 ungrouped.
 - Structured server messages: where the server sends an English string field `X`, it may add `X_key` and `X_args`. The client translates only if the key is known and every `{placeholder}` of the message is supplied as string or number; otherwise it shows `X` verbatim. Text authored by users or agents is never translated, even when it equals a catalog string.
 - Relative times: under 1 minute "now", under 1 hour minutes, under 24 hours hours, otherwise (and for future times) month and day; the full date is available on hover.

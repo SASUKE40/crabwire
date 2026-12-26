@@ -1,17 +1,15 @@
 // Languages, messages, plurals and times, on top of i18next. To add a language, write `locales/<tag>.js` with the keys
-// of `en.js` (any subset, each plural with all forms the language has) and add it to `CATALOGS`; the picker in the
-// settings appears with the second one.
+// of `en.js`, each plural with all forms the language has, and add it to `NAMES` and to the server's `LANGUAGES`.
 
 import i18next from "./vendor/i18next.js";
 import en from "../locales/en.js";
 
-const CATALOGS = { en: async () => en };
-
 export const NAMES = {
-  en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", es: "Español", fr: "Français", de: "Deutsch",
-  ko: "한국어", ja: "日本語",
+  en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", ja: "日本語", ko: "한국어", es: "Español",
+  pt: "Português", fr: "Français", de: "Deutsch", it: "Italiano", nl: "Nederlands", pl: "Polski", ru: "Русский",
+  uk: "Українська", tr: "Türkçe", ar: "العربية", hi: "हिन्दी", id: "Bahasa Indonesia", vi: "Tiếng Việt", th: "ไทย",
 };
-export const available = Object.keys(CATALOGS);
+const FROM_THE_RIGHT = ["ar"];
 const COOKIE = "crabwire-locale";
 
 const SPACE = "translation";
@@ -39,11 +37,6 @@ function supported(tag) {
   return primary in NAMES ? primary : null;
 }
 
-const usable = (tag) => {
-  const found = supported(tag ?? "");
-  return found in CATALOGS ? found : null;
-};
-
 function remember(tag) {
   const secure = location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${COOKIE}=${tag}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
@@ -51,19 +44,21 @@ function remember(tag) {
 
 async function load(tag) {
   try {
-    i18next.addResourceBundle(tag, SPACE, await CATALOGS[tag]());
+    if (!i18next.hasResourceBundle(tag, SPACE)) {
+      i18next.addResourceBundle(tag, SPACE, (await import(`../locales/${tag}.js`)).default);
+    }
     locale = tag;
   } catch {
     locale = "en";
   }
   await i18next.changeLanguage(locale);
-  document.documentElement.lang = locale;
+  Object.assign(document.documentElement, { lang: locale, dir: FROM_THE_RIGHT.includes(locale) ? "rtl" : "ltr" });
 }
 
 /** Picks the language: `?lang=` (then taken out of the address), the cookie, the browser's list, English. */
 export async function start() {
   const url = new URL(location.href);
-  const asked = usable(url.searchParams.get("lang"));
+  const asked = supported(url.searchParams.get("lang") ?? "");
   if (url.searchParams.has("lang")) {
     url.searchParams.delete("lang");
     history.replaceState(history.state, "", url);
@@ -71,7 +66,7 @@ export async function start() {
   if (asked) remember(asked);
   const cookie = document.cookie.split("; ").find((pair) => pair.startsWith(`${COOKIE}=`));
   const wishes = [asked, cookie?.slice(COOKIE.length + 1), ...navigator.languages];
-  await load(wishes.map(usable).find(Boolean) ?? "en");
+  await load(wishes.map((tag) => supported(tag ?? "")).find(Boolean) ?? "en");
 }
 
 export async function choose(tag) {
@@ -80,6 +75,9 @@ export async function choose(tag) {
 }
 
 export const current = () => locale;
+
+/** The arrow from what is read first to what is read next. */
+export const arrow = () => (document.documentElement.dir === "rtl" ? " ← " : " → ");
 
 // ---- Messages ----
 

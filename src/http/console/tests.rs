@@ -3,7 +3,11 @@ use crate::{app::App, config, http::login::create_link};
 use axum::body::Body;
 use flate2::read::GzDecoder;
 use serde_json::json;
-use std::{collections::BTreeSet, io::Read, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Read,
+    path::PathBuf,
+};
 use tower::ServiceExt;
 
 const BASE: &str = "https://crabwire.example.com";
@@ -222,6 +226,34 @@ fn every_message_exists() {
             assert!(known.contains(&found[1]), "{name} uses {}", &found[1]);
         }
     }
+}
+
+/// Each language has every message, with the same arguments, and the server knows the same languages.
+#[test]
+fn every_language_is_complete() {
+    let entry = regex::Regex::new(r#"(?:^|[ ,{])"?([\w.\-]+)"?: "((?:[^"\\]|\\.)*)""#).unwrap();
+    let argument = regex::Regex::new(r"\{\w+\}").unwrap();
+    let messages = |tag: &str| -> BTreeMap<String, BTreeSet<String>> {
+        let text = std::str::from_utf8(BUNDLE.assets[format!("locales/{tag}.js").as_str()].plain).unwrap();
+        let mut all: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for found in text.lines().flat_map(|line| entry.captures_iter(line)) {
+            assert!(!found[2].trim().is_empty(), "{tag}: {} is empty", &found[1]);
+            let plural = ["_zero", "_one", "_two", "_few", "_many", "_other"];
+            let key = plural.iter().find_map(|form| found[1].strip_suffix(form)).unwrap_or(&found[1]);
+            let arguments = argument.find_iter(&found[2]).map(|m| m.as_str().to_string());
+            all.entry(key.to_string()).or_default().extend(arguments);
+        }
+        all
+    };
+    let english = messages("en");
+    assert!(english.len() > 500);
+    for tag in guard::LANGUAGES {
+        assert_eq!(messages(tag), english, "{tag}");
+    }
+    let code = std::str::from_utf8(BUNDLE.assets["js/i18n.js"].plain).unwrap();
+    let names = code.split("NAMES = {").nth(1).unwrap().split("};").next().unwrap();
+    let named: BTreeSet<_> = entry.captures_iter(names).map(|c| c.get(1).unwrap().as_str()).collect();
+    assert_eq!(named, guard::LANGUAGES.iter().copied().collect());
 }
 
 /// Text of agents and providers only ever becomes text.

@@ -1,7 +1,7 @@
 // The route map of a project, drawn as a switchboard: sources on the left, agents on the right, a cord per route.
 
 import { h } from "./dom.js";
-import { said, t } from "./i18n.js";
+import { arrow, said, t } from "./i18n.js";
 import { agentHref, sourceHref } from "./links.js";
 import { avatar, lamp, registrant, time } from "./ui.js";
 
@@ -66,7 +66,9 @@ export function board(routes) {
     h("ul", { class: "legend", "aria-label": t("routes"), key: "legend" }, all.map((c, i) => {
       const route = c.route ?? c.reply;
       return h("li", { key: c.id }, h("i", { class: `swatch cord${i % 5}` }),
-        h("span", {}, said(c.left, "label"), c.route && c.reply ? " ⇄ " : c.reply ? " ← " : " → ", said(c.right, "label")),
+        h("span", {}, c.route
+          ? [said(c.left, "label"), c.reply ? " ⇄ " : arrow(), said(c.right, "label")]
+          : [said(c.right, "label"), arrow(), said(c.left, "label")]),
         h("small", {}, [route.delivery, route.by && (registrant(route.by.identity) ?? said(route.by, "label"))].filter(Boolean).join(" · "),
           route.at && [" ", time(route.at)]));
     })),

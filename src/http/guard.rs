@@ -31,7 +31,7 @@ mod pages;
 
 pub use address::{NO_PEER, base_urls, label};
 pub use bearer::{Bearer, Credential, credential};
-pub use locale::{Locale, supported as supported_locale};
+pub use locale::{LANGUAGES, Locale, supported as supported_locale};
 pub use pages::{asset, escape, message, page, render};
 
 pub const SCHEMA: &str = "";
