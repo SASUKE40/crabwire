@@ -100,6 +100,11 @@ const passkeyMessages = { slow_down: slow, other: "The passkey did not work. Try
 
 byId("passkey")?.addEventListener("click", (event) =>
   attempt(event.currentTarget, usePasskey, signedIn, passkeyMessages));
+byId("setup")?.addEventListener("invalid", (event) => {
+  event.preventDefault();
+  event.target.focus();
+  say("Enter the whole setup code.");
+}, true);
 byId("setup")?.addEventListener("submit", (event) => {
   event.preventDefault();
   const code = byId("code").value.trim();

@@ -15,7 +15,8 @@ export function h(tag, props, ...children) {
     else if (name === "value" && tag !== "option") el.value = el.$value = value ?? "";
     else if (name === "checked") el.checked = el.$checked = Boolean(value);
     else if (value !== null && value !== undefined && value !== false) {
-      el.setAttribute(name, value === true ? "" : value);
+      // `tips.js` shows it; the browser has its own look for a `title`.
+      el.setAttribute(name === "title" ? "data-tip" : name, value === true ? "" : value);
     }
   }
   return el;

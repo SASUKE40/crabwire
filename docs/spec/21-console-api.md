@@ -458,6 +458,8 @@ Errors: `invalid_request`; 404 `memory_not_found`; 400 `memory_not_changed`; 404
 | `action`, `actions` | comma-separated, merged; ≤ 50 names of ≤ 100 characters, else `invalid actions`; `send` also matches `agent_send` |
 | `origin`, `outcome` | exact match |
 | `conversation` | a handle; otherwise 400 with a sentence |
+| `q` | ≤ 200 characters, ≤ 10 words; every word is in the shown texts of a row, case ignored, `_` as a space |
+| `named` | per word of `q`, parted by `;`: actions, parted by `,`, that also match it, for how the console words them |
 
 `{items:[…], next_cursor}`, newest first. Item: `id, at, origin, source, client, destination, action, outcome, target, ref, project, metadata, detail, excerpt`.
 

@@ -192,7 +192,7 @@ label, .label { font-weight: 700; font-size: 15.5px; line-height: 1.15; }
 .field > small { line-height: 1.3; }
 input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-height: var(--h); padding: 7px 13px; border: 1.5px solid var(--edge); border-radius: var(--r); background-color: light-dark(var(--paper), rgb(255 255 255 / .05)); transition: border-color .2s, background-color .2s; }
 :is(input, select, textarea):focus-visible { border-color: var(--focus); border-radius: var(--r); outline: var(--halo); outline-offset: 0; box-shadow: none; }
-:is(input, select, textarea):user-invalid { border-color: var(--bad); --halo: 4px solid color-mix(in srgb, var(--bad) 34%, transparent); }
+:is(input, select, textarea):user-invalid { scroll-margin-block: 90px 170px; border-color: var(--bad); --halo: 4px solid color-mix(in srgb, var(--bad) 34%, transparent); }
 ::selection { background: var(--ink); color: var(--paper); }
 /* An arrow of our own: the one of Safari sticks to the edge. */
 select { appearance: none; height: var(--h); width: auto; max-width: 100%; padding-right: 36px !important; text-overflow: ellipsis; cursor: pointer;
@@ -398,7 +398,6 @@ tr.edited td { background: var(--tint-deep); }
 .savebar .grow { font-weight: 700; }
 .said { display: inline-flex; align-items: baseline; gap: 12px; }
 .said .lamp { width: 10px; height: 10px; box-shadow: none; }
-.audit .choice { margin-bottom: 20px; }
 .log td:not(.col-what) { white-space: nowrap; }
 .log .col-what { width: 100%; }
 .log .col-what small { margin-left: 10px; }
@@ -446,6 +445,9 @@ tr.edited td { background: var(--tint-deep); }
 .filters .row { justify-content: space-between; align-items: center; }
 .filters select { font-size: 16px; }
 .searchbar { position: relative; }
+[type=search]::-webkit-search-cancel-button { appearance: none; width: 14px; height: 14px; margin-left: 8px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 2l10 10M12 2 2 12' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); cursor: pointer; opacity: .6; }
+.finder { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px; }
+.finder .searchbar { flex: 0 1 300px; }
 .searchbar .icon { position: absolute; left: 13px; top: 0; bottom: 0; margin: auto 0; width: 18px; height: 18px; color: var(--soft); pointer-events: none; }
 .searchbar input { padding-left: 39px !important; }
 .asks { display: grid; gap: 10px; margin-bottom: 16px; }
@@ -563,6 +565,15 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
 .menu [aria-selected=true] small { color: inherit; }
 .toasts { position: fixed; z-index: 9; bottom: 20px; left: 0; right: 0; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 .toast { --focus: currentColor; display: flex; align-items: center; gap: 14px; min-height: 48px; max-width: min(560px, calc(100vw - 32px)); padding: 9px 18px; border-radius: 13px; background: var(--ink); color: var(--paper); font-weight: 700; pointer-events: auto; animation: rise 350ms var(--out); }
+.tip { position: fixed; inset: auto; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0; padding: 6px 11px; overflow: visible; border: 0; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; pointer-events: none; opacity: 0; scale: .94; transform-origin: var(--at) 100%; transition: opacity var(--quick) var(--out), scale var(--quick) var(--out), display var(--quick) allow-discrete, overlay var(--quick) allow-discrete; }
+.tip::after { content: ""; position: absolute; left: calc(var(--at) - 5px); bottom: -4px; width: 10px; height: 10px; border-radius: 2px; background: inherit; rotate: 45deg; }
+.tip.below { transform-origin: var(--at) 0; }
+.tip.below::after { top: -4px; bottom: auto; }
+.tip:popover-open { opacity: 1; scale: 1; }
+@starting-style { .tip:popover-open { opacity: 0; scale: .94; } }
+.tip.bad { display: none; align-items: center; gap: 8px; padding: 8px 13px 8px 10px; background: light-dark(#b32416, #ff8a78); color: light-dark(#fff, #2a0f1c); font-weight: 700; }
+.tip.bad:popover-open { display: flex; }
+.tip .icon { width: 19px; height: 19px; }
 .toast.leaving { opacity: 0; translate: 0 8px; filter: blur(2px); transition: opacity var(--fast) var(--out), translate var(--fast) var(--out), filter var(--fast) var(--out); }
 .toast.bad { background: light-dark(#b32416, #ff8a78); color: light-dark(#fff, #2a0f1c); }
 .toast button { min-height: 32px; margin-right: -9px; padding: 3px 12px; border: 0; border-radius: 8px; background: color-mix(in srgb, currentColor 18%, transparent); font-weight: 700; }
@@ -644,6 +655,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .back { display: inline-flex; margin: -6px 0 4px -10px; }
   .toasts { bottom: calc(var(--bar) + 10px); }
   .savebar { bottom: calc(var(--bar) + 8px); }
+  .finder .searchbar { flex-basis: 100%; }
   dialog.bottom { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   @starting-style { dialog.bottom[open] { opacity: 1; scale: 1; translate: 0 100%; } }
   dialog.bottom.leaving { opacity: 1; scale: 1; translate: 0 100%; transition-duration: var(--fast); }

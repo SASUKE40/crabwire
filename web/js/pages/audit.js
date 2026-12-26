@@ -2,11 +2,12 @@
 
 import { query } from "../api.js";
 import { h } from "../dom.js";
-import { t } from "../i18n.js";
+import { saying, t } from "../i18n.js";
+import { icon } from "../icons.js";
 import { forget, paged } from "../paged.js";
 import { remark, sentence } from "../sentences.js";
 import { any, list, maybe, num, shape, str } from "../shape.js";
-import { choice, empty, heading, lamp, loaded, platformName, project, table, time } from "../ui.js";
+import { choice, empty, heading, input, lamp, loaded, platformName, project, table, time } from "../ui.js";
 
 const AUDIT = shape({
   items: list(shape({
@@ -37,22 +38,37 @@ const ALWAYS = ["when", "what"];
 
 const line = (row, names) => ({ key: row.id, cells: names.map((name) => ({ class: `col-${name}`, inside: CELLS[name](row) })) });
 
+/** The words that are looked for, and per word the actions whose sentence has it. */
+function searching(text) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 10);
+  return words.length ? { q: words.join(" "), named: words.map((word) => saying("audit.", word).filter((name) => /^[a-z_]+$/.test(name))).join(";") } : {};
+}
+
 export default (page) => {
   let tab = "all";
+  let wanted = "";
+  let typed;
+  page.onEnd(() => clearTimeout(typed));
+  const search = ({ currentTarget }) => {
+    clearTimeout(typed);
+    typed = setTimeout(() => { wanted = currentTarget.value.trim(); page.redraw(); }, 300);
+  };
   forget("/api/audit");
   return () => {
-    const address = query("/api/audit", { limit: 25, actions: TABS[tab] });
+    const address = query("/api/audit", { limit: 25, actions: TABS[tab], ...searching(wanted) });
     const read = page.read(address, { shape: AUDIT });
     return [
       heading(t("nav.audit")),
-      choice(t("filter.show"), Object.keys(TABS).map((name) => [name, t(`audit.tab.${name}`)]), tab, (value) => { tab = value; page.redraw(); }),
+      h("div", { class: "finder" }, choice(t("filter.show"), Object.keys(TABS).map((name) => [name, t(`audit.tab.${name}`)]), tab, (value) => { tab = value; page.redraw(); }),
+        h("div", { class: "searchbar" }, icon("search"),
+          input("q", { type: "search", "aria-label": t("search"), placeholder: t("search"), maxlength: 200, oninput: search }))),
       loaded(read, (data) => {
         const [rows, more] = paged(page, address, data, { rows: "items", next: "next_cursor", param: "cursor", check: AUDIT });
         // What no row has gets no column.
         const names = NAMES.filter((name) => ALWAYS.includes(name) || rows.some((row) => CELLS[name](row)));
         return rows.length
           ? [h("div", { class: "log" }, table(names.map((name) => t(`audit.${name}`)), rows.map((row) => line(row, names)))), more]
-          : empty(t("audit.none"));
+          : empty(t(wanted ? "nothing" : "audit.none"));
       }),
     ];
   };

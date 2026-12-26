@@ -54,7 +54,7 @@ function pairing(page, csrf) {
   const projects = page.read("/api/projects", { shape: PROJECTS, stale: 60_000 }).data?.projects ?? [];
   return h("form", { class: "form row", method: "post", action: "/pairing/code" },
     h("input", { type: "hidden", name: "csrf", value: csrf ?? "" }),
-    field(t("agent"), input("agent", { id: "pair-agent", required: true, pattern: "[a-z0-9][a-z0-9\\-]{0,39}", placeholder: "codex" })),
+    field(t("agent"), input("agent", { id: "pair-agent", required: true, pattern: "[a-z0-9][a-z0-9\\-]{0,39}", "data-rule": t("field.agent"), placeholder: "codex" })),
     projects.length > 0 && field(t("project"), h("select", { name: "project", id: "pair-project" },
       h("option", { value: "" }, t("all")), projects.map((p) => h("option", { value: p.slug, key: p.slug }, p.name || p.slug)))),
     h("button", { type: "submit", class: "btn main", disabled: !csrf }, t("tokens.code")));

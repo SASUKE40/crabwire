@@ -13,6 +13,9 @@ use std::{collections::HashMap, net::IpAddr};
 
 const MAX_NAMES: usize = 50;
 const MAX_NAME: usize = 100;
+const MAX_QUERY: usize = 200;
+const MAX_WORDS: usize = 10;
+const MAX_NAMED: usize = 1000;
 
 pub fn routes() -> Router<SharedApp> {
     Router::new().route("/api/audit", get(list))
@@ -32,6 +35,7 @@ async fn list(State(app): State<SharedApp>, _owner: Owner, q: Params) -> Answer 
         outcome: q.short("outcome", MAX_NAME)?.map(str::to_string),
         before_id: q.int("cursor", 1..=i64::MAX)?,
         limit: limit as u32 + 1,
+        also: search(&q)?,
         conversation,
         ..Default::default()
     };
@@ -52,6 +56,47 @@ fn actions(q: &Params) -> Result<Option<String>, Failure> {
         return Err(Failure::param("actions"));
     }
     Ok((!names.is_empty()).then(|| names.join(",")))
+}
+
+/// What the console shows of a row, for a search: a match in a text that is hidden there would tell what it says.
+/// The marks are for `UNKNOWN_CALLER`, `SIGN_IN_PATHS` and `SAFE_DETAILS`.
+fn shown() -> (String, Vec<String>) {
+    let marks = |n: usize| vec!["?"; n].join(",");
+    let sql = format!(
+        "lower(replace(origin||' '||source||' '||action||' '
+            ||CASE outcome WHEN 'ok' THEN '' WHEN 'error' THEN 'failed' ELSE outcome END||' '
+            ||CASE WHEN target='' THEN destination WHEN action NOT IN ({}) OR target IN ({}) THEN target ELSE '' END||' '
+            ||CASE WHEN detail IN ({}) OR action IN ('route_set','route_remove','auto_route') THEN detail ELSE '' END||' '
+            ||coalesce((SELECT project FROM conversations WHERE handle=audit.conversation),''),'_',' '))",
+        marks(UNKNOWN_CALLER.len()),
+        marks(SIGN_IN_PATHS.len()),
+        marks(SAFE_DETAILS.len()),
+    );
+    let values = UNKNOWN_CALLER.iter().chain(SIGN_IN_PATHS).chain(SAFE_DETAILS);
+    (sql, values.map(|v| v.to_string()).collect())
+}
+
+/// Every word of `q` has to be in what is shown of a row. The console words the actions itself: the group of `named` at
+/// the place of a word lists the actions it has that word for. Groups are parted by `;`, actions by `,`.
+fn search(q: &Params) -> Result<Option<(String, Vec<String>)>, Failure> {
+    let words: Vec<&str> = q.short("q", MAX_QUERY)?.unwrap_or_default().split_whitespace().collect();
+    if words.len() > MAX_WORDS {
+        return Err(Failure::param("q"));
+    }
+    let mut groups = q.text("named").unwrap_or_default().split(';');
+    let (text, values) = shown();
+    let (mut parts, mut args) = (vec![], vec![]);
+    for word in &words {
+        let named: Vec<&str> = groups.next().unwrap_or_default().split(',').filter(|n| !n.is_empty()).collect();
+        if named.len() > MAX_NAMED || named.iter().any(|n| n.len() > MAX_NAME || n.contains('\0')) {
+            return Err(Failure::param("named"));
+        }
+        parts.push(format!("(instr({text}, lower(?)) > 0 OR action IN ({}))", vec!["?"; named.len()].join(",")));
+        args.extend(values.iter().cloned());
+        args.push(word.replace('_', " "));
+        args.extend(named.into_iter().map(String::from));
+    }
+    Ok((!words.is_empty()).then(|| (parts.join(" AND "), args)))
 }
 
 /// Display names by address.
@@ -327,6 +372,50 @@ mod tests {
             (&Value::Null, &Value::Null, &Value::Null)
         );
         assert_eq!((&known["detail"], &known["excerpt"], &known["metadata"]), (&Value::Null, &Value::Null, &json!({})));
+    }
+
+    #[tokio::test]
+    async fn a_search_finds_what_is_shown_and_nothing_else() {
+        let app = App::for_tests(test_config(json!({})));
+        let console = Console::new(&app).await;
+        app.store.with(|c| Ok(c.execute("DELETE FROM audit", [])?)).unwrap();
+        write(&app, "agent_send", "agent:muse", "ok", "a private hunter2");
+        write(&app, "memory_write", "/memories/projects/porto/facts/mem_17.md", "ok", "");
+        write(&app, "route_set", "agent:codex", "error", "agent any, project flat");
+        write(&app, "auth_failure", "/hidden/hunter2", "refused", "no credential");
+        let found = async |query: &str| -> Vec<String> {
+            let (status, page) = console.get(&format!("/audit?{query}")).await;
+            assert_eq!(status, 200, "{query}: {page}");
+            page["items"].as_array().unwrap().iter().map(|i| i["action"].as_str().unwrap().into()).collect()
+        };
+        for (query, actions) in [
+            ("q=MUSE", &["agent_send"][..]),
+            ("q=porto", &["memory_write"]),
+            ("q=mem_17", &["memory_write"]),
+            ("q=%25", &[]),
+            ("q=flat", &["route_set"]),
+            ("q=failed", &["route_set"]),
+            ("q=refused+credential", &["auth_failure"]),
+            ("q=refused+porto", &[]),
+            ("q=hunter2", &[]),
+            ("q=hidden", &[]),
+            ("q=ok", &[]),
+            // "sign in" is what the console calls it.
+            ("q=sign&named=auth_failure,login_link_used", &["auth_failure"]),
+            ("q=note+porto&named=memory_write;", &["memory_write"]),
+            ("q=porto+note&named=;memory_write", &["memory_write"]),
+            ("q=muse+note&named=;memory_write", &[]),
+            ("q=porto&actions=route_set", &[]),
+            ("q=++&limit=1", &["auth_failure"]),
+        ] {
+            assert_eq!(found(query).await, actions, "{query}");
+        }
+        let long = "a".repeat(201);
+        for (query, name) in [(format!("q={long}"), "q"), ("q=a+b+c+d+e+f+g+h+i+j+k".into(), "q")] {
+            assert_eq!(console.get(&format!("/audit?{query}")).await, (400, error(&format!("invalid {name}"))));
+        }
+        let many = vec!["a"; 1001].join(",");
+        assert_eq!(console.get(&format!("/audit?q=a&named={many}")).await, (400, error("invalid named")));
     }
 
     #[tokio::test]

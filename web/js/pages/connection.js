@@ -61,7 +61,7 @@ const DETAILS = {
     return [facts([[t("owners"), d.owner_id]]), section(t("signin"),
       lamp({ confirmed: "on", idle: "off", waiting: "off", scanned: "off", pin_required: "off" }[state] ?? "fault", t(`wechat.${state}`), { words: true }),
       ready && h("img", { class: "qr", key: `qr${generation}`, src: `/api/connections/wechat/qr?generation=${generation}`, alt: t("wechat.qr"), width: 240, height: 240 }),
-      state === "pin_required" && form(field(t("wechat.pin"), input("pin", { inputmode: "numeric", pattern: "[0-9]{1,12}", required: true, autocomplete: "one-time-code" })), t("send"),
+      state === "pin_required" && form(field(t("wechat.pin"), input("pin", { inputmode: "numeric", pattern: "[0-9]{1,12}", "data-rule": t("field.digits"), required: true, autocomplete: "one-time-code" })), t("send"),
         ({ pin }) => save(post("/api/connections/wechat/login/pin", { pin, generation }), null, reload)),
       h("div", { class: "actions" }, button(t("wechat.start"), () => save(post("/api/connections/wechat/login", {}), null, reload), { kind: state === "pin_required" ? "" : "main", disabled: !can })))];
   },

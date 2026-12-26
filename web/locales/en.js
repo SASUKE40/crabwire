@@ -150,6 +150,9 @@ export default {
   identity: "Name and picture", "identity.bot": "The bot itself", "identity.picture": "Picture", "identity.every": "Post as every agent", "identity.reset": "Reset", "identity.reset.ask": "Go back to the original name and picture?",
 
   "report.unavailable": "The report could not be prepared.", "report.blank": "Blank report", "report.drafts": "Drafts", "report.dismiss": "Dismiss draft",
+  "field.missing": "Fill this in", "field.choose": "Pick one", "field.number": "Enter a number", "field.whole": "Whole numbers only",
+  "field.range": "From {min} to {max}", "field.invalid": "Check this", "field.digits": "Digits only", "field.path": "Start with {root}",
+  "field.agent": "Small letters, numbers and dashes", "field.alias": "Letters, numbers and dashes",
   "report.title": "Title", "report.summary": "Summary", "report.what_happened": "What happened", "report.expected": "What you expected", "report.steps": "Steps",
   "report.notes": "Notes", "report.diagnostics": "Diagnostics", "report.open": "Open on GitHub", "report.copy": "Copy diagnostics",
   "report.trimmed": "The report was shortened. Paste the full diagnostics into it.", "report.blocked": "The browser blocked the new tab.",

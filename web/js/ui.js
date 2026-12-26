@@ -234,7 +234,7 @@ export function time(value, { full = false } = {}) {
 export function refreshTimes() {
   for (const el of document.querySelectorAll("time")) {
     const at = date(el.getAttribute("datetime"));
-    if (el.title !== el.textContent && el.textContent !== ago(at)) el.textContent = ago(at);
+    if (el.dataset.tip !== el.textContent && el.textContent !== ago(at)) el.textContent = ago(at);
   }
 }
 

@@ -156,6 +156,8 @@ pub struct Filter {
     pub since: Option<f64>,
     pub until: Option<f64>,
     pub before_id: Option<i64>,
+    /// A further condition over the columns of `audit`, with its arguments.
+    pub also: Option<(String, Vec<String>)>,
     pub oldest_first: bool,
     /// 0 means 50.
     pub limit: u32,
@@ -215,6 +217,10 @@ impl Filter {
                 ||excerpt||' '||detail||' '||coalesce(conversation,'')";
             parts.push(format!("instr(lower({columns}), lower(?)) > 0"));
             args.push(text.to_string().into());
+        }
+        if let Some((condition, values)) = &self.also {
+            parts.push(format!("({condition})"));
+            args.extend(values.iter().map(|v| v.clone().into()));
         }
         (parts.join(" AND "), args)
     }

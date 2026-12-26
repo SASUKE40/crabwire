@@ -65,7 +65,7 @@ function editor(page, note, done) {
 const rename = (page, note) => {
   const root = rootOf(note.scope);
   return formDialog(t("rename"), field(t("note.path"), input("path", {
-    value: note.path, required: true, maxlength: 250, pattern: `${root.replace(/[/\-.]/g, "\\$&")}.+`, title: root, autofocus: true,
+    value: note.path, required: true, maxlength: 250, pattern: `${root.replace(/[/\-.]/g, "\\$&")}.+`, "data-rule": t("field.path", { root }), autofocus: true,
   })), t("rename"), async (v) => after(page, await save(post(path`/api/memory/${note.id}/rename`, { path: v.path }), t("saved"))));
 };
 

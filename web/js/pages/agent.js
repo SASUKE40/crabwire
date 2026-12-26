@@ -60,7 +60,7 @@ const rename = (page, name) => formDialog(t("rename"),
   });
 
 const addAlias = (target) => formDialog(t("alias.add"),
-  field(t("alias"), input("alias", { required: true, maxlength: 40, pattern: "[A-Za-z0-9][A-Za-z0-9\\-]*", autofocus: true })), t("add"),
+  field(t("alias"), input("alias", { required: true, maxlength: 40, pattern: "[A-Za-z0-9][A-Za-z0-9\\-]*", "data-rule": t("field.alias"), autofocus: true })), t("add"),
   (v) => save(post("/api/aliases", { alias: v.alias.trim().toLowerCase(), target }), t("saved"), ...TOUCHED));
 
 async function removeAlias(alias) {

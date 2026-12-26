@@ -39,7 +39,7 @@ const FILES: &[(&str, &[u8])] = embed![
     "js/pages/about.js" "js/pages/agent.js" "js/pages/agents.js" "js/pages/audit.js" "js/pages/connection.js"
     "js/pages/inbox.js" "js/pages/memory.js" "js/pages/overview.js" "js/pages/project.js" "js/pages/projects.js" "js/pages/settings.js"
     "js/pages/tokens.js"
-    "js/passkeys.js" "js/report.js" "js/sentences.js" "js/setup.js" "js/shape.js" "js/ui.js"
+    "js/passkeys.js" "js/report.js" "js/sentences.js" "js/setup.js" "js/shape.js" "js/tips.js" "js/ui.js"
     "locales/en.js" "style.css" "theme.js"
 ];
 const SHELL: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/web/index.html"));

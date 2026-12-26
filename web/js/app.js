@@ -5,6 +5,7 @@ import { crab } from "./crab.js";
 import { h, patch } from "./dom.js";
 import { start, t } from "./i18n.js";
 import { icon } from "./icons.js";
+import { mountTips } from "./tips.js";
 import { dialog, mountToasts, notFound, refreshTimes, slide, slider, uid } from "./ui.js";
 import about from "./pages/about.js";
 import agent from "./pages/agent.js";
@@ -267,6 +268,7 @@ async function begin() {
   const skip = h("a", { class: "skip", href: "#main", onclick: (e) => { e.preventDefault(); main.focus(); } }, t("skip"));
   document.body.replaceChildren(skip, rail, main);
   mountToasts();
+  mountTips();
   history.scrollRestoration = "manual";
   document.addEventListener("click", followLink);
   addEventListener("popstate", () => { document.querySelector("dialog[open]")?.close(); arrive(false); });

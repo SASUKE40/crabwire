@@ -85,6 +85,11 @@ export function t(key, args) {
   return template(key, args).replace(/\{(\w+)\}/g, (all, name) => shown(args?.[name]) ?? all);
 }
 
+/** The rest of each key that starts with `prefix` and whose message has `word` in it, apart from its placeholders. */
+export const saying = (prefix, word) => Object.keys(en).filter((key) => key.startsWith(prefix)
+  && [catalog[key] ?? en[key]].filter((text) => typeof text === "string").some((text) => text.replace(/\{\w+\}/g, " ").toLowerCase().includes(word)))
+  .map((key) => key.slice(prefix.length));
+
 /** As `t`, for arguments that are elements: returns a list of children. */
 export function rich(key, args) {
   return template(key, args).split(/\{(\w+)\}/).map((part, i) => (i % 2 ? shown(args[part]) ?? "" : part));
