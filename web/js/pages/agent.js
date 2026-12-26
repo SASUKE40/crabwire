@@ -48,7 +48,9 @@ function appOf(kind, row) {
 function stateOf(kind, row, keys) {
   if (kind === "routine") return routineState(row.status);
   if (kind === "captain" || kind === "dot") return row.online ? "on" : "off";
-  return row.last_used_at || keys.some((key) => key.last_used_at) ? "on" : "off";
+  if (row.last_used_at || keys.some((key) => key.last_used_at)) return "on";
+  // Nothing is noted about the use of a key in the server's settings.
+  return kind === "mailbox" && !keys.length ? "unknown" : "off";
 }
 
 // ---- Dialogs ----

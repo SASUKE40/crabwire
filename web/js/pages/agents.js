@@ -3,8 +3,8 @@
 import { h } from "../dom.js";
 import { date, t } from "../i18n.js";
 import { setup } from "../setup.js";
-import { any, bool, list, maybe, shape, str } from "../shape.js";
-import { avatar, empty, heading, lamp, link, loaded, platformName, project, registrant, section, table, tabs, time, toast } from "../ui.js";
+import { bool, list, maybe, shape, str } from "../shape.js";
+import { avatar, empty, heading, lamp, link, loaded, platformName, project, registrant, table, tabs, time, toast } from "../ui.js";
 
 const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
@@ -14,7 +14,7 @@ export const AGENTS = shape({
   routines: list(shape({ name: str, block: str, agent: maybe(str), project: maybe(str), status: maybe(str), last_seen_at: maybe(str), registrant: WHO })),
   captains: list(TARGET), dots: list(TARGET),
   pending_claims: list(shape({ name: str, project: maybe(str), claim_url: maybe(str), created_at: maybe(str), registrant: WHO })),
-  static_keys: maybe(list(any)),
+  static_keys: maybe(list(str)),
 });
 const CLAIM = /^\/routines\/claim\/owner\/[a-f0-9]{32}$/;
 
@@ -25,8 +25,8 @@ export function routineState(status) {
 
 const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
 
-/** Keys and browser sign-ins of one agent as one row. */
-function clients(keys, signedIn) {
+/** Keys and browser sign-ins of one agent as one row. `fixed` are the names of the keys in the server's settings; `owner` is no agent. */
+function clients(keys, signedIn, fixed) {
   const found = new Map();
   for (const key of keys) {
     const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), app: key.client, projects: new Set(), who: key.registrant };
@@ -40,6 +40,9 @@ function clients(keys, signedIn) {
     row.seen = latest(row.seen, client.last_used_at);
     row.state = row.seen ? "on" : "off";
     found.set(client.agent, row);
+  }
+  for (const name of fixed) {
+    if (name !== "owner" && !found.has(name)) found.set(name, { id: name, name, kind: t("kind.client"), projects: new Set(), state: "unknown" });
   }
   return [...found.values()];
 }
@@ -60,7 +63,7 @@ export function all(data) {
       app: platformName(x.kind ?? x.block),
       state: routineState(x.status), projects: [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at, primary: x.primary,
     })),
-    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? []),
+    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? [], data.static_keys ?? []),
   ];
 }
 
@@ -96,9 +99,7 @@ export default (page) => {
     return [
       heading(t("nav.agents"), null,
         tabs(t("nav.agents"), [["/agents", t("agents.connected"), !connecting], ["/agents?view=setup", t("agents.connect"), connecting]])),
-      connecting ? view() : loaded(agents, (data) => [
-        lines(data), section(t("static"), data.static_keys?.length > 0 && h("ul", { class: "inline" }, data.static_keys.map((key) => h("li", { key }, h("a", { href: `/agents/${encodeURIComponent(key)}` }, key))))),
-      ]),
+      connecting ? view() : loaded(agents, lines),
     ];
   };
 };

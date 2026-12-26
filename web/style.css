@@ -82,7 +82,6 @@ small, .small { font-size: var(--t-s); color: var(--soft); }
 .soft { color: var(--soft); }
 .bad { color: var(--bad); }
 .issue { margin-bottom: 20px; }
-.inline { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .rows small:empty { display: none; }
 .big { font-size: var(--t-xl); font-weight: 700; }
 code, pre { font: 500 var(--t-xs)/1.5 var(--mono); }

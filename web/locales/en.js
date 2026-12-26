@@ -15,7 +15,7 @@ export default {
   yes: "Yes", no: "No", off: "Off", all: "All", you: "You", owner: "Owner", agent: "Agent", name: "Name", kind: "Kind", used: "Used",
   project: "Project", projects: "Projects", actions: "Actions", search: "Search", guide: "Guide", permissions: "Permissions", fixed: "Set in the configuration file",
   inherit: "Inherit", nobody: "Nobody", unlimited: "No limit", history: "History", direct: "Direct messages", seen: "Last seen",
-  registrant: "Registered by", primary: "primary", static: "From the configuration", chosen: { one: "{count} selected", other: "{count} selected" },
+  registrant: "Registered by", primary: "primary", chosen: { one: "{count} selected", other: "{count} selected" },
   changes: { one: "{count} change", other: "{count} changes" },
 
   "lamp.on": "On", "lamp.off": "Off", "lamp.fault": "Needs attention", "lamp.unknown": "Unknown",
