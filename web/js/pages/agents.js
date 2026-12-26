@@ -49,7 +49,7 @@ const target = (kind) => (x) => ({
   projects: x.projects ?? [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at,
 });
 
-function all(data) {
+export function all(data) {
   return [
     ...data.pending_claims.map((x) => ({
       id: `pending:${x.name}`, name: x.name, kind: t("kind.pending"), state: "off", projects: [x.project].filter(Boolean),

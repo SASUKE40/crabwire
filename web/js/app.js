@@ -14,21 +14,23 @@ import inbox from "./pages/inbox.js";
 import memory from "./pages/memory.js";
 import overview from "./pages/overview.js";
 import project from "./pages/project.js";
+import projects from "./pages/projects.js";
 import settings from "./pages/settings.js";
 import tokens from "./pages/tokens.js";
 
 const SECTIONS = [
-  ["/", "overview"], ["/agents", "agents"], ["/tokens", "tokens"], ["/inbox", "inbox"], ["/memory", "memory"],
+  ["/", "overview"], ["/agents", "agents"], ["/inbox", "inbox"], ["/projects", "projects"], ["/memory", "memory"], ["/tokens", "tokens"],
   ["/audit", "audit"], ["/settings", "settings"], ["/about", "about"],
 ];
-const ON_PHONES = 4;
+const ON_PHONES = 3;
 
 /** Page of a path: section for the menu, view, arguments, and whether one view serves all paths of the section. */
 const ROUTES = [
   [/^\/$/, "overview", overview],
-  [/^\/projects\/([^/]+)\/?$/, "overview", project],
   [/^\/agents\/?$/, "agents", agents],
   [/^\/agents\/([^/]+)\/?$/, "agents", agent],
+  [/^\/projects\/?$/, "projects", projects],
+  [/^\/projects\/([^/]+)\/?$/, "projects", project],
   [/^\/tokens\/?$/, "tokens", tokens],
   [/^\/inbox(?:\/([^/]+))?\/?$/, "inbox", inbox, true],
   [/^\/memory\/?$/, "memory", memory],
@@ -195,26 +197,16 @@ function drawRail() {
   ]);
 }
 
-const PROJECTS = "/api/projects";
-
 /** The sections that do not fit on a phone. Closes on a choice, a tap outside, Escape or a swipe down. */
-async function openMore() {
-  let projects = [];
+function openMore() {
   let from = null;
-  const redraw = [];
-  dialog(t("nav.more"), (close, draw) => {
-    redraw[0] = draw;
-    return h("ul", {
-      class: "sheet",
-      ontouchstart: (event) => { from = event.touches[0].clientY; },
-      ontouchend: (event) => { if (from !== null && event.changedTouches[0].clientY - from > 60) close(); },
-    }, projects.length > 0 && h("li", {}, h("a", { href: "/#projects" }, t("projects"))),
-    SECTIONS.slice(ON_PHONES).map(([href, name]) =>
-      h("li", {}, h("a", { href, "aria-current": page.section === name ? "page" : null }, t(`nav.${name}`)))));
-  });
+  dialog(t("nav.more"), (close) => h("ul", {
+    class: "sheet",
+    ontouchstart: (event) => { from = event.touches[0].clientY; },
+    ontouchend: (event) => { if (from !== null && event.changedTouches[0].clientY - from > 60) close(); },
+  }, SECTIONS.slice(ON_PHONES).map(([href, name]) =>
+    h("li", {}, h("a", { href, "aria-current": page.section === name ? "page" : null }, t(`nav.${name}`))))));
   document.querySelector("dialog[open]")?.classList.add("bottom");
-  projects = (await get(PROJECTS).catch(() => null))?.projects ?? [];
-  redraw[0]();
 }
 
 /** The command menu: every section and project, filtered while typing. */
@@ -252,7 +244,7 @@ async function openMenu() {
     ];
   });
   document.querySelector("dialog[open]")?.classList.add("jumper");
-  projects = (await get(PROJECTS).catch(() => null))?.projects ?? [];
+  projects = (await get("/api/projects").catch(() => null))?.projects ?? [];
   redraw();
   await open;
 }

@@ -79,6 +79,7 @@ async fn pages_need_the_owner() {
         "/settings",
         "/about",
         "/connections/slack",
+        "/projects",
         "/projects/site",
     ] {
         let res = get(&app, path, &[("cookie", &cookie), ("accept-language", "de"), ("accept", "text/html")]).await;
@@ -160,8 +161,6 @@ async fn old_addresses_move() {
         ("/classic?notice=avatar-refused", "/agents?notice=avatar-refused"),
         ("/classic?notice=//evil.example", "/"),
         ("/canvas/a/b", "/"),
-        ("/projects", "/"),
-        ("/projects/", "/"),
     ] {
         for method in ["GET", "HEAD"] {
             let res = call(&app, method, from, &[], String::new()).await;

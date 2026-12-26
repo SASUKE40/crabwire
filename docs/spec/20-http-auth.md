@@ -583,7 +583,7 @@ Stored paths are relative POSIX paths: ≤ 1024 characters, ≤ 32 segments, ≤
 
 ## 14. Pages, static files and security headers
 
-**Console shell.** `/`, `/projects/*` and `agents`, `tokens`, `inbox`, `memory`, `audit`, `settings`, `about`, `connections` with subpaths return the single-page app to the owner; others get 303 `/login?next=…`. Hashed files under `/app-assets/assets` are immutable; other app files revalidate. A missing build must not stop login or MCP.
+**Console shell.** `/` and `agents`, `projects`, `tokens`, `inbox`, `memory`, `audit`, `settings`, `about`, `connections` with subpaths return the single-page app to the owner; others get 303 `/login?next=…`. Hashed files under `/app-assets/assets` are immutable; other app files revalidate. A missing build must not stop login or MCP.
 
 Shell headers:
 
@@ -596,7 +596,7 @@ Shell headers:
 
 - `GET /avatars/{name}`: public, `max-age=3600`. Names that start with `slack-profile-` need the owner and are private.
 - `POST /slack/requests/{rid}/{approve|reject}`: owner form → 303 `/inbox`.
-- Old bookmarks: `/classic*`, `/canvas*` and `/projects` → 308 to the current page.
+- Old bookmarks: `/classic*` and `/canvas*` → 308 to the current page.
 - An unknown path returns a plain 404. When the browser accepts `text/html` and the path is not under `/api` or `/mcp`, return an HTML 404.
 
 **Locale.** `?lang=<code>` sets a one-year locale cookie. Otherwise cookie, then `Accept-Language`, then English. HTML varies on these.

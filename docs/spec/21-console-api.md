@@ -149,6 +149,10 @@ Derived Slack routes have ids `listen:<source>:<target>` and `reply:<target>:<so
 - `links` holds only safe reference values (no `://`, no line breaks) and `repos` as `owner/name` strings.
 - `systems` maps a system name to its reference for that project; `repos` and `slack channels` are comma-separated.
 
+### `POST /projects`
+
+`{name}` → `{slug}`. The slug comes from the ASCII letters and digits of the name (`Trip to Porto!` → `trip-to-porto`, at most 48 characters); a name that gives no valid slug gets `project-<n>`. A name that is empty or whose slug is taken → 400 `project_not_created` + `detail`.
+
 ## 4. Messages
 
 ### `GET /inbox`

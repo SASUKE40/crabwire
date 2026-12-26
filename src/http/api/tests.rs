@@ -755,6 +755,22 @@ async fn the_board_shows_each_agent_once() {
 }
 
 #[tokio::test]
+async fn projects_get_their_slug_from_the_name() {
+    let app = setup();
+    let console = Console::new(&app).await;
+    for (name, slug) in [("  Trip to  Porto! ", "trip-to-porto"), ("旅行", "project-1"), ("General", "project-2")] {
+        assert_eq!(console.call("POST", "/projects", json!({"name": name})).await, (200, json!({"slug": slug})));
+    }
+    assert_eq!(console.get("/projects/trip-to-porto").await.1["project"]["name"], "Trip to Porto!");
+    for name in ["trip to porto", " "] {
+        let (status, body) = console.call("POST", "/projects", json!({"name": name})).await;
+        assert_eq!((status, &body["error"], body["detail"].is_string()), (400, &json!("project_not_created"), true));
+    }
+    let extra = json!({"name": "a", "private": true});
+    assert_eq!(console.call("POST", "/projects", extra).await, (400, error("invalid_request")));
+}
+
+#[tokio::test]
 async fn slack_channels_and_direct_messages_are_sources() {
     let space = |team: &str| json!({"team_id": team, "intake": "none", "identities": {"bot": {"token_env": "NONE"}}});
     let app = app_with(

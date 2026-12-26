@@ -28,7 +28,7 @@ const FILES: &[(&str, &[u8])] = embed![
     "js/api.js" "js/app.js" "js/backup.js" "js/board.js" "js/dom.js" "js/i18n.js" "js/icons.js" "js/identity.js" "js/links.js"
     "js/markdown.js" "js/modes.js" "js/paged.js"
     "js/pages/about.js" "js/pages/agent.js" "js/pages/agents.js" "js/pages/audit.js" "js/pages/connection.js"
-    "js/pages/inbox.js" "js/pages/memory.js" "js/pages/overview.js" "js/pages/project.js" "js/pages/settings.js"
+    "js/pages/inbox.js" "js/pages/memory.js" "js/pages/overview.js" "js/pages/project.js" "js/pages/projects.js" "js/pages/settings.js"
     "js/pages/tokens.js"
     "js/passkeys.js" "js/report.js" "js/sentences.js" "js/setup.js" "js/shape.js" "js/ui.js"
     "locales/en.js" "style.css" "theme.js"
@@ -101,25 +101,15 @@ fn asset(name: &str, plain: &'static [u8]) -> Asset {
 pub fn routes() -> Router<SharedApp> {
     let mut r = Router::new()
         .route("/", get(shell))
-        .route("/projects/{*rest}", get(shell))
         .route("/app-assets/assets/theme.js", get(theme))
         .route("/app-assets/assets/{version}/{*name}", get(versioned))
         .route("/assets/{name}", get(shared));
-    for section in ["agents", "tokens", "inbox", "memory", "audit", "settings", "about", "connections"] {
+    for section in ["agents", "projects", "tokens", "inbox", "memory", "audit", "settings", "about", "connections"] {
         for path in [format!("/{section}"), format!("/{section}/"), format!("/{section}/{{*rest}}")] {
             r = r.route(&path, get(shell));
         }
     }
-    for path in [
-        "/classic",
-        "/classic/",
-        "/classic/{*rest}",
-        "/canvas",
-        "/canvas/",
-        "/canvas/{*rest}",
-        "/projects",
-        "/projects/",
-    ] {
+    for path in ["/classic", "/classic/", "/classic/{*rest}", "/canvas", "/canvas/", "/canvas/{*rest}"] {
         r = r.route(path, get(moved));
     }
     r

@@ -2,7 +2,7 @@
 // Messages that start with `server.` translate what the server says; the server's own English is used without them.
 
 export default {
-  "nav.label": "Sections", "nav.overview": "Overview", "nav.agents": "Agents", "nav.tokens": "Tokens", "nav.inbox": "Inbox",
+  "nav.label": "Sections", "nav.overview": "Overview", "nav.agents": "Agents", "nav.projects": "Projects", "nav.tokens": "Tokens", "nav.inbox": "Inbox",
   "nav.memory": "Memory", "nav.audit": "Audit", "nav.settings": "Settings", "nav.about": "About", "nav.more": "More",
   skip: "Skip to content", jump: "Go to", loading: "Loading", nothing: "Nothing matches.", notfound: "There is nothing here.",
   stale: "Not up to date. Trying again.", retry: "Try again", report: "Report a problem", "time.now": "now",
@@ -26,7 +26,7 @@ export default {
   "error.request_too_large": "That is too large.", "error.invalid_request": "The server refused these values.", "error.slow_down": "Too many tries. Wait a little.",
   "error.update_in_progress": "An update is running. Try again in a minute.", "error.unsafe_link": "The server sent an address that is not safe to open.",
   "error.decision_refused": "Already decided, or expired.", "error.pause_not_found": "No longer paused.", "error.key_not_found": "This key is already gone.",
-  "error.code_not_created": "No code was made.", "error.agent_not_found": "No such agent.", "error.ambiguous_agent": "Several agents have this name.",
+  "error.code_not_created": "No code was made.", "error.project_not_created": "No project was made.", "error.agent_not_found": "No such agent.", "error.ambiguous_agent": "Several agents have this name.",
   "error.agent_not_renamed": "Not renamed.", "error.routine_not_found": "This routine is already gone.", "error.routine_not_removed": "The routine was not removed.",
   "error.routine_not_saved": "The routine was not changed.", "error.invalid_access": "Not a valid list:", "error.access_from_config": "Set in the configuration file:",
   "error.invalid_alias": "Use lowercase letters, digits and dashes.", "error.target_not_found": "This agent has no address now.",
@@ -39,7 +39,7 @@ export default {
   "error.last_method": "This is your only way to sign in. Add another one first.", "error.passkey_failed": "No passkey was made.",
   "error.login_unavailable": "The sign-in did not start.", "error.pin_not_accepted": "This PIN is wrong or too late.",
 
-  "runtime.on": "Online", "runtime.off": "Offline", host: "Host", uptime: "Up", version: "Version", "projects.none": "No projects yet", unassigned: "Without a project",
+  "runtime.on": "Online", "runtime.off": "Offline", host: "Host", uptime: "Up", version: "Version", "projects.none": "No projects yet", "projects.new": "New project", unassigned: "Without a project",
   "project.open": { one: "{count} open", other: "{count} open" }, "project.notes": { one: "{count} note", other: "{count} notes" },
   "project.cap": { one: "{count} turn at most", other: "{count} turns at most" }, "project.cap.off": "no turn limit",
   "project.board": "Board", "project.prompt": "Copy coordinator prompt", "project.unknown": "No such project", "project.sources": "Sources",

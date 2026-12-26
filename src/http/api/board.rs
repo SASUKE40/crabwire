@@ -1,6 +1,6 @@
 //! Board and projects (section 3).
 
-use super::{Answer, Failure, agents as rows, local_url, messages::Names, registrant, routing};
+use super::{Answer, Body, Failure, agents as rows, local_url, messages::Names, registrant, routing};
 use crate::{
     Result,
     app::SharedApp,
@@ -16,6 +16,7 @@ use axum::{
     extract::{Path, State},
     routing::get,
 };
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeSet, HashMap};
 
@@ -24,7 +25,7 @@ type App = State<SharedApp>;
 pub fn routes() -> Router<SharedApp> {
     Router::new()
         .route("/api/board", get(board))
-        .route("/api/projects", get(all_projects))
+        .route("/api/projects", get(all_projects).post(add_project))
         .route("/api/projects/{slug}", get(project))
         .route("/api/board/projects/{slug}", get(project))
 }
@@ -505,6 +506,39 @@ async fn all_projects(State(app): App, owner: Owner) -> Answer {
         rows.push(Value::Object(row));
     }
     Ok(Json(json!({"projects": rows, "systems": systems})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct New {
+    name: String,
+}
+
+/// The slug a name gives: `Trip to Porto!` is `trip-to-porto`. None when nothing usable is left.
+fn slug_of(name: &str) -> Option<String> {
+    let words: Vec<String> = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect();
+    let mut slug = words.join("-");
+    slug.truncate(48);
+    let slug = slug.trim_end_matches('-');
+    projects::valid_slug(slug).then(|| slug.to_string())
+}
+
+/// A name without a usable slug, such as one in another script, gets a numbered one.
+async fn add_project(State(app): App, owner: Owner, Body(new): Body<New>) -> Answer {
+    let slug = match slug_of(&new.name) {
+        Some(slug) => slug,
+        None => {
+            let taken: BTreeSet<String> =
+                projects::all(&app, true)?.iter().filter_map(|p| p["slug"].as_str().map(str::to_string)).collect();
+            (1..).map(|n| format!("project-{n}")).find(|slug| !taken.contains(slug)).unwrap_or_default()
+        }
+    };
+    let made = projects::create(&app, &owner.caller(), &slug, &new.name, "", Value::Null, false);
+    Ok(Json(json!({"slug": made.map_err(Failure::refused("project_not_created"))?["slug"]})))
 }
 
 #[cfg(test)]
