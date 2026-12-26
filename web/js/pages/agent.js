@@ -42,7 +42,7 @@ function address(id) {
 function stateOf(kind, row, keys) {
   if (kind === "routine") return routineState(row.status);
   if (kind === "captain" || kind === "dot") return row.online ? "on" : "off";
-  return keys.some((key) => key.last_used_at) ? "on" : "off";
+  return row.last_used_at || keys.some((key) => key.last_used_at) ? "on" : "off";
 }
 
 // ---- Dialogs ----
@@ -191,7 +191,7 @@ function details(page, data) {
   return [
     h("div", { class: "runtime" }, lamp(state, undefined, { words: true }), target && code(target, t("copy.address"))),
     facts([
-      [t("kind"), t(`kind.${kind}`)], [t("block"), row.block && platformName(row.block)], [t("project"), project(row.project)],
+      [t("kind"), t(`kind.${"client" in row ? "client" : kind}`)], [t("block"), row.block && platformName(row.block)], [t("project"), project(row.project)],
       [t("project.fact.claude"), row.claude_project], [t("agent.test"), kind === "routine" && row.status],
       [t("registrant"), registrant(row.registrant)], [t("project.fact.created"), time(row.created_at)],
       [t("seen"), time(row.last_seen_at ?? row.last_used_at)],

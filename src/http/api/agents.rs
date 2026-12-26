@@ -6,7 +6,7 @@ use crate::{
     app::SharedApp,
     blocks::{claude_routine, grok_routine, routines},
     core::{access, agents, audit, connect, guide, memory, pairing, routes as table, targets, visibility, wakes},
-    http::login::Owner,
+    http::{login::Owner, oauth},
     types::Target,
     util,
 };
@@ -44,6 +44,7 @@ pub fn routes() -> Router<SharedApp> {
 struct Rows {
     routines: Vec<Value>,
     keys: Vec<Value>,
+    clients: Vec<Value>,
     captains: Vec<Value>,
     dots: Vec<Value>,
 }
@@ -61,7 +62,13 @@ impl Rows {
         let of_kind = |kind: &str| -> Result<Vec<Value>> {
             listed.iter().filter(|t| t.kind == kind).map(|t| target_row(app, t, &aliases, &routes)).collect()
         };
-        Ok(Self { captains: of_kind("captain")?, dots: of_kind("dot")?, keys: keys(app, &aliases)?, routines })
+        Ok(Self {
+            captains: of_kind("captain")?,
+            dots: of_kind("dot")?,
+            keys: keys(app, &aliases)?,
+            clients: clients(app)?,
+            routines,
+        })
     }
 }
 
@@ -88,6 +95,21 @@ fn keys(app: &SharedApp, aliases: &[Value]) -> Result<Vec<Value>> {
         }))
     };
     pairing::keys(app, false)?.into_iter().map(row).collect()
+}
+
+/// Apps that signed in through the browser and can still call.
+fn clients(app: &SharedApp) -> Result<Vec<Value>> {
+    let mut rows = vec![];
+    for client in oauth::clients(app)? {
+        let Some(agent) = client["agent"].as_str() else { continue };
+        // Both are times in the same format, so the later one is the greater text.
+        let active = access::last_active(app, agent)?.map(util::iso);
+        let seen = active.max(client["last_used_at"].as_str().map(str::to_string));
+        rows.push(json!({
+            "agent": agent, "client": client["client_name"], "created_at": client["created_at"], "last_used_at": seen,
+        }));
+    }
+    Ok(rows)
 }
 
 /// Row of a Captain or Dot.
@@ -135,7 +157,7 @@ async fn list(State(app): App) -> Answer {
     }
     let names: Vec<String> = app.cfg.static_keys().into_keys().collect();
     Ok(Json(json!({
-        "routines": rows.routines, "keys": rows.keys, "pending_claims": pending, "captains": rows.captains,
+        "routines": rows.routines, "keys": rows.keys, "clients": rows.clients, "pending_claims": pending, "captains": rows.captains,
         "dots": rows.dots, "static_keys": names,
     })))
 }
@@ -197,10 +219,16 @@ async fn show(app: &SharedApp, id: &str, kind: Option<&str>, block: Option<&str>
     if found.is_none() && wanted("mailbox") && block.is_none() && agents::is_known(app, id)? {
         let limits = access::describe(app, id).unwrap_or_default();
         let aliases = aliases_of(&targets::aliases(app)?, &format!("agent:{id}"));
-        let row = json!({
+        let mut row = json!({
             "agent": id, "name": agents::label(app, id), "address": format!("agent:{id}"), "aliases": aliases,
             "access": {"scopes": limits["scopes"], "tools": limits["tools"], "targets": limits["targets"]},
         });
+        let own = rows.clients.iter().filter(|c| c["agent"] == id);
+        if let Some(client) = own.max_by_key(|c| c["last_used_at"].as_str().map(str::to_string)) {
+            for key in ["client", "created_at", "last_used_at"] {
+                row[key] = client[key].clone();
+            }
+        }
         found = Some(("mailbox", row));
     }
     let (kind, row) = found.ok_or_else(|| Failure::new(404, "agent_not_found"))?;

@@ -580,6 +580,19 @@ async fn agents_and_their_details() {
         (&json!("jam_1"), &json!(true), &json!("private"))
     );
 
+    // An app that signed in through the browser has no key.
+    assert_eq!(all["clients"], json!([]));
+    let sql = "INSERT INTO oauth_clients VALUES ('c','dynamic','Muse','[]','none',NULL,'muse',0,60);
+         INSERT INTO oauth_clients VALUES ('d','dynamic','Muse','[]','none',NULL,NULL,0,NULL);
+         INSERT INTO oauth_tokens VALUES ('h','refresh','f','c','muse','https://crabwire.example.com/mcp',0,1e12,NULL)";
+    app.store.with(|c| Ok(c.execute_batch(sql)?)).unwrap();
+    let signed_in = |seen: &str| json!({"agent": "muse", "client": "Muse", "created_at": "1970-01-01T00:00:00+00:00", "last_used_at": seen});
+    assert_eq!(console.get("/agents").await.1["clients"], json!([signed_in("1970-01-01T00:01:00+00:00")]));
+    app.store.with(|c| Ok(c.execute("INSERT INTO agent_activity VALUES ('muse','oauth','c',120)", [])?)).unwrap();
+    assert_eq!(console.get("/agents").await.1["clients"], json!([signed_in("1970-01-01T00:02:00+00:00")]));
+    let muse = console.get("/agents/detail?kind=mailbox&id=muse").await.1["agent"].clone();
+    assert_eq!((&muse["client"], &muse["last_used_at"]), (&json!("Muse"), &json!("1970-01-01T00:02:00+00:00")));
+
     let detail = |query: &str| console.get(format!("/agents/detail?{query}"));
     assert_eq!(detail("kind=routine&id=nightly").await, (409, error("ambiguous_agent")));
     let (status, one) = detail("kind=routine&id=nightly&block=two").await;

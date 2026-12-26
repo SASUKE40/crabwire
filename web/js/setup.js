@@ -36,7 +36,7 @@ export function setup(page, agents) {
     const origin = data.public_origin ?? location.origin;
     const fill = (text) => text.replace(EXAMPLES, origin);
     const names = [
-      ...known.keys.map((k) => k.agent), ...known.keys.map((k) => k.client),
+      ...known.keys.map((k) => k.agent), ...known.keys.map((k) => k.client), ...(known.clients ?? []).map((c) => c.agent),
       ...known.routines.map((r) => (/grok/.test(r.block) ? "grok-bot" : "claude-project")),
       ...(known.dots.length ? ["dots", "dot"] : []), ...(known.captains.length ? ["captain", "capy"] : []),
     ];

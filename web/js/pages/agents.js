@@ -10,6 +10,7 @@ const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
 export const AGENTS = shape({
   keys: list(shape({ id: str, agent: str, project: maybe(str), last_used_at: maybe(str), registrant: WHO })),
+  clients: maybe(list(shape({ agent: str, client: maybe(str), last_used_at: maybe(str) }))),
   routines: list(shape({ name: str, block: str, agent: maybe(str), project: maybe(str), status: maybe(str), last_seen_at: maybe(str), registrant: WHO })),
   captains: list(TARGET), dots: list(TARGET),
   pending_claims: list(shape({ name: str, project: maybe(str), claim_url: maybe(str), created_at: maybe(str), registrant: WHO })),
@@ -24,8 +25,8 @@ export function routineState(status) {
 
 const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
 
-/** Keys of one agent as one row. */
-function clients(keys) {
+/** Keys and browser sign-ins of one agent as one row. */
+function clients(keys, signedIn) {
   const found = new Map();
   for (const key of keys) {
     const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), projects: new Set(), who: key.registrant };
@@ -33,6 +34,12 @@ function clients(keys) {
     row.seen = latest(row.seen, key.last_used_at);
     row.state = row.seen ? "on" : "off";
     found.set(key.agent, row);
+  }
+  for (const client of signedIn) {
+    const row = found.get(client.agent) ?? { id: `mailbox:${client.agent}`, name: client.agent, kind: t("kind.client"), projects: new Set() };
+    row.seen = latest(row.seen, client.last_used_at);
+    row.state = row.seen ? "on" : "off";
+    found.set(client.agent, row);
   }
   return [...found.values()];
 }
@@ -52,7 +59,7 @@ function all(data) {
       id: `routine:${x.block}:${x.name}`, name: x.name, kind: `${platformName(x.kind ?? x.block)} · ${t("kind.routine")}`,
       state: routineState(x.status), projects: [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at, primary: x.primary,
     })),
-    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys),
+    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? []),
   ];
 }
 

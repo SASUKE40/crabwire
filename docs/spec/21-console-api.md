@@ -282,6 +282,7 @@ Metadata only. This endpoint never decrypts a value and never returns one.
 | --- | --- |
 | `routines` | `block, name, kind, agent, project, routine_id, claude_project, slugs, source, status, primary, visibility, visibility_resource, address, aliases, created_by, created_at, last_seen_at, registrant` |
 | `keys` | `id, agent, project, client, created_by, created_at, last_used_at, registrant, aliases, access:{scopes,tools,targets}` (each null or a list) |
+| `clients` | `agent, client, created_at, last_used_at`: apps that signed in through the browser and still hold a live grant |
 | `pending_claims` | `name, routine_id, project, claude_project, primary, created_by, claim_url, created_at, expires_at, new_project, registrant` |
 | `captains`, `dots` | `id, name, kind, block, address, slugs, level, project, created_at, created_by, registrant, avatar_url?, projects, source, last_seen_at, online, visibility, visibility_resource?, aliases` |
 | `static_keys` | names |
@@ -292,7 +293,7 @@ Metadata only. This endpoint never decrypts a value and never returns one.
 
 - `detail` needs `id` and `kind` = `routine`, `captain`, `dot`, `key` or `mailbox`. `block` narrows the search.
 - The path form also matches a name, a routine id or a slug, with `kind` optional.
-- Response: `{kind, agent, routines, keys, memory:{recall,save}, routes, audit, fire_caps?}`. `agent` is the matching row; the lists hold only related rows. `mailbox` stands for an agent that has only keys.
+- Response: `{kind, agent, routines, keys, memory:{recall,save}, routes, audit, fire_caps?}`. `agent` is the matching row; the lists hold only related rows. `mailbox` stands for an agent that has only keys or a browser sign-in; with a sign-in its row also has `client`, `created_at` and `last_used_at`.
 - Errors: 400 `invalid_agent` (bad kind, no id, id over 200 characters), 404 `agent_not_found`, 409 `ambiguous_agent`.
 
 ### `GET /agents/setup`

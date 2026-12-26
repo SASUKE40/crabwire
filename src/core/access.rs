@@ -639,6 +639,12 @@ pub fn note_active(app: &SharedApp, who: &Caller) {
     }
 }
 
+/// When the agent last made a call with an owner-trusted credential.
+pub fn last_active(app: &SharedApp, agent: &str) -> Result<Option<f64>> {
+    let sql = "SELECT at FROM agent_activity WHERE agent=?1";
+    app.store.with(|c| Ok(c.query_row(sql, [agent], |r| r.get(0)).optional()?))
+}
+
 /// Agents active within `seconds`, most recent first, whose credential still works.
 pub fn active_agents(app: &SharedApp, seconds: f64) -> Vec<Caller> {
     let rows = app.store.with(|c| {
