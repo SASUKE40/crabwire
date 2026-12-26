@@ -1,4 +1,4 @@
-// Every message of the console. Keys are stable; `{name}` marks an argument; `one` and `other` are plural forms.
+// Every message of the console. Keys are stable; `{name}` marks an argument; `_one` and `_other` are plural forms.
 // Messages that start with `server.` translate what the server says; the server's own English is used without them.
 
 export default {
@@ -15,8 +15,8 @@ export default {
   yes: "Yes", no: "No", off: "Off", all: "All", you: "You", owner: "Owner", agent: "Agent", name: "Name", kind: "Kind", used: "Used",
   project: "Project", projects: "Projects", actions: "Actions", search: "Search", guide: "Guide", permissions: "Permissions", fixed: "Set in the configuration file",
   inherit: "Inherit", nobody: "Nobody", unlimited: "No limit", history: "History", direct: "Direct messages", seen: "Last seen",
-  registrant: "Registered by", primary: "primary", chosen: { one: "{count} selected", other: "{count} selected" },
-  changes: { one: "{count} change", other: "{count} changes" },
+  registrant: "Registered by", primary: "primary", chosen_one: "{count} selected", chosen_other: "{count} selected",
+  changes_one: "{count} change", changes_other: "{count} changes",
 
   "lamp.on": "On", "lamp.off": "Off", "lamp.fault": "Needs attention", "lamp.unknown": "Unknown",
 
@@ -41,7 +41,7 @@ export default {
   "error.login_unavailable": "The sign-in did not start.", "error.pin_not_accepted": "This PIN is wrong or too late.",
 
   "runtime.on": "Online", "runtime.off": "Offline", host: "Host", uptime: "Up", version: "Version", "projects.none": "No projects yet", "projects.new": "New project", unassigned: "Without a project",
-  "project.open": { one: "{count} open", other: "{count} open" }, "project.notes": { one: "{count} note", other: "{count} notes" },
+  "project.open_one": "{count} open", "project.open_other": "{count} open", "project.notes_one": "{count} note", "project.notes_other": "{count} notes",
   "project.board": "Board", "project.prompt": "Copy coordinator prompt", "project.unknown": "No such project", "project.sources": "Sources",
   "project.fact.cap": "Turn limit", "project.fact.open": "Open", "project.fact.created": "Created", "project.fact.claude": "Claude project",
   "project.fact.archived": "Archived", "project.unused": "No agent has used this project yet", conversations: "Conversations", conversation: "Conversation", routes: "Routes",
@@ -58,7 +58,7 @@ export default {
   visibility: "Visibility", "visibility.private": "Private", "visibility.shared": "Shared",
   "memory.recall": "Recall", "memory.save": "Save", "level.always": "Always", "level.proactive": "When useful", "level.lazy": "When asked",
   "level.on-request": "When asked", "level.off": "Never",
-  caps: "Start limits", "caps.burst": { one: "Starts in {count} minute", other: "Starts in {count} minutes" }, "caps.burst.any": "Starts at once", "caps.daily": "Starts in a day",
+  caps: "Start limits", "caps.burst_one": "Starts in {count} minute", "caps.burst_other": "Starts in {count} minutes", "caps.burst.any": "Starts at once", "caps.daily": "Starts in a day",
   access: "Access", "access.scopes": "Memory scopes", "access.tools": "Tools", "access.targets": "Targets", "access.any": "Everything",
   "access.owner": "Act with owner rights", "access.owner.ask": "This agent will be able to do everything you can.", "access.allow": "Allow",
 
@@ -69,14 +69,14 @@ export default {
   "routine.remove.text": "Messages will no longer start it.", "tokens.scope.ask": "Take {scope} away from {name}?",
 
   "inbox.none": "No messages yet", "inbox.unknown": "No such conversation", "inbox.unread": "Unread", "inbox.mark": "Mark read", "inbox.most": "At most {count} at a time.",
-  "inbox.read": { one: "Marked read", other: "{count} marked read" }, sort: "Order", "sort.newest": "Newest first", "sort.oldest": "Oldest first", filters: "Filters",
+  "inbox.read_one": "Marked read", "inbox.read_other": "{count} marked read", sort: "Order", "sort.newest": "Newest first", "sort.oldest": "Oldest first", filters: "Filters",
   "filter.show": "Show", "filter.sender": "From", "filter.recipient": "To", "filter.channel": "Channel", "filter.block": "Block", "filter.project": "Project",
   "filter.kind": "Kind", "filter.status": "Status",
   "status.sent": "sent", "status.delivered": "delivered", "status.answered": "answered", "status.completed": "done", "status.cancelled": "cancelled",
   "status.queued": "queued", "status.open": "open", "status.closed": "closed", "status.failed": "failed",
   "item.message": "Message", "item.reply": "Reply", "item.final": "Final answer", "item.watch_digest": "Digest", "item.triage_note": "Triage note",
   "item.slack_event": "Slack event", "item.telegram_event": "Telegram event", "item.discord_event": "Discord event", "item.wechat_event": "WeChat event",
-  "item.context": "Context", "item.conversation": "Conversation", "item.count": { one: "{count} event", other: "{count} events" },
+  "item.context": "Context", "item.conversation": "Conversation", "item.count_one": "{count} event", "item.count_other": "{count} events",
   "item.trust": "trust: {level}", "item.thread": "thread {id}", "item.message.id": "message {id}", "item.answers": "answers this",
   "side.owner": "Owner", "side.agent": "Agent", "side.external": "Outside", "side.system": "crabwire",
   "write.waits": "{who} wants to post to", "pause.why": "Paused after {count} turns", "pause.resume": "Let it continue", "pause.resumed": "Continues",
@@ -117,7 +117,7 @@ export default {
   "audit.chat_main_set": "choose who answers in {target}", "audit.auth_failure": "sign in", "audit.auth_missing": "request without a sign-in", "audit.rate_limited": "too many requests",
 
   modes: "Modes", "modes.none": "No channels here", "modes.channel": "Channel", "modes.mode": "Mode", "modes.target": "Agent", "modes.notes": "Notes", "modes.permission": "Needs permission to write issues",
-  "modes.failed": { one: "{count} change was not saved", other: "{count} changes were not saved" }, "modes.digest": { one: "{count} event waits", other: "{count} events wait" },
+  "modes.failed_one": "{count} change was not saved", "modes.failed_other": "{count} changes were not saved", "modes.digest_one": "{count} event waits", "modes.digest_other": "{count} events wait",
   "mode.off": "Off", "mode.watch": "Watch", "mode.assist": "Assist", "mode.triage": "Triage", "mode.work": "Work", "mode.inherit": "Inherit",
   "source.override": "set here", "source.channel": "from the channel", "source.space": "from the space", "source.project": "from the project", "source.default": "default", "source.legacy": "from old settings",
   "action.reply": "Reply", "action.label": "Label", "action.comment": "Comment", "action.open_issue": "Open issues", "action.link_duplicate": "Link duplicates", "action.notify_owner": "Tell the owner",
@@ -147,7 +147,7 @@ export default {
   "wechat.qr": "Sign-in code", "wechat.pin": "PIN", "wechat.start": "Start sign-in", "imessage.handles": "Allowed contacts", "imessage.last": "Last message",
   "github.credential": "Credential", "github.app": "GitHub App", "github.pat": "Access token", "github.dropped": "Dropped", "github.refused": "Refused", "github.repositories": "Repositories",
   "webhook.where": "Address", "webhook.check": "Check", "webhook.events": "Events", "webhook.last": "Last event", "webhook.set": "Secret set", "webhook.waiting": "Waiting for its secret",
-  "webhook.inbound": "in", "webhook.outbound": "out", "webhook.in": "in", "webhook.out": "out", "webhook.refused": { one: "{count} refused", other: "{count} refused" },
+  "webhook.inbound": "in", "webhook.outbound": "out", "webhook.in": "in", "webhook.out": "out", "webhook.refused_one": "{count} refused", "webhook.refused_other": "{count} refused",
   identity: "Name and picture", "identity.bot": "The bot itself", "identity.picture": "Picture", "identity.every": "Post as every agent", "identity.reset": "Reset", "identity.reset.ask": "Go back to the original name and picture?",
 
   "report.unavailable": "The report could not be prepared.", "report.blank": "Blank report", "report.drafts": "Drafts", "report.dismiss": "Dismiss draft",

@@ -19,7 +19,7 @@ macro_rules! embed {
     };
 }
 
-/// Everything in `web/` except the shell and the font licence.
+/// Everything in `web/` except the shell and the licences.
 const FILES: &[(&str, &[u8])] = embed![
     "agents/amp.webp" "agents/antigravity.webp" "agents/bb.webp" "agents/capy.webp" "agents/chatgpt.webp"
     "agents/claude.webp" "agents/cline.webp" "agents/cloudflare.webp" "agents/cmux.webp" "agents/codex.webp"
@@ -39,7 +39,7 @@ const FILES: &[(&str, &[u8])] = embed![
     "js/pages/about.js" "js/pages/agent.js" "js/pages/agents.js" "js/pages/audit.js" "js/pages/connection.js"
     "js/pages/inbox.js" "js/pages/memory.js" "js/pages/overview.js" "js/pages/project.js" "js/pages/projects.js" "js/pages/settings.js"
     "js/pages/tokens.js"
-    "js/passkeys.js" "js/report.js" "js/sentences.js" "js/setup.js" "js/shape.js" "js/tips.js" "js/ui.js"
+    "js/passkeys.js" "js/report.js" "js/sentences.js" "js/setup.js" "js/shape.js" "js/tips.js" "js/ui.js" "js/vendor/i18next.js"
     "locales/en.js" "style.css" "theme.js"
 ];
 const SHELL: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/web/index.html"));

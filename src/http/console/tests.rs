@@ -184,7 +184,7 @@ fn nothing_is_left_out() {
             }
         }
     }
-    found.retain(|name| !["index.html", "fonts/OFL.txt"].contains(&name.as_str()));
+    found.retain(|name| !["index.html", "fonts/OFL.txt", "js/vendor/i18next-LICENSE.txt"].contains(&name.as_str()));
     assert_eq!(found, FILES.iter().map(|(name, _)| name.to_string()).collect());
 }
 
@@ -213,8 +213,9 @@ fn every_import_leads_to_a_file() {
 #[test]
 fn every_message_exists() {
     let messages = std::str::from_utf8(BUNDLE.assets["locales/en.js"].plain).unwrap();
-    let key = regex::Regex::new(r#"(?m)(?:^|[ ,{])"?([\w.\-]+)"?: ["{]"#).unwrap();
-    let known: BTreeSet<_> = key.captures_iter(messages).map(|c| c.get(1).unwrap().as_str()).collect();
+    let key = regex::Regex::new(r#"(?m)(?:^|[ ,{])"?([\w.\-]+)"?: ""#).unwrap();
+    let known = key.captures_iter(messages).map(|c| c.get(1).unwrap().as_str());
+    let known: BTreeSet<_> = known.map(|key| key.strip_suffix("_other").unwrap_or(key)).collect();
     let used = regex::Regex::new(r#"\b(?:t|rich)\("([\w.\-]+)""#).unwrap();
     for (name, code) in scripts() {
         for found in used.captures_iter(code) {

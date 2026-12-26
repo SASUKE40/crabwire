@@ -1,6 +1,8 @@
-// Languages, messages, plurals and times. To add a language, write `locales/<tag>.js` with the keys of `en.js` (any
-// subset) and add it to `CATALOGS`; the picker in the settings appears with the second one.
+// Languages, messages, plurals and times, on top of i18next. To add a language, write `locales/<tag>.js` with the keys
+// of `en.js` (any subset, each plural with all forms the language has) and add it to `CATALOGS`; the picker in the
+// settings appears with the second one.
 
+import i18next from "./vendor/i18next.js";
 import en from "../locales/en.js";
 
 const CATALOGS = { en: async () => en };
@@ -12,8 +14,21 @@ export const NAMES = {
 export const available = Object.keys(CATALOGS);
 const COOKIE = "crabwire-locale";
 
+const SPACE = "translation";
+
+/** A value of the server that has no message yet reads as words. */
+const plain = (key) => key.slice(key.lastIndexOf(".") + 1).replaceAll(/[_-]+/g, " ");
+
+// Keys are flat, and text of agents is only ever a value: it is neither escaped, as it never becomes HTML, nor read.
+i18next.init({
+  lng: "en", fallbackLng: "en", initAsync: false, resources: { en: { [SPACE]: en } },
+  keySeparator: false, nsSeparator: false,
+  interpolation: { prefix: "{", suffix: "}", escapeValue: false },
+  missingInterpolationHandler: (text, match) => match[0],
+  parseMissingKeyHandler: plain,
+});
+
 let locale = "en";
-let catalog = en;
 
 /** The supported language a tag stands for. */
 function supported(tag) {
@@ -36,11 +51,12 @@ function remember(tag) {
 
 async function load(tag) {
   try {
-    catalog = await CATALOGS[tag]();
+    i18next.addResourceBundle(tag, SPACE, await CATALOGS[tag]());
     locale = tag;
   } catch {
-    [catalog, locale] = [en, "en"];
+    locale = "en";
   }
+  await i18next.changeLanguage(locale);
   document.documentElement.lang = locale;
 }
 
@@ -67,28 +83,23 @@ export const current = () => locale;
 
 // ---- Messages ----
 
-function form(message, count) {
-  if (typeof message === "string") return message;
-  const one = locale === "fr" ? Math.abs(count) < 2 : ["en", "de", "es"].includes(locale) && Math.abs(count) === 1;
-  return one ? message.one : message.other;
-}
+const shown = (value) => (typeof value === "number" ? number(value) : value ?? undefined);
 
-/** A value of the server that has no message yet reads as words. */
-const plain = (key) => key.slice(key.lastIndexOf(".") + 1).replaceAll(/[_-]+/g, " ");
-const template = (key, args) => form(catalog[key] ?? en[key] ?? plain(key), args?.count);
-const shown = (value) => (typeof value === "number" ? number(value) : value);
+/** Arguments go in as `replace`, so that none of them can be an option of i18next. */
+const told = (key, args = {}, more) => i18next.t(key, {
+  ...more, count: args.count, nest: false,
+  replace: Object.fromEntries(Object.entries(args).map(([name, value]) => [name, shown(value)])),
+});
+const template = (key, args) => told(key, args, { skipInterpolation: true });
 
-export const has = (key) => key in catalog || key in en;
+export const has = (key) => i18next.exists(key, { count: 1 });
 
 /** A message with its `{placeholders}` filled in. `count` picks the plural form. */
-export function t(key, args) {
-  return template(key, args).replace(/\{(\w+)\}/g, (all, name) => shown(args?.[name]) ?? all);
-}
+export const t = (key, args) => told(key, args);
 
 /** The rest of each key that starts with `prefix` and whose message has `word` in it, apart from its placeholders. */
 export const saying = (prefix, word) => Object.keys(en).filter((key) => key.startsWith(prefix)
-  && [catalog[key] ?? en[key]].filter((text) => typeof text === "string").some((text) => text.replace(/\{\w+\}/g, " ").toLowerCase().includes(word)))
-  .map((key) => key.slice(prefix.length));
+  && template(key).replace(/\{\w+\}/g, " ").toLowerCase().includes(word)).map((key) => key.slice(prefix.length));
 
 /** As `t`, for arguments that are elements: returns a list of children. */
 export function rich(key, args) {
