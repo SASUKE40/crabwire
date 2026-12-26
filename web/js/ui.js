@@ -57,9 +57,9 @@ export async function run(el, action) {
 }
 
 /** `kind`: `main`, `danger`, `quiet` or nothing. */
-export function button(label, action, { kind = "", disabled, icon: name, title, key } = {}) {
+export function button(label, action, { kind = "", disabled, icon: name, title, key, autofocus } = {}) {
   return h("button", {
-    type: "button", class: `btn ${kind}`, disabled, title, key,
+    type: "button", class: `btn ${kind}`, disabled, title, key, autofocus,
     onclick: (event) => run(event.currentTarget, () => action(event)),
   }, name && icon(name), label);
 }
@@ -135,7 +135,7 @@ export function confirm(title, action, text) {
   return dialog(title, (close) => [
     text && h("p", {}, text),
     h("div", { class: "actions" },
-      button(action, () => close(true), { kind: "danger" }), button(t("cancel"), () => close(false), { kind: "quiet" })),
+      button(action, () => close(true), { kind: "danger" }), button(t("cancel"), () => close(false), { kind: "quiet", autofocus: true })),
   ]).then(Boolean);
 }
 
@@ -244,6 +244,9 @@ export const colour = (slug) => `c${hash(slug) % 6}`;
 export const project = (slug) =>
   slug && h("a", { class: `project ${colour(slug)}`, href: `/projects/${encodeURIComponent(slug)}` }, slug);
 
+/** What is no product has a sign instead of a logo. */
+const SYMBOLS = { "coding-agent": "terminal", "agent-tool": "tool", "cloud-session": "cloud", webhook: "hook" };
+
 const LOCAL_PICTURE = /^\/avatars\/[A-Za-z0-9._-]+(\?v=[A-Za-z0-9._-]+)?$/;
 
 /** Apps whose names are common words or very short: only the whole name counts, so that an agent called "happy-home" has none. */
@@ -274,7 +277,9 @@ const logoOf = (name) => {
  */
 export function avatar(name, url, kind = "agent", app = null) {
   const own = LOCAL_PICTURE.test(url ?? "") ? url : null;
-  const logo = !own && kind === "agent" ? logoOf(name) ?? logoOf(app) : null;
+  const logo = own ? null : kind === "agent" ? logoOf(name) ?? logoOf(app) : kind === "place" ? logoOf(app) : null;
+  const symbol = own || logo ? null : SYMBOLS[name] ?? SYMBOLS[app];
+  if (symbol) return h("span", { class: "avatar symbol", "aria-hidden": "true" }, icon(symbol));
   const picture = (own ?? logo) && h("img", { src: own ?? logo, alt: "", loading: "lazy" });
   const letter = [...(name ?? "?").replace(/^[^\p{L}\p{N}]+/u, "")][0] ?? "?";
   return h("span", { class: `avatar ${kind} ${logo ? "logo" : colour(name ?? "")}`, "aria-hidden": "true" }, picture || letter.toUpperCase());

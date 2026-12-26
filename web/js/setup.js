@@ -12,22 +12,31 @@ const SETUP = shape({
   any: maybe(shape({ prompt: str })),
   coding_agents: maybe(list(shape({ id: str, where: maybe(str), snippet: maybe(str), instruction: maybe(str), auth: maybe(str) }))),
 });
-const FIRST_PARTY = [
-  "claude", "claude-project", "chatgpt", "grok", "grok-bot", "muse", "dots", "dot", "coding-agent", "mcp-client",
-  "captain", "gemini", "spark",
+/** The personal agents, in the order they are shown: name, title, and the names their mailboxes may have. */
+const PERSONAL = [
+  ["grok-bot", "Grok Bot", /^grok-?bot\b/], ["dots", "Dots", /^(chatgpt-)?dots?\b/], ["muse", "Muse", /^muse\b/i],
+  ["duet", "Claude Duet", /^(claude-)?duet\b/], ["hark", "Hark Pro", /^hark\b/],
 ];
+/** What the list of other agents starts with. */
+const COMMON = ["claude", "chatgpt", "grok", "claude-project", "coding-agent", "mcp-client"];
 const SOURCES = [...PLATFORMS, "webhooks", "email", "discourse"];
-/** Entries that are no product. */
-const SYMBOLS = { "coding-agent": "terminal", "agent-tool": "tool", "cloud-session": "cloud", webhook: "hook" };
 const EXAMPLES = /<public_url>|https:\/\/(?:crabwire|hub)\.example\.com/g;
-
-const face = (name) => (SYMBOLS[name] ? h("span", { class: "avatar symbol", "aria-hidden": "true" }, icon(SYMBOLS[name])) : avatar(name));
 
 /** The heading of a prompt. A description starts with a capital here; a one-word name such as "cmux" keeps its form. */
 function titleOf(name, text) {
   if (PLATFORMS.includes(name)) return platformName(name);
   const title = /^# (?:Set up |Connect )?(?:an? )?(.+)$/m.exec(text)?.[1] ?? platformName(name);
   return title.includes(" ") ? title[0].toUpperCase() + title.slice(1) : title;
+}
+
+/** The prompt for a personal agent: how it signs in, then the guide of the server, or the general steps where there is none. */
+function personalPrompt(name, title, { any, prompts }) {
+  const whole = any?.prompt ?? "";
+  if (!prompts[name]) {
+    const named = whole.replace('what="mcp-client"', `what="mcp-client" and choose={"agent": "${name}"}`);
+    return `${named} If ${title} has no way to add an MCP server, stop and tell me.`;
+  }
+  return `${whole.split(" Then call connect")[0]}\n\n${prompts[name]}`.trim();
 }
 
 const readPrompt = (title, text) =>
@@ -44,27 +53,27 @@ export function setup(page, agents) {
       ...known.routines.map((r) => (/grok/.test(r.block) ? "grok-bot" : "claude-project")),
       ...(known.dots.length ? ["dots", "dot"] : []), ...(known.captains.length ? ["captain", "capy"] : []),
     ];
-    const tile = ([name, text]) => h("li", { key: name }, face(name),
-      copier(fill(text), titleOf(name, text), { wide: true }),
-      names.includes(name) && h("span", { class: "tick", title: t("agents.connected") }, icon("check"), h("span", { class: "sr" }, t("agents.connected"))),
-      h("button", { type: "button", class: "ghost", "aria-label": `${t("read")}: ${titleOf(name, text)}`, title: t("read"),
-        onclick: () => readPrompt(titleOf(name, text), fill(text)) }, icon("more")));
-    const group = (title, wanted) => {
-      const found = Object.entries(data.prompts).filter(([name]) => wanted(name));
-      return section(title, found.length > 0 && h("ul", { class: "tiles" }, found.map(tile)));
-    };
+    const tile = ([name, text, title = titleOf(name, text), mine]) => h("li", { key: name }, avatar(name),
+      copier(fill(text), title, { wide: true }),
+      names.some((known) => known === name || mine?.test(known)) && h("span", { class: "tick", title: t("agents.connected") }, icon("check"), h("span", { class: "sr" }, t("agents.connected"))),
+      h("button", { type: "button", class: "ghost", "aria-label": `${t("read")}: ${title}`, title: t("read"),
+        onclick: () => readPrompt(title, fill(text)) }, icon("more")));
+    const group = (title, found) => section(title, found.length > 0 && h("ul", { class: "tiles" }, found.map(tile)));
+    const personal = new Set(PERSONAL.map(([name]) => name));
+    const place = ([name]) => (COMMON.indexOf(name) + COMMON.length + 1) % (COMMON.length + 1);
+    const others = Object.entries(data.prompts).filter(([name]) => !personal.has(name)).sort((a, b) => place(a) - place(b));
     const { chatgpt } = data;
     return [
       data.any && h("div", { class: "prompt" }, h("p", {}, fill(data.any.prompt)), copier(fill(data.any.prompt), t("copy"), { wide: true })),
-      group(t("setup.first"), (name) => FIRST_PARTY.includes(name)),
-      group(t("setup.third"), (name) => !FIRST_PARTY.includes(name) && !SOURCES.includes(name)),
-      group(t("setup.sources"), (name) => SOURCES.includes(name)),
+      group(t("setup.first"), PERSONAL.map(([name, title, mine]) => [name, personalPrompt(name, title, data), title, mine])),
+      group(t("setup.third"), others.filter(([name]) => !SOURCES.includes(name))),
+      group(t("setup.sources"), others.filter(([name]) => SOURCES.includes(name))),
       section("ChatGPT", chatgpt?.connector_url && [
         code(chatgpt.connector_url, t("copy.address")), chatgpt.instruction && h("p", {}, chatgpt.instruction),
         outside(t("open"), chatgpt.plugins_url),
       ]),
       section(t("setup.coding"), data.coding_agents?.length > 0 && data.coding_agents.map((agent) =>
-        h("details", { key: agent.id }, h("summary", {}, face(agent.id), agent.id),
+        h("details", { key: agent.id }, h("summary", {}, avatar(agent.id), agent.id),
           agent.where && h("small", {}, agent.where), agent.snippet && code(fill(agent.snippet), `${t("copy")}: ${agent.id}`),
           agent.instruction && h("p", {}, agent.instruction)))),
     ];

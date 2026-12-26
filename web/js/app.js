@@ -247,9 +247,9 @@ async function openMenu() {
       draw();
     };
     return [
-      h("input", { type: "search", role: "combobox", "aria-expanded": "true", "aria-controls": listId, "aria-label": t("jump"),
+      h("div", { class: "searchbar" }, icon("search"), h("input", { type: "search", role: "combobox", "aria-expanded": "true", "aria-controls": listId, "aria-label": t("jump"),
         "aria-activedescendant": found.length ? `${listId}-${at}` : null, autocomplete: "off", autofocus: true,
-        oninput: (event) => { [text, at] = [event.currentTarget.value, 0]; draw(); }, onkeydown: keys }),
+        oninput: (event) => { [text, at] = [event.currentTarget.value, 0]; draw(); }, onkeydown: keys })),
       h("ul", { class: "menu", role: "listbox", id: listId, "aria-label": t("jump") }, found.map((item, i) =>
         h("li", { role: "option", id: `${listId}-${i}`, "aria-selected": String(i === at), onclick: () => pick(item) },
           item.label, item.note && item.note !== item.label && h("small", {}, item.note)))),

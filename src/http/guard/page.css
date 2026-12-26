@@ -53,14 +53,15 @@ form + .note { margin: 16px 0 0; }
 .error { color: var(--bad); }
 #status:empty { display: none; }
 form, #methods, #add-passkey { display: grid; gap: 6px; }
-label { margin-top: 8px; font-weight: 700; }
+label { margin-top: 8px; font-weight: 700; line-height: 1.2; }
 input, textarea, select {
   width: 100%;
   min-height: 46px;
   padding: 9px 13px;
   border: 1.5px solid var(--edge);
-  border-radius: 12px;
-  background: var(--paper);
+  border-radius: 10px;
+  background-color: light-dark(var(--paper), rgb(255 255 255 / .05));
+  transition: border-color .2s;
   color: inherit;
   font: 500 15px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -68,21 +69,31 @@ textarea { min-height: 160px; resize: vertical; }
 button, .button {
   display: block;
   width: 100%;
+  min-height: 48px;
   margin-top: 10px;
-  padding: 13px 18px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 10px;
   background: var(--ink);
   color: var(--paper);
   font: 700 18px/1.15 Truculenta, "Arial Narrow", system-ui, sans-serif;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition: scale .15s cubic-bezier(.22, 1, .36, 1), background-color .2s;
 }
-button:hover, .button:hover { opacity: .88; }
-button.quiet { background: none; color: var(--ink); }
-button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid light-dark(#2a0f1c, #ffd152); outline-offset: 2px; }
+button:active, .button:active { scale: .98; }
+button.quiet { background: light-dark(#ffe0e7, #3a1022); color: var(--ink); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+@media (hover: hover) {
+  :is(button, .button):not(.quiet):hover { background: color-mix(in srgb, var(--ink) 84%, var(--paper)); }
+  button.quiet:hover { background: light-dark(#ffcfda, #4d172e); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+:root { --focus: light-dark(#2a0f1c, #ffd152); }
+:focus-visible { outline: 4px solid color-mix(in srgb, var(--focus) 42%, transparent); outline-offset: 1px; box-shadow: 0 0 0 1.5px var(--focus); }
+:is(input, textarea, select):focus-visible { border-color: var(--focus); outline-offset: 0; box-shadow: none; }
+:is(input, textarea, select):user-invalid { border-color: var(--bad); }
 pre {
   margin: 0 0 16px;
   padding: 12px 15px;

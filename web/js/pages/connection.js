@@ -75,9 +75,10 @@ const DETAILS = {
   github: (d) => facts([[t("github.credential"), d.credential && t(`github.${d.credential}`)], [t("github.repositories"), d.repositories],
     [t("github.dropped"), d.dropped], [t("github.refused"), d.refused]]),
 
-  webhook: (d) => {
+  webhook: (d, page) => {
     const rows = list(d.webhooks);
-    return rows.length > 0 && table([t("name"), t("webhook.where"), t("webhook.check"), t("webhook.events"), t("webhook.last")], rows.map((w) => ({
+    if (!rows.length) return platformPrompt(page, "webhook");
+    return table([t("name"), t("webhook.where"), t("webhook.check"), t("webhook.events"), t("webhook.last")], rows.map((w) => ({
       key: `${w.direction}${w.id}`,
       cells: [
         [lamp(w.secret === "waiting" ? "off" : "on", t(`webhook.${w.secret}`)), h("b", {}, w.name || w.id), h("small", {}, t(`webhook.${w.direction}`), w.to && ` → ${w.to}`)],
@@ -97,7 +98,7 @@ export default (page) => {
   const answers = answerers(page, (block) => block === here());
   let look = null;
   return () => [
-    heading([page.title], live.data && lamp(connectionLamp(live.data.state), t(`connection.${live.data.state}`), { words: true })),
+    heading([avatar(platform), page.title], live.data && lamp(connectionLamp(live.data.state), t(`connection.${live.data.state}`), { words: true })),
     loaded(live, ({ state, block, details }) => {
       const fresh = state === "not_configured";
       if (fresh && !block) return platformPrompt(page, platform);

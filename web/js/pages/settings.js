@@ -6,7 +6,7 @@ import { NAMES, available, choose, current, duration, t } from "../i18n.js";
 import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  PLATFORMS, button, choice, code, confirm, facts, field, form, heading, input, lamp, link, loaded, outside, platformName, save,
+  PLATFORMS, avatar, button, choice, code, confirm, facts, field, form, heading, input, lamp, link, loaded, outside, platformName, save,
   section, select, toast,
 } from "../ui.js";
 
@@ -40,7 +40,7 @@ function appearance(page) {
 export const connections = (page) => h("ul", { class: "rows" }, PLATFORMS.map((platform) => {
   const { data, error } = page.read(`/api/connections/${platform}`, { shape: shape(CONNECTION), stale: 60_000 });
   const state = data?.state;
-  return h("li", { key: platform }, h("a", { href: `/connections/${platform}` }, h("b", {}, platformName(platform)),
+  return h("li", { key: platform }, h("a", { href: `/connections/${platform}` }, h("span", { class: "pick" }, avatar(platform), h("b", {}, platformName(platform))),
     state && lamp(connectionLamp(state), t(`connection.${state}`), { words: true }), error && !data && lamp("fault", t("error.request_failed"), { words: true })));
 }));
 
