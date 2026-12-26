@@ -22,11 +22,22 @@ const COMMON = ["claude", "chatgpt", "grok", "claude-project", "coding-agent", "
 const SOURCES = [...PLATFORMS, "webhooks", "email", "discourse"];
 const EXAMPLES = /<public_url>|https:\/\/(?:crabwire|hub)\.example\.com/g;
 
-/** The heading of a prompt. A description starts with a capital here; a one-word name such as "cmux" keeps its form. */
+const SMALL = ["a", "an", "in", "of", "the"];
+const SPELLED = { cli: "CLI", mcp: "MCP", opencode: "OpenCode" };
+
+/** A name in capitals, "coding agent" as "Coding Agent". Words that have a capital keep their form. */
+const capital = (name) => name.split(" ").map((word, i) =>
+  SPELLED[word] ?? (i && SMALL.includes(word) ? word : word[0].toUpperCase() + word.slice(1))).join(" ");
+
+/** Names that read better here than the ones in their prompts. */
+const SHORT = {
+  "claude-project": "Claude Project", dsh: "DeepSeek Harness", cursor: "Cursor Cloud", "amp-cloud": "Amp Cloud", "antigravity-cloud": "Antigravity Cloud",
+};
+
+/** The heading of a prompt. */
 function titleOf(name, text) {
   if (PLATFORMS.includes(name)) return platformName(name);
-  const title = /^# (?:Set up |Connect )?(?:an? )?(.+)$/m.exec(text)?.[1] ?? platformName(name);
-  return title.includes(" ") ? title[0].toUpperCase() + title.slice(1) : title;
+  return SHORT[name] ?? capital(/^# (?:Set up |Connect )?(?:an? )?(.+)$/m.exec(text)?.[1] ?? platformName(name));
 }
 
 /** The prompt for a personal agent: how it signs in, then the guide of the server, or the general steps where there is none. */
@@ -73,8 +84,8 @@ export function setup(page, agents) {
         outside(t("open"), chatgpt.plugins_url),
       ]),
       section(t("setup.coding"), data.coding_agents?.length > 0 && data.coding_agents.map((agent) =>
-        h("details", { key: agent.id }, h("summary", {}, avatar(agent.id), agent.id),
-          agent.where && h("small", {}, agent.where), agent.snippet && code(fill(agent.snippet), `${t("copy")}: ${agent.id}`),
+        h("details", { key: agent.id }, h("summary", {}, avatar(agent.id), capital(agent.id.replaceAll("-", " "))),
+          agent.where && h("small", {}, agent.where), agent.snippet && code(fill(agent.snippet), `${t("copy")}: ${capital(agent.id.replaceAll("-", " "))}`),
           agent.instruction && h("p", {}, agent.instruction)))),
     ];
   });

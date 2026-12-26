@@ -393,8 +393,10 @@ tr.edited td { background: var(--tint-deep); }
 /* ---- Setup ---- */
 .prompt { display: grid; gap: 14px; justify-items: start; padding: 20px 22px; margin-bottom: 26px; border-radius: 20px; background: light-dark(#ffb3c4, #4a1228); color: light-dark(#2a0f1c, #ffdce5); }
 .prompt p { font-size: 19px; font-weight: 600; max-width: 62ch; overflow-wrap: anywhere; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(205px, 100%), 1fr)); gap: 8px 16px; }
-.tiles li { display: flex; align-items: center; min-width: 0; border-radius: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 4px 8px; }
+.tiles { margin: 0 -8px; }
+.part > div > .tiles { width: calc(100% + 16px); }
+.tiles li { display: flex; align-items: center; min-width: 0; padding: 5px 8px; border-radius: 14px; }
 .tiles .btn { flex: 1; min-width: 0; justify-content: flex-start; background: none; padding-inline: 10px; text-align: left; }
 .tiles .btn.copy .icon + .icon { left: 10px; }
 .tiles .btn .icon { color: var(--soft); }
