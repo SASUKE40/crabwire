@@ -182,6 +182,7 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .btn.quiet:not(:hover) { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 :is(.part > div, .page, .side, .dialog-body) > .btn.quiet { padding-inline: 0; }
 .btn.small { min-height: 34px; padding: 3px 12px; border-radius: 8px; font-size: var(--t-s); color: inherit; }
+.band .btn.danger { background: var(--paper); }
 .btn.danger.small { color: var(--bad); }
 .btn .icon { width: 17px; height: 17px; }
 :is(.btn, .switch, input, select, textarea):disabled { opacity: .5; cursor: not-allowed; }
@@ -408,6 +409,8 @@ tr:has(.row-link) { position: relative; }
 .row-link::after { content: ""; position: absolute; inset: 0; }
 tr:has(.row-link) :is(a, button, select, input):not(.row-link) { position: relative; z-index: 1; }
 tr.edited { background: var(--tint-deep); }
+td:has(> .bin) { width: 1px; padding-block: 0; }
+.bin { color: var(--soft); }
 .pick { display: flex; align-items: center; gap: 12px; font-size: var(--t-m); }
 .pick { min-width: 130px; }
 .pick small { display: block; font-weight: 500; }
@@ -625,13 +628,15 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .rows .copy:hover { background: var(--tint-deep); color: var(--ink); }
   .code .copy:hover { background: rgb(255 255 255 / .1); }
   .btn:hover { background-color: color-mix(in srgb, var(--tint-deep), currentColor 12%); }
-  .btn.danger:hover, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet):hover { background-color: color-mix(in srgb, currentColor 22%, transparent); }
+  .band .btn.danger:hover { background-color: color-mix(in srgb, var(--paper), var(--bad) 12%); }
+  .btn.danger:not(.band *):hover, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet):hover { background-color: color-mix(in srgb, currentColor 22%, transparent); }
   .btn.main:hover { background-color: color-mix(in srgb, var(--ink) 84%, var(--paper)); }
   .savebar .btn.main:hover { background-color: color-mix(in srgb, var(--paper) 84%, var(--ink)); }
   .btn.quiet:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
   :is(.part > div, .page, .side, .dialog-body) > .btn.quiet:hover { background: none; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
   .tiles .btn:hover { background: none; }
   :is(.ghost, .loose a, .tiles li, .menu li:not([aria-selected=true])):hover { background: var(--tint); }
+  .ghost.bin:hover { background: var(--tint-deep); color: var(--bad); }
   .tiles li .ghost:hover { background: var(--tint-deep); color: inherit; }
   .side .pages .ghost:not([aria-current]):hover { background: color-mix(in srgb, currentColor 13%, transparent); }
   .pages .ghost[aria-current]:nth-child(n):hover { background: var(--ink); }
@@ -701,6 +706,8 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .log .col-what { flex: 1 0 100%; width: auto; order: 2; }
   .log .col-via { order: 3; }
   tr.edited { background: var(--tint-deep); }
+  tr:has(.bin) { position: relative; }
+  td:has(> .bin) { position: absolute; top: 10px; right: 8px; width: auto; }
 }
 @media (max-width: 560px) {
   .dialog-body .actions { flex-direction: column; align-items: stretch; }

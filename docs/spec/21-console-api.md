@@ -312,6 +312,7 @@ With no public URL, snippets use the local URL or the placeholder `<public_url>/
 | Request | Success | Errors |
 | --- | --- | --- |
 | `POST /agents/{agent}/rename` `{name}` (≤ 100) | rename result | 400 `agent_not_renamed` + `detail` |
+| `POST /agents/{agent}/remove` | `{agent, removed:true}`: ends its keys, browser sign-ins and codes, and drops its routes and aliases; messages, notes and limits stay | 404 `agent_not_found`; 409 `agent_from_config` for a static key |
 | `PATCH /agents/memory` `{agent, recall?, save?}` | `{agent, recall, save}` | 400 `invalid_request` |
 | `PUT /agents/{agent}/fire-caps?block=` `{burst_count, daily}` | `{burst:{count,window_seconds}\|null, daily, burst_used, daily_used, pending}` | 404 `agent_not_found`; 409 `ambiguous_agent` |
 | `POST /routines/{name}/remove?block=` | `{name, removed:true}` | 400 `routine_not_removed`; 404 `routine_not_found` |

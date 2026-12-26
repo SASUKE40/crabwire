@@ -10,7 +10,7 @@ import {
   avatar, button, choice, code, confirm, dialog, facts, field, form, formDialog, heading, input, lamp, link, loaded, notFound,
   platformName, project, registrant, save, section, select, time, toast, toggle,
 } from "../ui.js";
-import { AGENTS, routineState } from "./agents.js";
+import { AGENTS, removeAgent, removeRoutine, routineState } from "./agents.js";
 import { PROJECTS, revokeKey } from "./tokens.js";
 
 const DETAIL = shape({
@@ -116,14 +116,6 @@ async function changeAccess(page, key) {
   if (old) await revokeKey(key.id, key.agent);
 }
 
-async function removeRoutine(page, row) {
-  if (!(await confirm(t("tokens.remove.ask", { name: row.name }), t("remove")))) return;
-  const base = /grok/.test(`${row.kind} ${row.block}`) ? path`/api/grok-routines/${row.name}/remove` : path`/api/routines/${row.name}/remove`;
-  await save(post(query(base, block(row))), t("removed"), "/api/board", "/api/targets", "/api/tokens");
-  page.go("/agents");
-  await save(null, null, "/api/agents");
-}
-
 // ---- Sections ----
 
 const setVisibility = (row) => (visibility) =>
@@ -217,10 +209,8 @@ function details(page, data) {
     mailbox && policy(page, mailbox),
     section(t("history"), data.audit.length > 0 && h("ul", { class: "rows" }, data.audit.slice(0, 20).map((entry) =>
       h("li", { key: entry.id }, h("div", {}, h("span", {}, sentence(entry)), h("small", {}, remark(entry)), time(entry.at)))))),
-    kind === "routine" && row.source !== "config" && section(t("routine"), h("div", { class: "actions" },
-      !row.primary && !/grok/.test(`${row.kind} ${row.block}`) && button(t("routine.primary"), () =>
-        save(post(query(path`/api/routines/${row.name}/primary`, block(row))), t("saved"), ...TOUCHED)),
-      button(t("remove"), () => removeRoutine(page, row), { kind: "danger" }))),
+    kind === "routine" && row.source !== "config" && !row.primary && !/grok/.test(`${row.kind} ${row.block}`) && h("div", { class: "actions" },
+      button(t("routine.primary"), () => save(post(query(path`/api/routines/${row.name}/primary`, block(row))), t("saved"), ...TOUCHED))),
   ];
 }
 
@@ -237,6 +227,13 @@ function pending(page, name) {
   });
 }
 
+/** What removes the agent, if it can be removed here. */
+function removal(page, data) {
+  const { kind, agent: row, keys } = data ?? {};
+  if (kind === "routine") return row.source !== "config" && (() => removeRoutine(row, page));
+  return (kind === "key" || (kind === "mailbox" && ("client" in row || keys.length > 0))) && (() => removeAgent(row.agent, page));
+}
+
 export default (page) => {
   const [id] = page.args;
   if (id.startsWith("pending:")) {
@@ -249,9 +246,10 @@ export default (page) => {
     if ([400, 404].includes(read.error?.status) && !read.data) return notFound(t("agents.unknown"));
     const row = read.data?.agent ?? {};
     page.title = row.name ?? row.agent ?? id.split(":").at(-1);
+    const gone = removal(page, read.data);
     return [
       heading([avatar(page.title, row.avatar_url, "agent", appOf(read.data?.kind, row)), page.title],
-        row.agent && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" })),
+        h("div", { class: "actions" }, row.agent && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" }), gone && button(t("remove"), gone, { kind: "danger" }))),
       loaded(read, (data) => details(page, data)),
     ];
   };

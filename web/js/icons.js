@@ -10,6 +10,7 @@ const PATHS = {
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
   check: "M5 13l5 5L20 7",
   close: "M6 6l12 12M18 6 6 18",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5",
   back: "M15 5l-7 7 7 7",
   forward: "M9 5l7 7-7 7",

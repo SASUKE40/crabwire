@@ -649,7 +649,7 @@ Repeated refusals with the same origin, client, destination, action, target and 
 | --- | --- |
 | Sign-in | `auth_failure`, `auth_missing`, `oauth_refused`, `rate_limited`, `login_link_minted`, `login_link_used`, `owner_setup` |
 | Owner access | `owner_grant_requested`, `owner_grant_approved`, `owner_grant_denied`, `owner_grant_revoked`, `agent_scope_default`, `agent_access_set`, `tool_refused` |
-| Pairing | `connect_code`, `connect_redeem`, `connect_register`, `connect_revoke`, `connect_<what>`, `memory_grant_removed`, `memory_grants_migrated`, `agent_rename` |
+| Pairing | `connect_code`, `connect_redeem`, `connect_register`, `connect_revoke`, `connect_<what>`, `memory_grant_removed`, `memory_grants_migrated`, `agent_rename`, `agent_remove` |
 | Credentials | `token_claim`, `secret_claim`, `secret_reveal`, `secret_delivered`, `credential_rejected`, `webhook_keys` |
 | Routing | `route_set`, `route_remove`, `auto_route`, `auto_link`, `alias_set`, `alias_remove`, `visibility_set`, `modes.set`, `chat_main_set`, `project_create`, `project_update` |
 | Routines | `routine_add`, `routine_register`, `routine_claim`, `routine_remove`, `routine_primary` |

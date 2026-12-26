@@ -206,7 +206,7 @@ pub fn known(app: &SharedApp) -> Result<Vec<String>> {
 }
 
 /// Agents that static keys belong to.
-fn keyed(app: &SharedApp) -> impl Iterator<Item = String> {
+pub(super) fn keyed(app: &SharedApp) -> impl Iterator<Item = String> {
     let mapped = app.cfg.inbox_keys();
     app.cfg.static_keys().into_keys().map(move |name| mapped.get(&name).cloned().unwrap_or(name))
 }

@@ -28,7 +28,7 @@ export default {
   "error.update_in_progress": "An update is running. Try again in a minute.", "error.unsafe_link": "The server sent an address that is not safe to open.",
   "error.decision_refused": "Already decided, or expired.", "error.pause_not_found": "No longer paused.", "error.key_not_found": "This key is already gone.",
   "error.code_not_created": "No code was made.", "error.project_not_created": "No project was made.", "error.agent_not_found": "No such agent.", "error.ambiguous_agent": "Several agents have this name.",
-  "error.agent_not_renamed": "Not renamed.", "error.routine_not_found": "This routine is already gone.", "error.routine_not_removed": "The routine was not removed.",
+  "error.agent_not_renamed": "Not renamed.", "error.agent_from_config": "Its key is in the server's settings.", "error.routine_not_found": "This routine is already gone.", "error.routine_not_removed": "The routine was not removed.",
   "error.routine_not_saved": "The routine was not changed.", "error.invalid_access": "Not a valid list:", "error.access_from_config": "Set in the configuration file:",
   "error.invalid_alias": "Use lowercase letters, digits and dashes.", "error.target_not_found": "This agent has no address now.",
   "error.alias_taken": "This name is taken.", "error.alias_not_found": "This alias is already gone.", "error.route_not_saved": "The route was not saved.",
@@ -64,8 +64,9 @@ export default {
 
   "tokens.none": "No tokens yet", "tokens.pair": "Pair a client", "tokens.code": "Make a code", "tokens.waiting": "Waiting", "tokens.waiting.hint": "Open the private link you were given.",
   "tokens.stored": "Stored", "tokens.for": "For", "tokens.asked": "Asked by", "tokens.added": "Added by", "tokens.expires": "Expires", "tokens.scopes": "Extra memory",
-  "tokens.revoke": "Revoke", "tokens.revoked": "Revoked", "tokens.revoke.ask": "Revoke {name}? It loses access at once.",
-  "tokens.remove.ask": "Remove {name}? Messages will no longer start it.", "tokens.scope.ask": "Take {scope} away from {name}?",
+  "tokens.revoke": "Revoke", "tokens.revoked": "Revoked", "tokens.revoke.ask": "Revoke {name}?", "tokens.revoke.text": "It loses access at once.",
+  "remove.ask": "Remove {name}?", "agents.remove.text": "It loses access at once. Its messages and notes stay.",
+  "routine.remove.text": "Messages will no longer start it.", "tokens.scope.ask": "Take {scope} away from {name}?",
 
   "inbox.none": "No messages yet", "inbox.unknown": "No such conversation", "inbox.unread": "Unread", "inbox.mark": "Mark read", "inbox.most": "At most {count} at a time.",
   "inbox.read": { one: "Marked read", other: "{count} marked read" }, sort: "Order", "sort.newest": "Newest first", "sort.oldest": "Oldest first", filters: "Filters",
@@ -112,7 +113,7 @@ export default {
   "audit.cancel": "cancel {target}", "audit.webhook": "webhook for {target}", "audit.chat_event": "chat message for {target}", "audit.send_refused": "message to {target}",
   "audit.send_key_fallback": "message to {target} with the general key", "audit.owner_delivery": "message for the owner through {target}",
   "audit.owner_setup": "first sign-in", "audit.login_link_minted": "make a sign-in link", "audit.login_link_used": "sign in with a link",
-  "audit.agent_rename": "rename {target}", "audit.agent_access_set": "change the access of {target}", "audit.alias_set": "alias for {target}", "audit.alias_remove": "remove the alias {target}",
+  "audit.agent_rename": "rename {target}", "audit.agent_remove": "remove {target}", "audit.agent_access_set": "change the access of {target}", "audit.alias_set": "alias for {target}", "audit.alias_remove": "remove the alias {target}",
   "audit.chat_main_set": "choose who answers in {target}", "audit.auth_failure": "sign in", "audit.auth_missing": "request without a sign-in", "audit.rate_limited": "too many requests",
 
   modes: "Modes", "modes.none": "No channels here", "modes.channel": "Channel", "modes.mode": "Mode", "modes.target": "Agent", "modes.notes": "Notes", "modes.permission": "Needs permission to write issues",
@@ -125,7 +126,7 @@ export default {
   appearance: "Appearance", theme: "Theme", "theme.system": "System", "theme.light": "Light", "theme.dark": "Dark", language: "Language", connections: "Connections",
   "connection.connected": "Connected", "connection.disconnected": "Disconnected", "connection.not_configured": "Not set up", "connection.in_use_elsewhere": "In use elsewhere",
   companion: "Companion", companions: "Companions", "companion.pair": "Pair a computer", "companion.expires": "Valid for {time}", "companion.revoke.ask": "Disconnect {name}?",
-  passkey: "Passkey", passkeys: "Passkeys", "passkey.add": "Add a passkey", "passkey.remove.ask": "Remove {name}?",
+  passkey: "Passkey", passkeys: "Passkeys", "passkey.add": "Add a passkey", 
   files: "Files", "files.max_file_bytes": "Largest file", "files.max_bundle_bytes": "Largest bundle", "files.max_files": "Files in a bundle",
   "files.retention_days": "Keep files for", "files.url_ttl_seconds": "Links work for",
   "unit.mb": "MB", "unit.files": "files", "unit.days": "days", "unit.seconds": "seconds",

@@ -31,6 +31,7 @@ pub fn routes() -> Router<SharedApp> {
         .route("/api/agents/memory", patch(memory_level))
         .route("/api/agents/{agent}", get(by_name))
         .route("/api/agents/{agent}/rename", post(rename))
+        .route("/api/agents/{agent}/remove", post(remove))
         .route("/api/agents/{agent}/fire-caps", put(fire_caps))
         .route("/api/agents/{agent}/access", get(policy).put(set_policy))
         .route("/api/routines/{name}/remove", post(remove_routine))
@@ -330,6 +331,11 @@ async fn rename(State(app): App, owner: Owner, Path(agent): Path<String>, Body(r
     }
     let done = pairing::call(&app, &owner.caller(), "agent_rename", json!({"old": agent, "new": r.name})).await;
     Ok(Json(done.map_err(Failure::refused("agent_not_renamed"))?.structured))
+}
+
+async fn remove(State(app): App, owner: Owner, Path(agent): Path<String>) -> Answer {
+    pairing::remove(&app, &owner.caller(), &agent)?;
+    Ok(Json(json!({"agent": agent, "removed": true})))
 }
 
 #[derive(Deserialize)]

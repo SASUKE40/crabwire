@@ -14,16 +14,11 @@ const TOKENS = shape({
 export const PROJECTS = shape({ projects: list(shape({ slug: str, name: maybe(str) })) });
 
 export async function revokeKey(id, label) {
-  if (!(await confirm(t("tokens.revoke.ask", { name: label }), t("tokens.revoke")))) return false;
+  if (!(await confirm(t("tokens.revoke.ask", { name: label }), t("tokens.revoke"), t("tokens.revoke.text")))) return false;
   await save(post(path`/api/pairing/keys/${id}/revoke`), t("tokens.revoked"), "/api/tokens", "/api/agents", "/api/board");
   return true;
 }
 
-async function removeRoutine(row) {
-  if (!(await confirm(t("tokens.remove.ask", { name: row.label }), t("remove")))) return;
-  const block = encodeURIComponent(row.routine_block ?? "");
-  await save(post(`${path`/api/routines/${row.label}/remove`}?block=${block}`), t("removed"), "/api/tokens", "/api/agents", "/api/board");
-}
 
 async function removeScope(row, scope) {
   if (!(await confirm(t("tokens.scope.ask", { name: row.label, scope }), t("remove")))) return;
@@ -45,7 +40,7 @@ const stored = (rows) => table([t("name"), t("tokens.for"), t("tokens.added"), t
         type: "button", "aria-label": `${t("remove")}: ${scope}`, onclick: (event) => run(event.currentTarget, () => removeScope(row, scope)),
       }, "×"))),
     row.revoke_id ? button(t("tokens.revoke"), () => revokeKey(row.revoke_id, row.label ?? row.name), { kind: "danger small" })
-      : row.routine_block && button(t("remove"), () => removeRoutine(row), { kind: "danger small" }),
+      : row.routine_block && button(t("remove"), () => removeRoutine({ name: row.label, block: row.routine_block }), { kind: "danger small" }),
   ],
 })));
 

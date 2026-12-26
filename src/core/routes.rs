@@ -253,9 +253,21 @@ pub(super) fn set_auto(app: &SharedApp, who: &Caller, project: &str, address: &s
 /// Renames an agent in every route, as the one it applies to and as its target. Runs inside the caller's transaction.
 pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     tx.execute("UPDATE routes SET agent=?2 WHERE agent=?1", [from, to])?;
-    let target = |name: &str| json!({"agent": name, "name": format!("agent:{name}")}).to_string();
-    tx.execute("UPDATE routes SET target=?2 WHERE destination='agent' AND target=?1", [target(from), target(to)])?;
+    let sql = "UPDATE routes SET target=?2 WHERE destination='agent' AND target=?1";
+    tx.execute(sql, [mailbox(from), mailbox(to)])?;
     Ok(())
+}
+
+/// Drops the routes of an agent and those that lead to it. Runs inside the caller's transaction.
+pub(super) fn remove_agent(tx: &Transaction, agent: &str) -> Result<()> {
+    let sql = "DELETE FROM routes WHERE agent=?1 OR (destination='agent' AND target=?2)";
+    tx.execute(sql, [agent, &mailbox(agent)])?;
+    Ok(())
+}
+
+/// The stored target of a route to an agent.
+fn mailbox(agent: &str) -> String {
+    json!({"agent": agent, "name": format!("agent:{agent}")}).to_string()
 }
 
 #[derive(Deserialize)]

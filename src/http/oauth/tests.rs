@@ -319,8 +319,12 @@ async fn revocation() {
     assert!(clients(&site.app).unwrap().is_empty());
 
     site.tokens().await;
-    assert!(revoke_client(&site.app, "demo").unwrap());
-    assert!(!revoke_client(&site.app, "demo").unwrap());
+    let (access, refresh) = site.tokens().await;
+    let remove = || site.app.store.tx(|tx| remove_agent(tx, "demo")).unwrap();
+    assert!(remove());
+    assert!(!remove());
+    assert!(lookup(&site.app, &access).unwrap().is_none());
+    assert_eq!(site.refresh(&refresh, &[]).await.error(), "invalid_grant");
 }
 
 #[tokio::test]

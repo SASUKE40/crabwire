@@ -650,6 +650,45 @@ async fn added_routines_can_be_removed() {
 }
 
 #[tokio::test]
+async fn a_removed_agent_has_no_way_in() {
+    let app = setup();
+    let console = Console::new(&app).await;
+    let owner = access::owner_session("t");
+    let remove = |agent: &str| console.call("POST", format!("/agents/{agent}/remove"), Value::Null);
+    let keys = [(); 2].map(|()| pairing::issue(&app, "scout", None, None, "owner").unwrap().1);
+    let (_, other) = pairing::issue(&app, "ranger", None, None, "owner").unwrap();
+    projects::create(&app, &owner, "trip", "Trip", "", Value::Null, false).unwrap();
+    for (to, project) in [("agent:scout", "trip"), ("agent:ranger", "web")] {
+        crate::core::routes::set(&app, &owner, json!({"target": to, "project": project})).unwrap();
+    }
+    let alias = json!({"alias": "guide", "target": "agent:scout"});
+    assert_eq!(console.call("POST", "/aliases", alias).await.0, 200);
+    let made = pairing::call(&app, &owner, "connect_code", json!({"agent": "scout"})).await.unwrap();
+    assert!(made.structured["code"].is_string());
+    messaging::send(&app, &agent(&app, "codex"), json!({"task": "hi", "to": "agent:scout"})).await.unwrap();
+
+    assert_eq!(remove("scout").await, (200, json!({"agent": "scout", "removed": true})));
+    for key in &keys {
+        assert!(access::authenticate(&app, key).unwrap().is_none());
+    }
+    assert!(access::authenticate(&app, &other).unwrap().is_some());
+    let (_, all) = console.get("/agents").await;
+    let left: Vec<&Value> = all["keys"].as_array().unwrap().iter().map(|k| &k["agent"]).collect();
+    assert_eq!(left, ["ranger"]);
+    let count = |sql: &str| app.store.with(|c| Ok(c.query_row(sql, [], |r| r.get::<_, i64>(0))?)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM routes"), 1);
+    assert_eq!(count("SELECT count(*) FROM target_aliases"), 0);
+    assert_eq!(count("SELECT count(*) FROM pair_codes WHERE agent='scout'"), 0);
+    assert_eq!(count("SELECT count(*) FROM inbox_items WHERE owner='scout'"), 1);
+    assert_eq!(count("SELECT count(*) FROM audit WHERE action='agent_remove' AND target='scout'"), 1);
+
+    assert_eq!(remove("scout").await, (404, error("agent_not_found")));
+    assert_eq!(remove("claude").await, (409, error("agent_from_config")));
+    assert_eq!(remove("owner").await, (409, error("agent_from_config")));
+    assert!(pairing::issue(&app, "scout", None, None, "owner").is_ok());
+}
+
+#[tokio::test]
 async fn agent_settings_and_setup() {
     let app = setup();
     let console = Console::new(&app).await;

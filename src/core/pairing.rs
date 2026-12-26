@@ -685,6 +685,38 @@ fn revoke(app: &SharedApp, who: &Caller, key_id: Option<&str>, agent: Option<&st
     Ok(json!({"revoked": revoked.len()}))
 }
 
+/// Ends all access of an agent and drops what leads to it; its messages, notes and limits stay. Codes:
+/// `agent_not_found`, `agent_from_config`.
+pub fn remove(app: &SharedApp, who: &Caller, agent: &str) -> Result<()> {
+    if agents::keyed(app).any(|name| name == agent) || app.cfg.static_keys().contains_key(agent) {
+        return Err(Error::new(
+            409,
+            "agent_from_config",
+            format!("The key of {agent} is in the settings of the server."),
+        ));
+    }
+    app.store.tx(|tx| {
+        let sql = "UPDATE pair_keys SET revoked_at=?2 WHERE revoked_at IS NULL AND agent=?1";
+        let keys = tx.execute(sql, params![agent, util::now()])?;
+        let signed_in = oauth::remove_agent(tx, agent)?;
+        if keys == 0 && !signed_in {
+            return Err(Error::new(404, "agent_not_found", format!("There is no agent named {agent}.")));
+        }
+        for table in ["pair_codes", "pair_requests", "claim_delivered", "muse_hooks"] {
+            tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
+        }
+        routes::remove_agent(tx, agent)?;
+        targets::remove_agent(tx, agent)
+    })?;
+    audit::record(app, audit::Entry::by(who, "core", "agent_remove").target(agent));
+    targets::invalidate(app);
+    app.bus.emit(Event::Access { agent: agent.into() });
+    for topic in ["agents", "routes", "aliases", "tokens"] {
+        app.bus.emit(Event::Changed { topic });
+    }
+    Ok(())
+}
+
 // ---- Renames ----
 
 fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> {

@@ -32,7 +32,7 @@ const addDialog = () => formDialog(t("passkey.add"),
   field(t("name"), input("name", { value: t("passkey"), required: true, maxlength: 100, autofocus: true })), t("passkey.add"), (v) => add(v.name.trim()));
 
 async function remove(key) {
-  if (!(await confirm(t("passkey.remove.ask", { name: key.name }), t("remove")))) return;
+  if (!(await confirm(t("remove.ask", { name: key.name }), t("remove")))) return;
   await save(del(path`/auth/passkeys/${key.id}`), t("removed"), ADDRESS);
   forgetSession();
 }

@@ -341,6 +341,12 @@ pub fn rename_agent(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     rename_address(tx, &format!("agent:{from}"), &format!("agent:{to}"))
 }
 
+/// Drops the aliases of an agent. Runs inside the caller's transaction.
+pub(super) fn remove_agent(tx: &Transaction, agent: &str) -> Result<()> {
+    tx.execute("DELETE FROM target_aliases WHERE target=?1", [format!("agent:{agent}")])?;
+    Ok(())
+}
+
 fn rename_address(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     tx.execute("UPDATE target_aliases SET target=?2 WHERE target=?1", [from, to])?;
     Ok(())

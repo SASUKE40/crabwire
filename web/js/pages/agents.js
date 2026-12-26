@@ -1,10 +1,12 @@
 // Every agent that has a line, and how to connect one more.
 
+import { changed, path, post, query } from "../api.js";
 import { h } from "../dom.js";
 import { date, t } from "../i18n.js";
+import { icon } from "../icons.js";
 import { setup } from "../setup.js";
 import { bool, list, maybe, shape, str } from "../shape.js";
-import { avatar, empty, heading, lamp, link, loaded, none, platformName, project, registrant, table, tabs, time, toast } from "../ui.js";
+import { avatar, confirm, empty, heading, lamp, link, loaded, none, platformName, project, registrant, run, save, table, tabs, time, toast } from "../ui.js";
 
 const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
@@ -16,11 +18,28 @@ export const AGENTS = shape({
   pending_claims: list(shape({ name: str, project: maybe(str), claim_url: maybe(str), created_at: maybe(str), registrant: WHO })),
   static_keys: maybe(list(str)),
 });
+const TOUCHED = ["/api/board", "/api/targets", "/api/tokens"];
 const CLAIM = /^\/routines\/claim\/owner\/[a-f0-9]{32}$/;
 
 export function routineState(status) {
   if (status?.startsWith("tested")) return "on";
   return !status || status === "untested" ? "off" : "fault";
+}
+
+/** Asks, removes, and leaves `page` when it shows what is gone. */
+async function drop(name, text, address, page) {
+  if (!(await confirm(t("remove.ask", { name }), t("remove"), text))) return;
+  await save(post(address), t("removed"), ...TOUCHED);
+  page?.go("/agents");
+  await changed("/api/agents");
+}
+
+export const removeAgent = (name, page) => drop(name, t("agents.remove.text"), path`/api/agents/${name}/remove`, page);
+
+/** A routine of the configuration file cannot be removed here. */
+export function removeRoutine({ name, kind, block }, page) {
+  const base = /grok/.test(`${kind} ${block}`) ? path`/api/grok-routines/${name}/remove` : path`/api/routines/${name}/remove`;
+  return drop(name, t("routine.remove.text"), query(base, block ? { block } : {}), page);
 }
 
 const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
@@ -44,6 +63,7 @@ function clients(keys, signedIn, fixed) {
   for (const name of fixed) {
     if (name !== "owner" && !found.has(name)) found.set(name, { id: name, name, kind: t("kind.client"), projects: new Set(), state: "unknown" });
   }
+  for (const row of found.values()) if (!fixed.includes(row.name)) row.remove = () => removeAgent(row.name);
   return [...found.values()];
 }
 
@@ -62,6 +82,7 @@ export function all(data) {
       id: `routine:${x.block}:${x.name}`, name: x.name, kind: `${platformName(x.kind ?? x.block)} · ${t("kind.routine")}`,
       app: platformName(x.kind ?? x.block),
       state: routineState(x.status), projects: [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at, primary: x.primary,
+      remove: x.source !== "config" && (() => removeRoutine(x)),
     })),
     ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? [], data.static_keys ?? []),
   ];
@@ -75,13 +96,14 @@ function lines(data) {
   // Worth a column only when somebody else registered an agent.
   const others = rows.some((row) => row.who && !["owner", "delegate"].includes(row.who.kind));
   const plain = rows.every((row) => row.kind === t("kind.client"));
-  const columns = [t("name"), ...(plain ? [] : [t("kind")]), t("projects"), ...(others ? [t("registrant")] : []), t("seen")];
+  const columns = [t("name"), ...(plain ? [] : [t("kind")]), t("projects"), ...(others ? [t("registrant")] : []), t("seen"), ""];
   return table(columns, rows.map((row) => ({
     key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
     cells: [
       [avatar(row.name, row.picture, "agent", row.app), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
       ...(plain ? [] : [[row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]]]),
       row.projects.size || row.projects.length ? [...row.projects].map(project) : none(), ...(others ? [registrant(row.who)] : []), time(row.seen),
+      row.remove && h("button", { type: "button", class: "ghost bin", title: t("remove"), "aria-label": `${t("remove")}: ${row.name}`, onclick: (event) => run(event.currentTarget, row.remove) }, icon("trash")),
     ],
   })));
 }

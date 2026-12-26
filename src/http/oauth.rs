@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, Transaction, params};
 use serde_json::{Value, json};
 use std::{collections::HashMap, net::IpAddr, sync::Mutex};
 
@@ -219,14 +219,11 @@ fn exists(app: &SharedApp, sql: &str, agent: &str, client_id: &str) -> Result<bo
     app.store.with(|c| Ok(c.query_row(sql, params![util::now(), agent, client_id], |_| Ok(())).optional()?.is_some()))
 }
 
-/// Ends every grant of a client at once. False when it had none.
-pub fn revoke_client(app: &SharedApp, client_id: &str) -> Result<bool> {
-    let agents = app.store.tx(|tx| {
-        tx.execute("DELETE FROM oauth_codes WHERE client_id=?1", [client_id])?;
-        tokens::delete_grants(tx, "client_id", client_id)
-    })?;
-    tokens::announce(app, &agents);
-    Ok(!agents.is_empty())
+/// Ends every sign-in of an agent. Runs inside the caller's transaction. False when it had none.
+pub fn remove_agent(tx: &Transaction, agent: &str) -> Result<bool> {
+    let codes = tx.execute("DELETE FROM oauth_codes WHERE agent=?1", [agent])?;
+    let grants = tokens::delete_grants(tx, "agent", agent)?;
+    Ok(codes > 0 || !grants.is_empty())
 }
 
 #[cfg(test)]
