@@ -120,7 +120,7 @@ Everything is in the directory where you ran `crabwire up`.
 
 ## Status
 
-crabwire is young. Everything above is built and tested against local stand-ins for the services it talks to. It has not yet been tried with the live ones: signing in from the hosted apps, the chat apps, GitHub and Runta. Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
+crabwire is young. Everything above is built and tested against local stand-ins for the services it talks to. It runs on Runta. It has not yet been tried with the other live services: signing in from the hosted apps, the chat apps and GitHub. Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
 
 ## Build
 
