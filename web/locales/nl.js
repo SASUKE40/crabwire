@@ -47,7 +47,6 @@ export default {
   keys: "Sleutels", "key.change": "Toegang wijzigen", "key.make": "Code maken", "key.new": "Nieuwe toegang", "key.once": "Je ziet deze code maar één keer. Geef hem aan de agent.",
   "key.delivered": "Voor de agent opgeslagen als {name}.", "key.revoke.old": "Oude sleutel intrekken", "key.keep": "Beide houden",
 
-
   visibility: "Zichtbaarheid", "visibility.private": "Privé", "visibility.shared": "Gedeeld",
   "memory.recall": "Ophalen", "memory.save": "Opslaan", "level.always": "Altijd", "level.proactive": "Als het nuttig is", "level.lazy": "Op verzoek",
   "level.on-request": "Op verzoek", "level.off": "Nooit",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Webhook van {name} verwijderen?", "webhook.remove.text": "Berichten wekken de agent dan niet meer.",
   "inbox.none": "Nog geen berichten", "inbox.unknown": "Gesprek niet gevonden", "inbox.unread": "Ongelezen", "inbox.mark": "Alles markeren als gelezen",
   "inbox.read_one": "Gemarkeerd als gelezen", "inbox.read_other": "{count} gemarkeerd als gelezen", sort: "Volgorde", "sort.newest": "Nieuwste eerst", "sort.oldest": "Oudste eerst", filters: "Filters",
-  "filter.show": "Tonen", "filter.sender": "Van", "filter.recipient": "Aan", "filter.channel": "Kanaal", "filter.block": "Module",
-  "filter.kind": "Soort", "filter.status": "Status",
+  "filter.show": "Tonen", "filter.recipient": "Aan",
   "status.sent": "verzonden", "status.delivered": "bezorgd", "status.answered": "beantwoord", "status.completed": "klaar", "status.cancelled": "geannuleerd",
   "status.queued": "in wachtrij", "status.open": "open", "status.closed": "gesloten", "status.failed": "mislukt",
   "item.message": "Bericht", "item.reply": "Antwoord", "item.final": "Eindantwoord", "item.watch_digest": "Samenvatting", "item.triage_note": "Triagenotitie",

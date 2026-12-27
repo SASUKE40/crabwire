@@ -47,7 +47,6 @@ export default {
   keys: "Khóa", "key.change": "Đổi quyền truy cập", "key.make": "Tạo mã", "key.new": "Quyền truy cập mới", "key.once": "Chỉ hiện một lần. Hãy đưa cho agent.",
   "key.delivered": "Đã lưu cho agent với tên {name}.", "key.revoke.old": "Thu hồi khóa cũ", "key.keep": "Giữ cả hai",
 
-
   visibility: "Hiển thị", "visibility.private": "Riêng tư", "visibility.shared": "Chia sẻ",
   "memory.recall": "Đọc", "memory.save": "Lưu", "level.always": "Luôn luôn", "level.proactive": "Khi hữu ích", "level.lazy": "Khi được yêu cầu",
   "level.on-request": "Khi được yêu cầu", "level.off": "Không bao giờ",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Xóa webhook của {name}?", "webhook.remove.text": "Tin nhắn sẽ không đánh thức tác nhân này nữa.",
   "inbox.none": "Chưa có tin nhắn", "inbox.unknown": "Không có hội thoại này", "inbox.unread": "Chưa đọc", "inbox.mark": "Đánh dấu tất cả đã đọc",
   "inbox.read_other": "Đã đánh dấu đọc {count} mục", sort: "Sắp xếp", "sort.newest": "Mới nhất trước", "sort.oldest": "Cũ nhất trước", filters: "Bộ lọc",
-  "filter.show": "Hiện", "filter.sender": "Từ", "filter.recipient": "Đến", "filter.channel": "Kênh", "filter.block": "Thành phần",
-  "filter.kind": "Loại", "filter.status": "Trạng thái",
+  "filter.show": "Hiện", "filter.recipient": "Đến",
   "status.sent": "đã gửi", "status.delivered": "đã nhận", "status.answered": "đã trả lời", "status.completed": "xong", "status.cancelled": "đã hủy",
   "status.queued": "đang chờ", "status.open": "đang mở", "status.closed": "đã đóng", "status.failed": "lỗi",
   "item.message": "Tin nhắn", "item.reply": "Trả lời", "item.final": "Câu trả lời cuối", "item.watch_digest": "Bản tổng hợp", "item.triage_note": "Ghi chú phân loại",

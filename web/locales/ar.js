@@ -47,7 +47,6 @@ export default {
   keys: "المفاتيح", "key.change": "تغيير الوصول", "key.make": "إنشاء رمز", "key.new": "وصول جديد", "key.once": "يظهر مرة واحدة فقط. أعطه للوكيل.",
   "key.delivered": "تم حفظه للوكيل باسم {name}.", "key.revoke.old": "إبطال المفتاح القديم", "key.keep": "الاحتفاظ بكليهما",
 
-
   visibility: "مستوى الرؤية", "visibility.private": "خاص", "visibility.shared": "مشترك",
   "memory.recall": "الاسترجاع", "memory.save": "الحفظ", "level.always": "دائمًا", "level.proactive": "عند الحاجة", "level.lazy": "عند الطلب",
   "level.on-request": "عند الطلب", "level.off": "أبدًا",
@@ -61,8 +60,7 @@ export default {
   webhook: "الويب هوك", "webhook.remove.ask": "هل تريد إزالة الويب هوك الخاص بـ {name}؟", "webhook.remove.text": "لن توقظه الرسائل بعد الآن.",
   "inbox.none": "لا رسائل بعد", "inbox.unknown": "هذه المحادثة غير موجودة", "inbox.unread": "غير مقروءة", "inbox.mark": "تمييز الكل كمقروء",
   "inbox.read_zero": "لم يتم تمييز شيء", "inbox.read_one": "تم التمييز كمقروءة", "inbox.read_two": "تم تمييز {count} كمقروءة", "inbox.read_few": "تم تمييز {count} كمقروءة", "inbox.read_many": "تم تمييز {count} كمقروءة", "inbox.read_other": "تم تمييز {count} كمقروءة", sort: "الترتيب", "sort.newest": "الأحدث أولًا", "sort.oldest": "الأقدم أولًا", filters: "عوامل التصفية",
-  "filter.show": "عرض", "filter.sender": "من", "filter.recipient": "إلى", "filter.channel": "القناة", "filter.block": "الوحدة",
-  "filter.kind": "النوع", "filter.status": "الحالة",
+  "filter.show": "عرض", "filter.recipient": "إلى",
   "status.sent": "مُرسلة", "status.delivered": "تم التسليم", "status.answered": "تم الرد", "status.completed": "مكتملة", "status.cancelled": "ملغاة",
   "status.queued": "في الانتظار", "status.open": "مفتوحة", "status.closed": "مغلقة", "status.failed": "فشلت",
   "item.message": "رسالة", "item.reply": "رد", "item.final": "الرد النهائي", "item.watch_digest": "ملخص", "item.triage_note": "ملاحظة فرز",

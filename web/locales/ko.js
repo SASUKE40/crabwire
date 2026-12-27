@@ -47,7 +47,6 @@ export default {
   keys: "키", "key.change": "접근 권한 변경", "key.make": "코드 만들기", "key.new": "새 접근 권한", "key.once": "한 번만 표시돼요. 에이전트에게 전달해 주세요.",
   "key.delivered": "에이전트용 키를 {name} 이름으로 저장했어요.", "key.revoke.old": "이전 키 폐기", "key.keep": "둘 다 유지",
 
-
   visibility: "공개 범위", "visibility.private": "비공개", "visibility.shared": "공유",
   "memory.recall": "불러오기", "memory.save": "저장", "level.always": "항상", "level.proactive": "유용할 때", "level.lazy": "요청할 때",
   "level.on-request": "요청할 때", "level.off": "안 함",
@@ -61,8 +60,7 @@ export default {
   webhook: "웹훅", "webhook.remove.ask": "{name}의 웹훅을 삭제할까요?", "webhook.remove.text": "메시지가 와도 더 이상 깨우지 않아요.",
   "inbox.none": "아직 메시지가 없어요", "inbox.unknown": "대화를 찾을 수 없어요", "inbox.unread": "읽지 않음", "inbox.mark": "모두 읽음으로 표시",
   "inbox.read_other": "{count}개를 읽음으로 표시했어요", sort: "정렬", "sort.newest": "최신순", "sort.oldest": "오래된순", filters: "필터",
-  "filter.show": "보기", "filter.sender": "발신", "filter.recipient": "수신", "filter.channel": "채널", "filter.block": "모듈",
-  "filter.kind": "종류", "filter.status": "상태",
+  "filter.show": "보기", "filter.recipient": "수신",
   "status.sent": "보냄", "status.delivered": "전달됨", "status.answered": "답장함", "status.completed": "완료", "status.cancelled": "취소됨",
   "status.queued": "대기 중", "status.open": "진행 중", "status.closed": "종료", "status.failed": "실패",
   "item.message": "메시지", "item.reply": "답장", "item.final": "최종 답변", "item.watch_digest": "요약", "item.triage_note": "분류 메모",

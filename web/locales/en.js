@@ -48,7 +48,6 @@ export default {
   keys: "Keys", "key.change": "Change access", "key.make": "Make a code", "key.new": "New access", "key.once": "Shown once. Give it to the agent.",
   "key.delivered": "Stored for the agent as {name}.", "key.revoke.old": "Revoke the old key", "key.keep": "Keep both",
 
-
   visibility: "Visibility", "visibility.private": "Private", "visibility.shared": "Shared",
   "memory.recall": "Recall", "memory.save": "Save", "level.always": "Always", "level.proactive": "When useful", "level.lazy": "When asked",
   "level.on-request": "When asked", "level.off": "Never",
@@ -62,8 +61,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Remove the webhook of {name}?", "webhook.remove.text": "Messages will no longer wake it.",
   "inbox.none": "No messages yet", "inbox.unknown": "No such conversation", "inbox.unread": "Unread", "inbox.mark": "Mark all as read",
   "inbox.read_one": "Marked read", "inbox.read_other": "{count} marked read", sort: "Order", "sort.newest": "Newest first", "sort.oldest": "Oldest first", filters: "Filters",
-  "filter.show": "Show", "filter.sender": "From", "filter.recipient": "To", "filter.channel": "Channel", "filter.block": "Block",
-  "filter.kind": "Kind", "filter.status": "Status",
+  "filter.show": "Show", "filter.recipient": "To",
   "status.sent": "sent", "status.delivered": "delivered", "status.answered": "answered", "status.completed": "done", "status.cancelled": "cancelled",
   "status.queued": "queued", "status.open": "open", "status.closed": "closed", "status.failed": "failed",
   "item.message": "Message", "item.reply": "Reply", "item.final": "Final answer", "item.watch_digest": "Digest", "item.triage_note": "Triage note",

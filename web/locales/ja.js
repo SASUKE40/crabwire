@@ -47,7 +47,6 @@ export default {
   keys: "キー", "key.change": "アクセス権を変更", "key.make": "コードを作成", "key.new": "新しいアクセス権", "key.once": "表示されるのは一度だけです。エージェントに渡してください。",
   "key.delivered": "エージェント用に {name} として保存しました。", "key.revoke.old": "古いキーを無効にする", "key.keep": "両方残す",
 
-
   visibility: "公開範囲", "visibility.private": "非公開", "visibility.shared": "共有",
   "memory.recall": "読み込み", "memory.save": "保存", "level.always": "常に", "level.proactive": "役立つとき", "level.lazy": "頼まれたとき",
   "level.on-request": "頼まれたとき", "level.off": "しない",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "{name} の Webhook を削除しますか？", "webhook.remove.text": "メッセージが届いても起動しなくなります。",
   "inbox.none": "メッセージはまだありません", "inbox.unknown": "会話が見つかりません", "inbox.unread": "未読", "inbox.mark": "すべて既読にする",
   "inbox.read_other": "{count} 件を既読にしました", sort: "並べ替え", "sort.newest": "新しい順", "sort.oldest": "古い順", filters: "フィルター",
-  "filter.show": "表示", "filter.sender": "送信元", "filter.recipient": "送信先", "filter.channel": "チャンネル", "filter.block": "モジュール",
-  "filter.kind": "種類", "filter.status": "状態",
+  "filter.show": "表示", "filter.recipient": "送信先",
   "status.sent": "送信済み", "status.delivered": "配信済み", "status.answered": "返信済み", "status.completed": "完了", "status.cancelled": "キャンセル済み",
   "status.queued": "待機中", "status.open": "進行中", "status.closed": "終了", "status.failed": "失敗",
   "item.message": "メッセージ", "item.reply": "返信", "item.final": "最終回答", "item.watch_digest": "まとめ", "item.triage_note": "振り分けメモ",

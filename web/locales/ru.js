@@ -47,7 +47,6 @@ export default {
   keys: "Ключи", "key.change": "Изменить доступ", "key.make": "Создать код", "key.new": "Новый доступ", "key.once": "Показывается один раз. Передайте его агенту.",
   "key.delivered": "Сохранено для агента как {name}.", "key.revoke.old": "Отозвать старый ключ", "key.keep": "Оставить оба",
 
-
   visibility: "Видимость", "visibility.private": "Личная", "visibility.shared": "Общая",
   "memory.recall": "Чтение", "memory.save": "Запись", "level.always": "Всегда", "level.proactive": "При необходимости", "level.lazy": "По просьбе",
   "level.on-request": "По просьбе", "level.off": "Никогда",
@@ -61,8 +60,7 @@ export default {
   webhook: "Вебхук", "webhook.remove.ask": "Удалить вебхук агента {name}?", "webhook.remove.text": "Сообщения больше не будут его будить.",
   "inbox.none": "Сообщений пока нет", "inbox.unknown": "Такого разговора нет", "inbox.unread": "Непрочитанные", "inbox.mark": "Отметить всё прочитанным",
   "inbox.read_one": "Прочитано: {count}", "inbox.read_few": "Прочитано: {count}", "inbox.read_many": "Прочитано: {count}", "inbox.read_other": "Прочитано: {count}", sort: "Порядок", "sort.newest": "Сначала новые", "sort.oldest": "Сначала старые", filters: "Фильтры",
-  "filter.show": "Показать", "filter.sender": "От кого", "filter.recipient": "Кому", "filter.channel": "Канал", "filter.block": "Модуль",
-  "filter.kind": "Тип", "filter.status": "Статус",
+  "filter.show": "Показать", "filter.recipient": "Кому",
   "status.sent": "отправлено", "status.delivered": "доставлено", "status.answered": "есть ответ", "status.completed": "готово", "status.cancelled": "отменено",
   "status.queued": "в очереди", "status.open": "открыто", "status.closed": "закрыто", "status.failed": "ошибка",
   "item.message": "Сообщение", "item.reply": "Ответ", "item.final": "Итоговый ответ", "item.watch_digest": "Сводка", "item.triage_note": "Заметка о разборе",

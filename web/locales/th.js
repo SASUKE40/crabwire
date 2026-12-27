@@ -47,7 +47,6 @@ export default {
   keys: "คีย์", "key.change": "เปลี่ยนสิทธิ์เข้าถึง", "key.make": "สร้างรหัส", "key.new": "สิทธิ์เข้าถึงใหม่", "key.once": "แสดงครั้งเดียว นำไปให้เอเจนต์",
   "key.delivered": "เก็บไว้ให้เอเจนต์ในชื่อ {name} แล้ว", "key.revoke.old": "เพิกถอนคีย์เก่า", "key.keep": "เก็บไว้ทั้งคู่",
 
-
   visibility: "การมองเห็น", "visibility.private": "ส่วนตัว", "visibility.shared": "แชร์",
   "memory.recall": "อ่าน", "memory.save": "บันทึก", "level.always": "เสมอ", "level.proactive": "เมื่อมีประโยชน์", "level.lazy": "เมื่อขอ",
   "level.on-request": "เมื่อขอ", "level.off": "ไม่เลย",
@@ -61,8 +60,7 @@ export default {
   webhook: "เว็บฮุค", "webhook.remove.ask": "ลบเว็บฮุคของ {name} ไหม", "webhook.remove.text": "ข้อความจะไม่ปลุกเอเจนต์นี้อีก",
   "inbox.none": "ยังไม่มีข้อความ", "inbox.unknown": "ไม่มีบทสนทนานี้", "inbox.unread": "ยังไม่อ่าน", "inbox.mark": "ทำเป็นอ่านแล้วทั้งหมด",
   "inbox.read_other": "ทำเป็นอ่านแล้ว {count} รายการ", sort: "เรียงตาม", "sort.newest": "ใหม่สุดก่อน", "sort.oldest": "เก่าสุดก่อน", filters: "ตัวกรอง",
-  "filter.show": "แสดง", "filter.sender": "จาก", "filter.recipient": "ถึง", "filter.channel": "ช่อง", "filter.block": "ส่วนประกอบ",
-  "filter.kind": "ประเภท", "filter.status": "สถานะ",
+  "filter.show": "แสดง", "filter.recipient": "ถึง",
   "status.sent": "ส่งแล้ว", "status.delivered": "ถึงแล้ว", "status.answered": "ตอบแล้ว", "status.completed": "เสร็จแล้ว", "status.cancelled": "ยกเลิกแล้ว",
   "status.queued": "รอคิว", "status.open": "เปิดอยู่", "status.closed": "ปิดแล้ว", "status.failed": "ไม่สำเร็จ",
   "item.message": "ข้อความ", "item.reply": "การตอบกลับ", "item.final": "คำตอบสุดท้าย", "item.watch_digest": "สรุปรวม", "item.triage_note": "โน้ตคัดแยก",

@@ -47,7 +47,6 @@ export default {
   keys: "Schlüssel", "key.change": "Zugriff ändern", "key.make": "Code erstellen", "key.new": "Neuer Zugriff", "key.once": "Wird nur einmal angezeigt. Gib ihn dem Agenten.",
   "key.delivered": "Für den Agenten als {name} gespeichert.", "key.revoke.old": "Alten Schlüssel widerrufen", "key.keep": "Beide behalten",
 
-
   visibility: "Sichtbarkeit", "visibility.private": "Privat", "visibility.shared": "Geteilt",
   "memory.recall": "Abrufen", "memory.save": "Speichern", "level.always": "Immer", "level.proactive": "Wenn nützlich", "level.lazy": "Auf Wunsch",
   "level.on-request": "Auf Wunsch", "level.off": "Nie",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Webhook von {name} entfernen?", "webhook.remove.text": "Nachrichten wecken den Agenten dann nicht mehr.",
   "inbox.none": "Noch keine Nachrichten", "inbox.unknown": "Unterhaltung nicht gefunden", "inbox.unread": "Ungelesen", "inbox.mark": "Alle als gelesen markieren",
   "inbox.read_one": "Als gelesen markiert", "inbox.read_other": "{count} als gelesen markiert", sort: "Reihenfolge", "sort.newest": "Neueste zuerst", "sort.oldest": "Älteste zuerst", filters: "Filter",
-  "filter.show": "Anzeigen", "filter.sender": "Von", "filter.recipient": "An", "filter.channel": "Kanal", "filter.block": "Modul",
-  "filter.kind": "Typ", "filter.status": "Status",
+  "filter.show": "Anzeigen", "filter.recipient": "An",
   "status.sent": "gesendet", "status.delivered": "zugestellt", "status.answered": "beantwortet", "status.completed": "erledigt", "status.cancelled": "abgebrochen",
   "status.queued": "wartet", "status.open": "offen", "status.closed": "geschlossen", "status.failed": "fehlgeschlagen",
   "item.message": "Nachricht", "item.reply": "Antwort", "item.final": "Finale Antwort", "item.watch_digest": "Zusammenfassung", "item.triage_note": "Triage-Notiz",

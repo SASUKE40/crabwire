@@ -47,7 +47,6 @@ export default {
   keys: "Kunci", "key.change": "Ubah akses", "key.make": "Buat kode", "key.new": "Akses baru", "key.once": "Hanya ditampilkan sekali. Berikan ke agen.",
   "key.delivered": "Disimpan untuk agen sebagai {name}.", "key.revoke.old": "Cabut kunci lama", "key.keep": "Simpan keduanya",
 
-
   visibility: "Visibilitas", "visibility.private": "Pribadi", "visibility.shared": "Dibagikan",
   "memory.recall": "Baca catatan", "memory.save": "Simpan catatan", "level.always": "Selalu", "level.proactive": "Saat berguna", "level.lazy": "Saat diminta",
   "level.on-request": "Saat diminta", "level.off": "Tidak pernah",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Hapus webhook {name}?", "webhook.remove.text": "Pesan tidak akan membangunkannya lagi.",
   "inbox.none": "Belum ada pesan", "inbox.unknown": "Percakapan tidak ditemukan", "inbox.unread": "Belum dibaca", "inbox.mark": "Tandai semua dibaca",
   "inbox.read_other": "{count} ditandai dibaca", sort: "Urutan", "sort.newest": "Terbaru dulu", "sort.oldest": "Terlama dulu", filters: "Filter",
-  "filter.show": "Tampilkan", "filter.sender": "Dari", "filter.recipient": "Kepada", "filter.channel": "Kanal", "filter.block": "Blok",
-  "filter.kind": "Jenis", "filter.status": "Status",
+  "filter.show": "Tampilkan", "filter.recipient": "Kepada",
   "status.sent": "terkirim", "status.delivered": "diterima", "status.answered": "dijawab", "status.completed": "selesai", "status.cancelled": "dibatalkan",
   "status.queued": "dalam antrean", "status.open": "terbuka", "status.closed": "ditutup", "status.failed": "gagal",
   "item.message": "Pesan", "item.reply": "Balasan", "item.final": "Jawaban akhir", "item.watch_digest": "Rangkuman", "item.triage_note": "Catatan pemilahan",

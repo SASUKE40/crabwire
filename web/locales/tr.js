@@ -47,7 +47,6 @@ export default {
   keys: "Anahtarlar", "key.change": "Erişimi değiştir", "key.make": "Kod oluştur", "key.new": "Yeni erişim", "key.once": "Yalnızca bir kez gösterilir. Ajana verin.",
   "key.delivered": "Ajan için {name} adıyla saklandı.", "key.revoke.old": "Eski anahtarı iptal et", "key.keep": "İkisini de tut",
 
-
   visibility: "Görünürlük", "visibility.private": "Özel", "visibility.shared": "Paylaşılan",
   "memory.recall": "Not okuma", "memory.save": "Not yazma", "level.always": "Her zaman", "level.proactive": "İşe yararsa", "level.lazy": "İstenince",
   "level.on-request": "İstenince", "level.off": "Hiçbir zaman",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "{name} webhook'u kaldırılsın mı?", "webhook.remove.text": "Mesajlar artık onu uyandırmaz.",
   "inbox.none": "Henüz mesaj yok", "inbox.unknown": "Böyle bir konuşma yok", "inbox.unread": "Okunmamış", "inbox.mark": "Tümünü okundu işaretle",
   "inbox.read_one": "Okundu işaretlendi", "inbox.read_other": "{count} konuşma okundu işaretlendi", sort: "Sıralama", "sort.newest": "Önce en yeni", "sort.oldest": "Önce en eski", filters: "Filtreler",
-  "filter.show": "Göster", "filter.sender": "Gönderen", "filter.recipient": "Alıcı", "filter.channel": "Kanal", "filter.block": "Blok",
-  "filter.kind": "Tür", "filter.status": "Durum",
+  "filter.show": "Göster", "filter.recipient": "Alıcı",
   "status.sent": "gönderildi", "status.delivered": "teslim edildi", "status.answered": "yanıtlandı", "status.completed": "tamamlandı", "status.cancelled": "iptal edildi",
   "status.queued": "sırada", "status.open": "açık", "status.closed": "kapalı", "status.failed": "başarısız",
   "item.message": "Mesaj", "item.reply": "Yanıt", "item.final": "Nihai yanıt", "item.watch_digest": "Özet", "item.triage_note": "Ayıklama notu",

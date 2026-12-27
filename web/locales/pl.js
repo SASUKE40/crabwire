@@ -47,7 +47,6 @@ export default {
   keys: "Klucze", "key.change": "Zmień dostęp", "key.make": "Utwórz kod", "key.new": "Nowy dostęp", "key.once": "Widoczny tylko raz. Przekaż go agentowi.",
   "key.delivered": "Zapisano dla agenta jako {name}.", "key.revoke.old": "Unieważnij stary klucz", "key.keep": "Zachowaj oba",
 
-
   visibility: "Widoczność", "visibility.private": "Prywatna", "visibility.shared": "Wspólna",
   "memory.recall": "Odczyt", "memory.save": "Zapis", "level.always": "Zawsze", "level.proactive": "W razie potrzeby", "level.lazy": "Na prośbę",
   "level.on-request": "Na prośbę", "level.off": "Nigdy",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Usunąć webhook agenta {name}?", "webhook.remove.text": "Wiadomości nie będą już go wybudzać.",
   "inbox.none": "Nie ma jeszcze wiadomości", "inbox.unknown": "Nie ma takiej rozmowy", "inbox.unread": "Nieprzeczytane", "inbox.mark": "Oznacz wszystko jako przeczytane",
   "inbox.read_one": "Przeczytane: {count}", "inbox.read_few": "Przeczytane: {count}", "inbox.read_many": "Przeczytane: {count}", "inbox.read_other": "Przeczytane: {count}", sort: "Kolejność", "sort.newest": "Od najnowszych", "sort.oldest": "Od najstarszych", filters: "Filtry",
-  "filter.show": "Pokaż", "filter.sender": "Od", "filter.recipient": "Do", "filter.channel": "Kanał", "filter.block": "Moduł",
-  "filter.kind": "Rodzaj", "filter.status": "Stan",
+  "filter.show": "Pokaż", "filter.recipient": "Do",
   "status.sent": "wysłano", "status.delivered": "dostarczono", "status.answered": "jest odpowiedź", "status.completed": "gotowe", "status.cancelled": "anulowano",
   "status.queued": "w kolejce", "status.open": "otwarte", "status.closed": "zamknięte", "status.failed": "błąd",
   "item.message": "Wiadomość", "item.reply": "Odpowiedź", "item.final": "Ostateczna odpowiedź", "item.watch_digest": "Podsumowanie", "item.triage_note": "Notatka z selekcji",

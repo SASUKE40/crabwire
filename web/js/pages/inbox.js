@@ -9,8 +9,8 @@ import { icon } from "../icons.js";
 import { markdown } from "../markdown.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  avatar, button, choice, empty, errorText, failure, field, heading, input, loaded, notFound, platformName,
-  project, save, select, time, toast
+  avatar, button, choice, empty, errorText, failure, heading, input, loaded, notFound, platformName, project, save,
+  select, time, toast
 } from "../ui.js";
 import { conversationHref } from "../links.js";
 import { amend, paged } from "../paged.js";
@@ -31,14 +31,7 @@ const THREAD = shape({
   partners: list(shape({ agent: str, name: str })),
 });
 
-const KINDS = [
-  "message", "reply", "final", "watch_digest", "triage_note", "slack_event", "telegram_event", "discord_event", "wechat_event",
-  "context", "conversation",
-];
-const STATUSES = ["sent", "delivered", "answered", "completed", "cancelled"];
-const LIMITS = { q: 500, sender: 200, recipient: 200, channel: 200, block: 200 };
-const FILTERS = ["q", "sort", "sender", "recipient", "block", "channel", "kind", "status", "unread"];
-const HIDDEN = ["sender", "recipient", "channel", "block", "kind", "status"];
+const FILTERS = ["q", "sort", "unread"];
 const NOTICES = { approved: false, rejected: false, "send-failed": true, "decide-refused": true };
 const UNDO_MS = 6000;
 /** The server takes this many at once. */
@@ -81,19 +74,12 @@ function filterBar(page, params) {
     clearTimeout(typed);
     typed = setTimeout(() => change({ [name]: value.trim() && value }), 300);
   };
-  const text = (name) => field(t(`filter.${name}`), input(name, { id: `f-${name}`, maxlength: LIMITS[name], value: params.get(name) ?? "", oninput: typing(name) }));
-  const pick = (name, values, label) => field(t(`filter.${name}`), select([["", t("all")], ...values.map((v) => [v, label(v)])],
-    params.get(name) ?? "", (value) => change({ [name]: value }), { id: `f-${name}` }));
-  const active = HIDDEN.filter((name) => params.get(name)).length;
   return h("div", { class: "filters", key: "filters" },
     h("div", { class: "searchbar" }, icon("search"),
-      input("q", { type: "search", "aria-label": t("search"), placeholder: t("search"), maxlength: LIMITS.q, value: params.get("q") ?? "", oninput: typing("q") })),
+      input("q", { type: "search", "aria-label": t("search"), placeholder: t("search"), maxlength: 500, value: params.get("q") ?? "", oninput: typing("q") })),
     h("div", { class: "row" },
       choice(t("filter.show"), [["", t("all")], ["1", t("inbox.unread")]], params.get("unread") === "1" ? "1" : "", (v) => change({ unread: v })),
       select([["", t("sort.newest")], ["oldest", t("sort.oldest")]], params.get("sort") ?? "", (v) => change({ sort: v }), { "aria-label": t("sort") })),
-    h("details", {}, h("summary", {}, t("filters"), active > 0 && h("b", { class: "count" }, active)),
-      h("div", { class: "pair" }, text("sender"), text("recipient"), text("channel"), text("block"),
-        pick("kind", KINDS, (v) => t(`item.${v}`)), pick("status", STATUSES, (v) => t(`status.${v}`)))),
   );
 }
 

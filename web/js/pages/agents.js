@@ -7,7 +7,7 @@ import { titled } from "../names.js";
 import { icon } from "../icons.js";
 import { setup } from "../setup.js";
 import { bool, list, maybe, shape, str } from "../shape.js";
-import { avatar, confirm, empty, heading, lamp, link, loaded, none, platformName, project, registrant, run, save, table, tabs, time, toast } from "../ui.js";
+import { avatar, confirm, empty, heading, lamp, link, loaded, platformName, registrant, run, save, table, tabs, time, toast } from "../ui.js";
 
 const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
@@ -57,23 +57,22 @@ const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
 function clients(keys, signedIn, fixed, woken) {
   const found = new Map();
   for (const key of keys) {
-    const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), app: key.client, projects: new Set(), who: key.registrant };
-    if (key.project) row.projects.add(key.project);
+    const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), app: key.client, who: key.registrant };
     row.seen = latest(row.seen, key.last_used_at);
     row.state = row.seen ? "on" : "off";
     found.set(key.agent, row);
   }
   for (const client of signedIn) {
-    const row = found.get(client.agent) ?? { id: `mailbox:${client.agent}`, name: client.agent, kind: t("kind.client"), app: client.client, projects: new Set() };
+    const row = found.get(client.agent) ?? { id: `mailbox:${client.agent}`, name: client.agent, kind: t("kind.client"), app: client.client };
     row.seen = latest(row.seen, client.last_used_at);
     row.state = row.seen ? "on" : "off";
     found.set(client.agent, row);
   }
   for (const name of fixed) {
-    if (name !== "owner" && !found.has(name)) found.set(name, { id: name, name, kind: t("kind.client"), projects: new Set(), state: "unknown" });
+    if (name !== "owner" && !found.has(name)) found.set(name, { id: name, name, kind: t("kind.client"), state: "unknown" });
   }
   for (const { agent, kind, block, status, last_seen_at: seen } of woken) {
-    if (agent && !found.has(agent)) found.set(agent, { id: `mailbox:${agent}`, name: agent, kind: t("kind.client"), app: platformName(kind ?? block), projects: new Set(), state: wakeState(status), seen, fixed: true });
+    if (agent && !found.has(agent)) found.set(agent, { id: `mailbox:${agent}`, name: agent, kind: t("kind.client"), app: platformName(kind ?? block), state: wakeState(status), seen, fixed: true });
   }
   for (const row of found.values()) if (!row.fixed && !fixed.includes(row.name)) row.remove = () => removeAgent(row.name);
   return [...found.values()];
@@ -81,13 +80,13 @@ function clients(keys, signedIn, fixed, woken) {
 
 const target = (kind) => (x) => ({
   id: `${kind}:${x.block}:${x.id}`, name: x.name, picture: x.avatar_url, app: kind === "dot" ? "dots" : null, kind: t(`kind.${kind}`), state: x.online ? "on" : "off",
-  projects: x.projects ?? [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at,
+  who: x.registrant, seen: x.last_seen_at,
 });
 
 export function all(data) {
   return [
     ...data.pending_claims.map((x) => ({
-      id: `pending:${x.name}`, name: x.name, kind: t("kind.pending"), state: "off", projects: [x.project].filter(Boolean),
+      id: `pending:${x.name}`, name: x.name, kind: t("kind.pending"), state: "off",
       who: x.registrant, seen: x.created_at, claim: CLAIM.test(x.claim_url ?? "") && x.claim_url,
     })),
     ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? [], data.static_keys ?? [], data.routines),
@@ -102,14 +101,13 @@ function lines(data) {
   // Worth a column only when somebody else registered an agent.
   const others = rows.some((row) => row.who && !["owner", "delegate"].includes(row.who.kind));
   const plain = rows.every((row) => row.kind === t("kind.client"));
-  const placed = rows.some((row) => [...row.projects].length);
-  const columns = [t("name"), ...(plain ? [] : [t("kind")]), ...(placed ? [t("projects")] : []), ...(others ? [t("registrant")] : []), t("seen"), ""];
+  const columns = [t("name"), ...(plain ? [] : [t("kind")]), ...(others ? [t("registrant")] : []), t("seen"), ""];
   return table(columns, rows.map((row) => ({
     key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
     cells: [
       [avatar(row.name, row.picture, "agent", row.app), h("b", {}, titled(row.name)), lamp(row.state)],
       ...(plain ? [] : [[row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]]]),
-      ...(placed ? [[...row.projects].length ? [...row.projects].map(project) : none()] : []), ...(others ? [registrant(row.who)] : []), time(row.seen),
+      ...(others ? [registrant(row.who)] : []), time(row.seen),
       row.remove && h("button", { type: "button", class: "ghost bin", title: t("remove"), "aria-label": `${t("remove")}: ${titled(row.name)}`, onclick: (event) => run(event.currentTarget, row.remove) }, icon("trash")),
     ],
   })));

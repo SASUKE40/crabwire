@@ -47,7 +47,6 @@ export default {
   keys: "Clés", "key.change": "Modifier l’accès", "key.make": "Créer un code", "key.new": "Nouvel accès", "key.once": "Affiché une seule fois. Donnez-le à l’agent.",
   "key.delivered": "Enregistré pour l’agent sous le nom {name}.", "key.revoke.old": "Révoquer l’ancienne clé", "key.keep": "Garder les deux",
 
-
   visibility: "Visibilité", "visibility.private": "Privé", "visibility.shared": "Partagé",
   "memory.recall": "Consulter", "memory.save": "Enregistrer", "level.always": "Toujours", "level.proactive": "Si utile", "level.lazy": "Sur demande",
   "level.on-request": "Sur demande", "level.off": "Jamais",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "Supprimer le webhook de {name} ?", "webhook.remove.text": "Les messages ne le réveilleront plus.",
   "inbox.none": "Aucun message pour l’instant", "inbox.unknown": "Conversation introuvable", "inbox.unread": "Non lus", "inbox.mark": "Tout marquer comme lu",
   "inbox.read_one": "Marqué comme lu", "inbox.read_many": "{count} marqués comme lus", "inbox.read_other": "{count} marqués comme lus", sort: "Ordre", "sort.newest": "Plus récents d’abord", "sort.oldest": "Plus anciens d’abord", filters: "Filtres",
-  "filter.show": "Afficher", "filter.sender": "De", "filter.recipient": "À", "filter.channel": "Canal", "filter.block": "Module",
-  "filter.kind": "Type", "filter.status": "Statut",
+  "filter.show": "Afficher", "filter.recipient": "À",
   "status.sent": "envoyé", "status.delivered": "distribué", "status.answered": "répondu", "status.completed": "terminé", "status.cancelled": "annulé",
   "status.queued": "en attente", "status.open": "en cours", "status.closed": "clos", "status.failed": "échec",
   "item.message": "Message", "item.reply": "Réponse", "item.final": "Réponse finale", "item.watch_digest": "Résumé", "item.triage_note": "Note de tri",

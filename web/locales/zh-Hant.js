@@ -47,7 +47,6 @@ export default {
   keys: "金鑰", "key.change": "變更權限", "key.make": "產生配對碼", "key.new": "新權限", "key.once": "只會顯示一次，請交給代理人。",
   "key.delivered": "已為代理人儲存，名稱為 {name}。", "key.revoke.old": "撤銷舊金鑰", "key.keep": "兩把都保留",
 
-
   visibility: "可見範圍", "visibility.private": "私人", "visibility.shared": "共用",
   "memory.recall": "讀取", "memory.save": "儲存", "level.always": "一律", "level.proactive": "有用時", "level.lazy": "要求時",
   "level.on-request": "要求時", "level.off": "永不",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "移除 {name} 的 Webhook？", "webhook.remove.text": "訊息將不再喚醒它。",
   "inbox.none": "還沒有訊息", "inbox.unknown": "沒有這個對話", "inbox.unread": "未讀", "inbox.mark": "全部標示為已讀",
   "inbox.read_other": "已將 {count} 個標示為已讀", sort: "排序", "sort.newest": "由新到舊", "sort.oldest": "由舊到新", filters: "篩選",
-  "filter.show": "顯示", "filter.sender": "寄件者", "filter.recipient": "收件者", "filter.channel": "頻道", "filter.block": "模組",
-  "filter.kind": "類型", "filter.status": "狀態",
+  "filter.show": "顯示", "filter.recipient": "收件者",
   "status.sent": "已傳送", "status.delivered": "已送達", "status.answered": "已回覆", "status.completed": "已完成", "status.cancelled": "已取消",
   "status.queued": "排隊中", "status.open": "進行中", "status.closed": "已關閉", "status.failed": "失敗",
   "item.message": "訊息", "item.reply": "回覆", "item.final": "最終答覆", "item.watch_digest": "摘要", "item.triage_note": "分類備註",

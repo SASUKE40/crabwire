@@ -47,7 +47,6 @@ export default {
   keys: "密钥", "key.change": "更改权限", "key.make": "生成配对码", "key.new": "新权限", "key.once": "仅显示一次，请交给智能体。",
   "key.delivered": "已为智能体保存，名称为 {name}。", "key.revoke.old": "撤销旧密钥", "key.keep": "两个都保留",
 
-
   visibility: "可见范围", "visibility.private": "私有", "visibility.shared": "共享",
   "memory.recall": "读取", "memory.save": "保存", "level.always": "始终", "level.proactive": "有用时", "level.lazy": "要求时",
   "level.on-request": "要求时", "level.off": "从不",
@@ -61,8 +60,7 @@ export default {
   webhook: "Webhook", "webhook.remove.ask": "移除 {name} 的 Webhook？", "webhook.remove.text": "消息将不再唤醒它。",
   "inbox.none": "还没有消息", "inbox.unknown": "没有这个对话", "inbox.unread": "未读", "inbox.mark": "全部标为已读",
   "inbox.read_other": "已将 {count} 个标为已读", sort: "排序", "sort.newest": "最新优先", "sort.oldest": "最早优先", filters: "筛选",
-  "filter.show": "显示", "filter.sender": "发件人", "filter.recipient": "收件人", "filter.channel": "频道", "filter.block": "模块",
-  "filter.kind": "类型", "filter.status": "状态",
+  "filter.show": "显示", "filter.recipient": "收件人",
   "status.sent": "已发送", "status.delivered": "已送达", "status.answered": "已回复", "status.completed": "已完成", "status.cancelled": "已取消",
   "status.queued": "排队中", "status.open": "进行中", "status.closed": "已关闭", "status.failed": "失败",
   "item.message": "消息", "item.reply": "回复", "item.final": "最终答复", "item.watch_digest": "摘要", "item.triage_note": "分类备注",

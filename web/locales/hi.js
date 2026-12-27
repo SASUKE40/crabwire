@@ -47,7 +47,6 @@ export default {
   keys: "कुंजियां", "key.change": "एक्सेस बदलें", "key.make": "कोड बनाएं", "key.new": "नया एक्सेस", "key.once": "यह एक ही बार दिखेगा। इसे एजेंट को दें।",
   "key.delivered": "एजेंट के लिए {name} नाम से सेव किया गया।", "key.revoke.old": "पुरानी कुंजी का एक्सेस हटाएं", "key.keep": "दोनों रखें",
 
-
   visibility: "किसे दिखे", "visibility.private": "निजी", "visibility.shared": "शेयर किया गया",
   "memory.recall": "याद करना", "memory.save": "सेव करना", "level.always": "हमेशा", "level.proactive": "ज़रूरत पर", "level.lazy": "कहने पर",
   "level.on-request": "कहने पर", "level.off": "कभी नहीं",
@@ -61,8 +60,7 @@ export default {
   webhook: "वेबहुक", "webhook.remove.ask": "{name} का वेबहुक हटाएँ?", "webhook.remove.text": "मैसेज आने पर यह अब नहीं जागेगा।",
   "inbox.none": "अभी कोई मैसेज नहीं", "inbox.unknown": "ऐसी कोई बातचीत नहीं है", "inbox.unread": "नहीं पढ़े गए", "inbox.mark": "सभी को पढ़ा हुआ मार्क करें",
   "inbox.read_one": "पढ़ा हुआ मार्क किया गया", "inbox.read_other": "{count} को पढ़ा हुआ मार्क किया गया", sort: "क्रम", "sort.newest": "नए पहले", "sort.oldest": "पुराने पहले", filters: "फ़िल्टर",
-  "filter.show": "दिखाएं", "filter.sender": "किसने भेजा", "filter.recipient": "किसे भेजा", "filter.channel": "चैनल", "filter.block": "मॉड्यूल",
-  "filter.kind": "टाइप", "filter.status": "स्थिति",
+  "filter.show": "दिखाएं", "filter.recipient": "किसे भेजा",
   "status.sent": "भेजा गया", "status.delivered": "डिलीवर हुआ", "status.answered": "जवाब मिला", "status.completed": "पूरा हुआ", "status.cancelled": "रद्द हुआ",
   "status.queued": "कतार में", "status.open": "खुला", "status.closed": "बंद", "status.failed": "नहीं हो सका",
   "item.message": "मैसेज", "item.reply": "जवाब", "item.final": "आखिरी जवाब", "item.watch_digest": "सारांश", "item.triage_note": "छंटाई नोट",
