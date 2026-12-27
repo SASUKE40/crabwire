@@ -506,6 +506,9 @@ td:has(> .bin) { width: 1px; padding-block: 0; }
 .mail .title { grid-column: 2 / -1; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .mail .unread .title { font-weight: 800; }
 .mail .unread time { color: inherit; font-weight: 700; }
+.mail .unread .who { color: inherit; font-weight: 600; }
+.mail:not(.latest *) .unread a:not([aria-current]) { background: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .15)); }
+.mail .unread::before { content: ""; position: absolute; z-index: 1; inset-block-start: 9px; inset-inline-start: 8px; width: 14px; height: 14px; border-radius: 50%; background: var(--brass); border: 2px solid #2a0f1c; pointer-events: none; }
 .mail .small { grid-column: 2 / -1; display: flex; gap: 12px; }
 .mail.notes a { grid-template-columns: minmax(0, 1fr) auto; }
 .mail.notes .title { grid-column: 1; font-weight: 700; }
