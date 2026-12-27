@@ -19,10 +19,11 @@ export const AGENTS = shape({
   pending_claims: list(shape({ name: str, project: maybe(str), claim_url: maybe(str), created_at: maybe(str), registrant: WHO })),
   static_keys: maybe(list(str)),
 });
-const TOUCHED = ["/api/board", "/api/targets", "/api/tokens"];
+const TOUCHED = ["/api/board", "/api/targets"];
 const CLAIM = /^\/routines\/claim\/owner\/[a-f0-9]{32}$/;
 
-export function routineState(status) {
+/** Whether the webhook that wakes an agent works. */
+export function wakeState(status) {
   if (status?.startsWith("tested")) return "on";
   return !status || status === "untested" ? "off" : "fault";
 }
@@ -37,16 +38,23 @@ async function drop(name, text, address, page) {
 
 export const removeAgent = (name, page) => drop(name, t("agents.remove.text"), path`/api/agents/${name}/remove`, page);
 
-/** A routine of the configuration file cannot be removed here. */
-export function removeRoutine({ name, kind, block }, page) {
+/** Removes what wakes `agent`. What the configuration file sets cannot be removed here. */
+export async function removeWebhook({ name, kind, block }, agent) {
   const base = /grok/.test(`${kind} ${block}`) ? path`/api/grok-routines/${name}/remove` : path`/api/routines/${name}/remove`;
-  return drop(name, t("routine.remove.text"), query(base, block ? { block } : {}), page);
+  if (!(await confirm(t("webhook.remove.ask", { name: titled(agent) }), t("remove"), t("webhook.remove.text")))) return;
+  await save(post(query(base, block ? { block } : {})), t("removed"), ...TOUCHED, "/api/agents");
+}
+
+export async function revokeKey(id, label) {
+  if (!(await confirm(t("tokens.revoke.ask", { name: label }), t("tokens.revoke"), t("tokens.revoke.text")))) return;
+  await save(post(path`/api/pairing/keys/${id}/revoke`), t("tokens.revoked"), "/api/agents", "/api/board");
 }
 
 const latest = (a, b) => (!a || (b && date(b) > date(a)) ? b : a);
 
-/** Keys and browser sign-ins of one agent as one row. `fixed` are the names of the keys in the server's settings; `owner` is no agent. */
-function clients(keys, signedIn, fixed) {
+/** Keys and browser sign-ins of one agent as one row. `fixed` are the names of the keys in the server's settings; `owner` is no agent.
+ *  An agent that is only woken by a webhook is one as well. */
+function clients(keys, signedIn, fixed, woken) {
   const found = new Map();
   for (const key of keys) {
     const row = found.get(key.agent) ?? { id: `key:${key.agent}`, name: key.agent, kind: t("kind.client"), app: key.client, projects: new Set(), who: key.registrant };
@@ -64,7 +72,10 @@ function clients(keys, signedIn, fixed) {
   for (const name of fixed) {
     if (name !== "owner" && !found.has(name)) found.set(name, { id: name, name, kind: t("kind.client"), projects: new Set(), state: "unknown" });
   }
-  for (const row of found.values()) if (!fixed.includes(row.name)) row.remove = () => removeAgent(row.name);
+  for (const { agent, kind, block, status, last_seen_at: seen } of woken) {
+    if (agent && !found.has(agent)) found.set(agent, { id: `mailbox:${agent}`, name: agent, kind: t("kind.client"), app: platformName(kind ?? block), projects: new Set(), state: wakeState(status), seen, fixed: true });
+  }
+  for (const row of found.values()) if (!row.fixed && !fixed.includes(row.name)) row.remove = () => removeAgent(row.name);
   return [...found.values()];
 }
 
@@ -79,13 +90,7 @@ export function all(data) {
       id: `pending:${x.name}`, name: x.name, kind: t("kind.pending"), state: "off", projects: [x.project].filter(Boolean),
       who: x.registrant, seen: x.created_at, claim: CLAIM.test(x.claim_url ?? "") && x.claim_url,
     })),
-    ...data.routines.map((x) => ({
-      id: `routine:${x.block}:${x.name}`, name: x.name, kind: `${platformName(x.kind ?? x.block)} · ${t("kind.routine")}`,
-      app: platformName(x.kind ?? x.block),
-      state: routineState(x.status), projects: [x.project].filter(Boolean), who: x.registrant, seen: x.last_seen_at, primary: x.primary,
-      remove: x.source !== "config" && (() => removeRoutine(x)),
-    })),
-    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? [], data.static_keys ?? []),
+    ...data.captains.map(target("captain")), ...data.dots.map(target("dot")), ...clients(data.keys, data.clients ?? [], data.static_keys ?? [], data.routines),
   ];
 }
 
@@ -97,13 +102,14 @@ function lines(data) {
   // Worth a column only when somebody else registered an agent.
   const others = rows.some((row) => row.who && !["owner", "delegate"].includes(row.who.kind));
   const plain = rows.every((row) => row.kind === t("kind.client"));
-  const columns = [t("name"), ...(plain ? [] : [t("kind")]), t("projects"), ...(others ? [t("registrant")] : []), t("seen"), ""];
+  const placed = rows.some((row) => [...row.projects].length);
+  const columns = [t("name"), ...(plain ? [] : [t("kind")]), ...(placed ? [t("projects")] : []), ...(others ? [t("registrant")] : []), t("seen"), ""];
   return table(columns, rows.map((row) => ({
     key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
     cells: [
-      [avatar(row.name, row.picture, "agent", row.app), h("b", {}, titled(row.name)), lamp(row.state), row.primary && h("small", {}, t("primary"))],
+      [avatar(row.name, row.picture, "agent", row.app), h("b", {}, titled(row.name)), lamp(row.state)],
       ...(plain ? [] : [[row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]]]),
-      row.projects.size || row.projects.length ? [...row.projects].map(project) : none(), ...(others ? [registrant(row.who)] : []), time(row.seen),
+      ...(placed ? [[...row.projects].length ? [...row.projects].map(project) : none()] : []), ...(others ? [registrant(row.who)] : []), time(row.seen),
       row.remove && h("button", { type: "button", class: "ghost bin", title: t("remove"), "aria-label": `${t("remove")}: ${titled(row.name)}`, onclick: (event) => run(event.currentTarget, row.remove) }, icon("trash")),
     ],
   })));

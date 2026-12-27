@@ -190,9 +190,9 @@ pub fn list(app: &SharedApp, who: &Caller, a: ListArgs) -> Result<Value> {
     let since = a.since.as_deref().map(|text| {
         util::parse_iso(text).ok_or_else(|| Error::invalid("since must be an ISO date or time, like 2026-01-31"))
     });
-    let filter = Filter { namespace: a.namespace.as_deref(), since: since.transpose()?, mixed: false };
+    let sel = grants::select_all(app, who, a.project.as_deref(), a.include_general, a.scopes.as_deref())?;
+    let filter = Filter { namespace: a.namespace.as_deref(), since: since.transpose()?, mixed: sel.mixed };
     let (limit, offset) = (a.limit.clamp(1, 200), a.offset.max(0));
-    let sel = grants::select(app, who, a.project.as_deref(), a.include_general, a.scopes.as_deref())?;
     let (counts, mut rows) =
         app.store.with(|c| Ok((counts(c, &sel.scopes)?, entries(c, &sel.scopes, filter, limit + 1, offset)?)))?;
     let next = next_offset(&mut rows, limit, offset);
@@ -221,9 +221,8 @@ fn ten() -> i64 {
 
 pub fn search(app: &SharedApp, who: &Caller, a: SearchArgs) -> Result<Value> {
     a.namespace.as_deref().map_or(Ok(()), check_namespace)?;
-    let sel = grants::select(app, who, a.project.as_deref(), a.include_general, a.scopes.as_deref())?;
-    let hits =
-        app.store.with(|c| search_scopes(c, &sel.scopes, &a.query, a.namespace.as_deref(), a.limit.clamp(1, 50)))?;
+    let sel = grants::select_all(app, who, a.project.as_deref(), a.include_general, a.scopes.as_deref())?;
+    let hits = app.store.with(|c| search_scopes(c, &sel, &a.query, a.namespace.as_deref(), a.limit.clamp(1, 50)))?;
     grants::note_levels(app, who, hits.iter().map(|(e, _)| e.level));
     let items: Vec<Value> =
         hits.iter().map(|(e, snippet)| with_members(e.json(), [("snippet", e.framed(snippet).into())])).collect();
@@ -233,7 +232,7 @@ pub fn search(app: &SharedApp, who: &Caller, a: SearchArgs) -> Result<Value> {
 /// Entries with every word, as prefixes: scope by scope, best match first. When the index has none, substrings count.
 fn search_scopes(
     c: &Connection,
-    scopes: &[String],
+    sel: &Selection,
     query: &str,
     namespace: Option<&str>,
     limit: i64,
@@ -253,11 +252,13 @@ fn search_scopes(
         "SELECT e.*, snippet(memory_fts, 1, '', '', '…', {SNIPPET_WORDS}) AS snippet
          FROM json_each(?1) s JOIN memory_entries e ON e.scope = s.value JOIN memory_fts ON memory_fts.rowid = e.pk
          WHERE memory_fts MATCH ?3 AND e.deleted_at IS NULL AND {IN_NAMESPACE}
-         ORDER BY s.key, bm25(memory_fts, 4.0, 1.0, 2.0, 1.0), e.updated_at DESC, e.pk DESC LIMIT ?4"
+         ORDER BY CASE WHEN ?5 THEN 0 ELSE s.key END, bm25(memory_fts, 4.0, 1.0, 2.0, 1.0), e.updated_at DESC, e.pk DESC LIMIT ?4"
     ))?;
-    let list = json!(scopes).to_string();
+    let list = json!(sel.scopes).to_string();
     let hits = q
-        .query_map(params![list, namespace, matching, limit], |r| Ok((Entry::from_row(r)?, r.get("snippet")?)))?
+        .query_map(params![list, namespace, matching, limit, sel.mixed], |r| {
+            Ok((Entry::from_row(r)?, r.get("snippet")?))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if hits.is_empty() { search_substrings(c, &list, &words, namespace, limit) } else { Ok(hits) }
 }
@@ -320,7 +321,7 @@ fn summary_limit() -> usize {
 }
 
 pub fn summary(app: &SharedApp, who: &Caller, a: SummaryArgs) -> Result<String> {
-    let Selection { mut scopes, note } = grants::select(app, who, a.project.as_deref(), true, a.scopes.as_deref())?;
+    let Selection { mut scopes, note, .. } = grants::select(app, who, a.project.as_deref(), true, a.scopes.as_deref())?;
     scopes.sort();
     let rows = app.store.with(|c| entries(c, &scopes, Filter::default(), i64::MAX, 0))?;
     let (mut out, mut heading, mut shown) = (String::new(), "", 0);
@@ -384,7 +385,8 @@ pub fn console_list(app: &SharedApp, who: &Caller, a: &ConsoleQuery) -> Result<V
     let mut next = None;
     let (counts, hits) = app.store.with(|c| {
         let hits = if let Some(q) = &a.q {
-            let hits = search_scopes(c, &scopes, q, namespace, limit)?;
+            let sel = Selection { scopes: scopes.clone(), mixed: true, ..Default::default() };
+            let hits = search_scopes(c, &sel, q, namespace, limit)?;
             hits.into_iter().map(|(e, snippet)| (e, Some(snippet))).collect()
         } else {
             let filter = Filter { namespace, since: None, mixed: true };

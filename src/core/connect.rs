@@ -151,6 +151,9 @@ async fn connect(app: &SharedApp, who: &Caller, args: Args) -> Result<Value> {
     let project = args.project.or_else(|| choose.get("project")?.as_str().map(str::to_string));
     let project = project.map(|p| clean(p.trim().trim_start_matches("project:"))).filter(|p| !p.is_empty());
     let base = app.cfg.public_url().map(|u| u.trim_end_matches('/').to_string());
+    // A project is a place for memory. An agent that connects works in all of them.
+    let has_project = guides::kind(&what).is_some_and(|k| k.choose.contains(&"project"));
+    let project = project.filter(|_| has_project);
     let setup = Setup { app, who, what, project, choose, base };
     let Some(kind) = guides::kind(&setup.what) else { return Ok(unknown()) };
     setup.check_choices(kind.choose)?;
@@ -327,7 +330,14 @@ impl Setup<'_> {
     fn for_others(&self) -> Result<Plan> {
         let agent = self.text("agent")?.map(|a| a.to_lowercase()).unwrap_or_else(|| self.what.clone());
         if agent == self.who.agent {
-            return Ok(Plan { done: vec![format!("You are signed in as {agent}.")], ..Plan::default() });
+            let mut plan = Plan { done: vec![format!("You are signed in as {agent}.")], ..Plan::default() };
+            if self.what == "grok-bot" {
+                plan.next(Step::person(
+                    "Nothing wakes you yet. A webhook does, and it needs owner access: ask the owner to call \
+                     connect(what=\"grok-bot\") from an agent that has it. Until then, keep calling wait.",
+                ));
+            }
+            return Ok(plan);
         }
         Ok(Plan::one(Step::person(format!(
             "Ask the owner to set this up: the owner, or an agent with owner access, calls connect(what=\"{}\").",

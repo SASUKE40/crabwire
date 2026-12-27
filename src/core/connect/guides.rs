@@ -11,7 +11,7 @@ pub struct KindInfo {
     notes: &'static str,
 }
 
-const PAIRED: &[&str] = &["agent", "project", "companion", "session"];
+const PAIRED: &[&str] = &["agent", "companion", "session"];
 
 const fn kind_of(
     name: &'static str,
@@ -66,14 +66,14 @@ pub const KINDS: &[KindInfo] = &[
     kind_of(
         "mcp-client",
         "an MCP client",
-        &["agent", "project"],
+        &["agent"],
         "\
 - For any program that speaks MCP over HTTP and has no entry of its own.
-- The agent name becomes the mailbox. With a project, the key works in that project only.
+- The agent name becomes the mailbox. The key works in every project.
 - Clients with OAuth need only the MCP URL. The others send the header `Authorization: Bearer <key>`.",
     ),
     kind_of("agent-tool", "an agent tool", PAIRED, TOOL),
-    kind_of("amp", "Amp", &["agent", "project", "delivery", "companion", "session"], "\
+    kind_of("amp", "Amp", &["agent", "delivery", "companion", "session"], "\
 - By default Amp on the computer gets a key and reads its mailbox. `delivery=\"cloud\"` lets messages start Amp threads at the provider instead.
 - The key goes into the Amp settings file. Merge the snippet into it."),
     kind_of("conductor", "Conductor", PAIRED, "\
@@ -188,7 +188,7 @@ pub const KINDS: &[KindInfo] = &[
     kind_of(
         "claude-project",
         "a Claude Project that wakes",
-        &["fire_url", "claude_project", "project", "project_name", "description", "name", "create_new", "primary"],
+        &["fire_url", "claude_project", "name"],
         "\
 - A routine in Claude with an API trigger lets this server start Claude when a message arrives.
 - The agent passes the trigger's address and the title of the Claude Project. The token of the trigger goes only into the private link.
@@ -196,13 +196,14 @@ pub const KINDS: &[KindInfo] = &[
     ),
     kind_of(
         "grok-bot",
-        "a Grok routine",
-        &["name", "project", "auth", "header", "primary", "webhook_url", "webhook_secret", "replace"],
+        "Grok Bot, so that it wakes",
+        &["name", "auth", "header", "webhook_url", "webhook_secret", "replace"],
         "\
 - A routine in Grok with a custom webhook lets this server start Grok when a message arrives.
 - `auth` is `key` (sent in a header) or `signature` (each call is signed). `header` is only needed when Grok expects a name other than the usual one.
 - `webhook_url` and `webhook_secret` are the address and the key of the webhook. Pass them yourself when you can read them; they are stored encrypted and never shown. Otherwise the owner enters them on a private page.
-- `replace` changes the `url` or the `secret` of a saved routine.",
+- One webhook wakes the bot for every message, whatever project it is about.
+- `replace` changes the `url` or the `secret` that is saved.",
     ),
     kind_of(
         "capy-captain",

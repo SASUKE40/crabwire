@@ -1,10 +1,10 @@
-// The version that runs here, and the next one.
+// A part of the settings: the version that runs here, and the next one.
 
 import { changed, post } from "../api.js";
 import { h } from "../dom.js";
 import { date, duration, said, t } from "../i18n.js";
 import { any, bool, list, maybe, shape, str } from "../shape.js";
-import { button, facts, heading, lamp, loaded, outside, section, table, time } from "../ui.js";
+import { button, facts, lamp, loaded, outside, section, table, time } from "../ui.js";
 import { BOARD } from "./overview.js";
 
 const ABOUT = shape({ version: str, commit: str, build_date: str, blocks: list(shape({ name: str, id: str, version: str })) });
@@ -37,11 +37,10 @@ function update(live) {
   });
 }
 
-export default (page) => {
-  const about = page.read("/api/about", { shape: ABOUT, stale: Infinity });
+export function about(page) {
+  const build = page.read("/api/about", { shape: ABOUT, stale: Infinity });
   const board = page.read("/api/board", { shape: BOARD, stale: 60_000 });
   let running = false;
-  const report = () => import("../report.js").then((m) => m.openReport({}));
   return () => {
     const live = page.read(ADDRESS, { shape: UPDATE, every: running ? 5000 : 0, stale: 60_000 });
     if (Boolean(live.data?.started) !== running) {
@@ -50,16 +49,15 @@ export default (page) => {
     }
     const health = page.read("/api/health", { shape: HEALTH, stale: 60_000 }).data;
     return [
-      heading(t("nav.about"), h("div", { class: "actions" }, button(t("report"), report))),
       section(t("health"), health && [lamp(health.status === "ok" ? "on" : "fault", t(`health.${health.status === "ok" ? "ok" : "degraded"}`), { words: true }),
         health.problems.map((problem) => h("p", { class: "bad" }, problem)),
         board.data && facts([[t("host"), board.data.runtime.host], [t("uptime"), duration(board.data.runtime.uptime_seconds)]])]),
       section(t("update"), update(live)),
-      loaded(about, (a) => [
+      loaded(build, (a) => [
         section(t("build"), facts([[t("version"), a.version], [t("commit"), known(a.commit) && h("code", {}, a.commit.slice(0, 12))],
           [t("built"), date(known(a.build_date)) && time(a.build_date, { full: true })]])),
         section(t("blocks"), a.blocks.length > 0 && table([t("name"), t("kind"), t("version")], a.blocks.map((b) => ({ key: b.name, cells: [h("b", {}, b.name), b.id, b.version] })))),
       ]),
     ];
   };
-};
+}

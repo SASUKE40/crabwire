@@ -274,6 +274,8 @@ result has no `agent:` prefix, and it refuses `in_reply_to` and `forward`. The s
 
 ## 5. MCP Events (webhook subscriptions)
 
+The default way for an agent to listen; the texts for agents name it first, then `subscriptions/listen`, then `wait` in a loop.
+
 Extension `io.modelcontextprotocol/events`; works in both eras. One event: `switchboard.message.created`.
 
 Who may use it: `key`, `oauth` and `connect` callers whose tool list allows `inbox`. A caller may subscribe to its own mailbox; the

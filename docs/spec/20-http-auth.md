@@ -335,7 +335,7 @@ Unauthenticated. Body `{"code":"…"}`.
 
 Unknown, used or expired → 400 `{"error":"invalid_grant","error_description":"…"}` (the three cases are not distinguished). Over 10 failures → 429 `slow_down`. Audit `connect_redeem` ok or refused. Redemption is atomic: two concurrent calls give one key.
 
-Memory grants stored with the key: `agent:<self>`, the configured `auth.key_scopes` of the agent, and `project:<slug>` when the code has a project. A configured `*` expands at issue time to `general` plus every project that is not private.
+Memory grants stored with the key: `agent:<self>`, the configured `auth.key_scopes` of the agent, and `project:<slug>` when the code has a project. With neither, `*`: `general` plus every project that is not private, later ones included.
 The last-used time is updated at most once per 60 s.
 
 ### 7.2 Agent-initiated pairing
@@ -628,7 +628,7 @@ Outcomes by kind:
 | Kind | Outcome |
 | --- | --- |
 | `chatgpt`, `claude`, `grok`, `muse` | Needs OAuth and an HTTPS public URL; otherwise one `person` step about a public HTTPS address. Else a step with the app's menu path and the MCP URL. Complete once that agent holds a live OAuth token |
-| `mcp-client` | Asks for `choose.agent`, then gives a pairing step. Complete when a key for that agent and project exists |
+| `mcp-client` | Asks for `choose.agent`, then gives a pairing step. Complete when a key for that agent exists |
 | `coding-agent` | Asks for `choose.agent` from the supported list, then gives the config file location, a snippet and the sign-in step. Uses OAuth when available and supported by that client, else a pairing code and a bearer header |
 | `agent-tool`, `amp`, `conductor`, `openclaw`, `paseo` and similar | Always bearer pairing, plus optional companion steps |
 | chat, routine and webhook kinds | An owner approval link to turn the block on, then claim links for its credentials, then a check step |

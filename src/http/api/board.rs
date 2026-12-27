@@ -157,7 +157,6 @@ impl<'a> Snapshot<'a> {
         Ok((state, role))
     }
 
-    /// Everything that receives work for a project, or without one. Routines win over routes, routes over keys.
     /// Agents that wrote a note of the project, or a message in it, or got one.
     fn active(&self, slug: &str) -> Result<Vec<String>> {
         let mut names = memory::writers(self.app, &format!("project:{slug}"))?;
@@ -166,9 +165,10 @@ impl<'a> Snapshot<'a> {
         Ok(names.into_iter().collect())
     }
 
+    /// The agents of a project, or those without one. Routes win over keys.
     fn agents(&self, project: Option<&str>) -> Result<Vec<Value>> {
         let mine = |v: &Value| v.as_str() == project;
-        // Addresses that have an item, those of the mailboxes behind routines included.
+        // Addresses that have an item.
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut out = vec![];
         let mut add = |mut item: Value, role: &str, state: Value, by: Value, at: Value| {
@@ -178,19 +178,6 @@ impl<'a> Snapshot<'a> {
             item["at"] = at;
             out.push(item);
         };
-        for r in self.routines.iter().filter(|r| mine(&r["project"])) {
-            let address = r["address"].as_str().unwrap_or_default();
-            if !seen.insert(address.into()) {
-                continue;
-            }
-            seen.insert(format!("agent:{}", r["agent"].as_str().unwrap_or_default()));
-            let mut item = self.target(address);
-            item["label"] = r["name"].clone();
-            item["detail"] = r["claude_project"].clone();
-            let role = if r["primary"] == true { "primary routine" } else { "routine" };
-            let by = r["created_by"].as_str().or((r["source"] == "config").then_some("config"));
-            add(item, role, Self::routine_state(r).into(), self.by(by)?, r["created_at"].clone());
-        }
         for r in self.routes.iter().filter(|r| mine(&r["project"])) {
             let address = routing::target_of(r).2;
             if !seen.insert(address.clone()) {
@@ -206,6 +193,19 @@ impl<'a> Snapshot<'a> {
             }
         }
         if project.is_none() {
+            for r in &self.routines {
+                let agent = r["agent"].as_str().unwrap_or_default();
+                if !agent.is_empty() && seen.insert(format!("agent:{agent}")) {
+                    let by = r["created_by"].as_str().or((r["source"] == "config").then_some("config"));
+                    add(
+                        self.agent(agent),
+                        "agent",
+                        Self::routine_state(r).into(),
+                        self.by(by)?,
+                        r["created_at"].clone(),
+                    );
+                }
+            }
             let routed: BTreeSet<String> = self.routes.iter().map(|r| routing::target_of(r).2).collect();
             for t in &self.targets {
                 let placed = t.project.is_some() || routed.contains(&t.address) || seen.contains(&t.address);

@@ -160,8 +160,8 @@ When an agent reads content that did not come from the owner or an owner-level a
 ### 3.8 Memory grants
 
 - Unrestricted owner: every scope, except that private projects need an explicit `project` or named scope (section 9.4).
-- `connect`: only the grants stored for that agent. Pairing issues: `agent:<name>`, the agent's configured scopes, and
-  `project:<p>` when the code named a project. A `*` scope expands at that time to `general` plus every non-private project.
+- `connect`: only the grants stored for that agent. Pairing issues `agent:<name>` and `*`, which stands for `general` plus every
+  non-private project, later ones included. Configured scopes, or `project:<p>` when the code named a project, replace the `*`.
 - `key`/`oauth`: `general`, its own `agent:` scope and non-private project scopes, as far as its routing scopes allow. Another
   agent's `agent:` scope, or a private project, must be named in its scopes (`*` is not enough).
 
@@ -753,7 +753,9 @@ Scope selection for `memory_search`, `memory_list`, `memory_summary` and `contex
 
 - `scopes` given: the granted ones among them. Some skipped: a `note` in the result. None granted: `memory not found`.
 - `project` given: that project, plus `general` when `include_general` and granted.
-- Neither: a paired key reads its own grants except other agents' scopes; everyone else reads `general`.
+- Neither, for `memory_search` and `memory_list`: the caller's own scope, `general`, and every project it may read that is neither
+  private nor archived, ranked or dated over all of them together.
+- Neither, for the others: a paired key reads its own grants except other agents' scopes; everyone else reads `general`.
 - A private project is reached only through `project` or a named scope.
 - Reads outside the named project are audited.
 

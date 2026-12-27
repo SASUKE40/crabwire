@@ -148,6 +148,8 @@ pub(super) struct RegisterArgs {
 }
 
 enum Place {
+    /// No project was named: the routine works for all of them.
+    Everywhere,
     Existing(String),
     New(String, NewProject),
     /// Reason and candidates.
@@ -167,8 +169,9 @@ pub(super) fn register(app: &SharedApp, cfg: &BlockCfg, who: &Caller, a: Registe
     let base = app.cfg.public_url();
     let base = base.ok_or_else(|| Error::invalid("Set public_url before you register a routine."))?;
     let (project, new_project) = match place(app, who, &a, &title)? {
-        Place::Existing(slug) => (slug, None),
-        Place::New(slug, details) => (slug, Some(details)),
+        Place::Everywhere => (None, None),
+        Place::Existing(slug) => (Some(slug), None),
+        Place::New(slug, details) => (Some(slug), Some(details)),
         Place::Unclear(reason, candidates) => {
             let project = a.project.as_deref();
             return Ok(with_prompt(json!({"pending": false, "reason": reason, "candidates": candidates}), project));
@@ -182,7 +185,7 @@ pub(super) fn register(app: &SharedApp, cfg: &BlockCfg, who: &Caller, a: Registe
         block: cfg.name.clone(),
         name: String::new(),
         routine_id: id,
-        project: Some(project),
+        project,
         new_project,
         title: Some(title),
         primary: a.primary,
@@ -286,15 +289,7 @@ fn place(app: &SharedApp, who: &Caller, a: &RegisterArgs, title: &str) -> Result
     let project_name = a.project_name.as_deref().map(|n| line(n, MAX_TITLE)).filter(|n| !n.is_empty());
     let given = a.project.as_deref().map(|p| p.trim().to_lowercase()).filter(|p| !p.is_empty());
     let Some(slug) = given.map(|p| p.strip_prefix("project:").map(str::to_string).unwrap_or(p)) else {
-        let all = known(app, who)?;
-        let linked: Vec<_> =
-            all.iter().filter(|p| p["links"][LINK_KEY].as_str().is_some_and(|t| plain(t) == plain(title))).collect();
-        if let [only] = linked[..] {
-            return Ok(Place::Existing(only["slug"].as_str().unwrap_or_default().into()));
-        }
-        let asked: Vec<&str> = [Some(title), project_name.as_deref()].into_iter().flatten().collect();
-        let reason = "It is not clear which project this Claude Project belongs to.";
-        return Ok(Place::Unclear(reason, candidates(&all, &waiting, &asked)));
+        return Ok(Place::Everywhere);
     };
     let out_of_scope = || Error::forbidden(format!("Your key does not cover project '{slug}'."));
     if let Some(project) = projects::get(app, &slug)? {

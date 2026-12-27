@@ -157,7 +157,7 @@ async fn old_addresses_move() {
     let app = app();
     for (from, to) in [
         ("/classic", "/"),
-        ("/classic/keys/x", "/tokens"),
+        ("/classic/keys/x", "/agents"),
         ("/classic/approvals", "/inbox"),
         ("/classic/personas", "/agents"),
         ("/classic/what?notice=approved", "/"),

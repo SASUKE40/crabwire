@@ -175,7 +175,7 @@
       "type": "object",
       "properties": {
         "query": {"type": "string", "description": "Words to look for."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit for work outside any project."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit to search all projects."},
         "include_general": {"default": true, "type": "boolean", "description": "Also search the general scope."},
         "namespace": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Only this topic folder and those below it."},
         "limit": {"default": 10, "maximum": 50, "minimum": 1, "type": "integer", "description": "Most results, 1 to 50."},
@@ -208,7 +208,7 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit for work outside any project."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit to list all projects."},
         "include_general": {"default": true, "type": "boolean", "description": "Also list the general scope."},
         "namespace": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Only this topic folder and those below it."},
         "limit": {"default": 50, "maximum": 200, "minimum": 1, "type": "integer", "description": "Entries per page, 1 to 200."},

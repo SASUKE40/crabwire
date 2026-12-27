@@ -193,7 +193,7 @@ impl Setup<'_> {
         );
         plan.next(
             Step::person(format!(
-                "Start a new chat in {title}, turn crabwire on in it, and ask: \"Call setup_test, then inbox.\""
+                "Start a new chat in {title}, turn crabwire on in it, and say: \"Call setup_test, read inbox and keep listening.\""
             ))
             .optional(),
         );
@@ -212,7 +212,7 @@ impl Setup<'_> {
             return Ok(plan);
         };
         let agent = agent_name(&agent)?;
-        if self.has_key(&agent).await? {
+        if self.has_key(&agent)? {
             plan.done(format!("{agent} has a key."));
             plan.next(self.use_key("the MCP configuration of the client", GENERIC).optional());
             return Ok(plan);
@@ -222,25 +222,14 @@ impl Setup<'_> {
         Ok(plan)
     }
 
-    /// True when a paired key fits `agent` and the project in question.
-    pub(super) async fn has_key(&self, agent: &str) -> Result<bool> {
-        let Some(project) = &self.project else {
-            return Ok(pairing::agents(self.app)?.iter().any(|a| a == agent));
-        };
-        let list =
-            pairing::call(self.app, self.who, "connect_list", json!({"include_revoked": false})).await?.structured;
-        let keys = list["keys"].as_array().into_iter().flatten();
-        Ok(keys
-            .into_iter()
-            .any(|k| k["agent"] == agent && k["project"] == project.as_str() && k["revoked_at"].is_null()))
+    /// True when a paired key fits `agent`.
+    pub(super) fn has_key(&self, agent: &str) -> Result<bool> {
+        Ok(pairing::agents(self.app)?.iter().any(|a| a == agent))
     }
 
     /// A one-time code, and its exchange for a key on the computer that keeps it.
     fn pair(&self, plan: &mut Plan, agent: &str, client: &str) {
-        let mut arguments = json!({"agent": agent, "client": client});
-        if let Some(project) = &self.project {
-            arguments["project"] = json!(project);
-        }
+        let arguments = json!({"agent": agent, "client": client});
         plan.next(Step::you("Create a pairing code. It works once, for ten minutes.").call("connect_code", arguments));
         plan.next(
             Step::person(
@@ -289,13 +278,10 @@ impl Setup<'_> {
         // `other` has no name of its own, so nobody can tell whether it is connected. A key from the configuration says
         // nothing about this client either: anything may be using it.
         let signed_in = self.signed_in(&agent)?;
-        let connected = agent != "other" && (signed_in || self.has_key(&agent).await?);
+        let connected = agent != "other" && (signed_in || self.has_key(&agent)?);
         let title = client.title;
         if connected {
             plan.done(format!("{title} is connected as {agent}."));
-            if signed_in && let Some(project) = &self.project {
-                plan.done(format!("A sign-in is not bound to one project, so {agent} names {project} in its calls."));
-            }
         } else if let Some(snippet) = signs_in {
             let text = match client.place {
                 TERMINAL => "Run this in a terminal.".to_string(),
@@ -309,8 +295,8 @@ impl Setup<'_> {
             plan.next(self.use_key(client.place, client.bearer));
         }
         let wait = Step::person(format!(
-            "In {title}, ask: \"Call crabwire_guide, then inbox. Look into inbox again whenever you finish a task.\" A terminal \
-             agent sees new messages only when it calls inbox or wait."
+            "In {title}, say: \"Call crabwire_guide, then listen to crabwire through MCP events, or by calling wait again and \
+             again if you have none.\" It sees new messages only while it listens."
         ));
         plan.next(if connected { wait.optional() } else { wait });
         self.companion_steps(&mut plan, &agent)?;
@@ -339,7 +325,7 @@ impl Setup<'_> {
         };
         let mut plan = Plan::default();
         plan.done(format!("MCP URL: {}.", self.mcp_url()));
-        if self.has_key(&agent).await? {
+        if self.has_key(&agent)? {
             plan.done(format!("{agent} has a key."));
             plan.next(self.use_key(place, snippet).optional());
         } else {

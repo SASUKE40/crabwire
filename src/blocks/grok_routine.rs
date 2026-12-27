@@ -157,6 +157,14 @@ pub fn set_webhook(
     Ok(())
 }
 
+/// The routine that wakes this agent.
+pub fn of_agent(app: &SharedApp, cfg: &BlockCfg, agent: &str) -> Result<Option<String>> {
+    let mut own = entries(app, cfg)?;
+    own.retain(|e| e.agent == agent);
+    let first = own.iter().find(|e| e.primary && e.project.is_none()).or_else(|| own.first());
+    Ok(first.map(|e| e.name.clone()))
+}
+
 /// Ties a routine to the agent that sets it up, unless it has one already.
 pub fn belongs_to(app: &SharedApp, block: &str, routine: &str, agent: &str) -> Result<()> {
     let sql = "INSERT OR IGNORE INTO grok_routine_agents (block, routine, agent) VALUES (?1,?2,?3)";
@@ -391,7 +399,7 @@ fn report_rejected(app: &SharedApp, cfg: &BlockCfg, e: &Entry, is_url: bool) {
             "Enter a new one with connect(what=\"grok-bot\").".into()
         }
     };
-    let text = format!("The webhook of Grok routine {} refused its {what}. {next}", e.name);
+    let text = format!("The webhook of {} refused its {what}. {next}", e.agent);
     notices::raise(app, &routines::rejected_key(&address), &text, json!({"target": address}));
 }
 
@@ -406,7 +414,7 @@ fn replacement_link(
     if claims::has_open_link(app, env)? {
         return Ok(None);
     }
-    let label = format!("Webhook {what} of the Grok routine {}", e.name);
+    let label = format!("Webhook {what} of {}", e.agent);
     let field = claims::Field { name: env.into(), label: label.clone(), kind };
     let then = claims::Then { owner: cfg.name.clone(), data: json!({"routine": e.name}) };
     claims::create_replacement_link(app, &label, vec![field], then).map(|(url, _)| Some(url))

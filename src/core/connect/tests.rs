@@ -90,7 +90,7 @@ async fn choices_are_checked_and_never_repeated() {
         (json!({"what": "coding-agent", "choose": {"agent": "secret"}}), "one of"),
         (json!({"what": "mcp-client", "choose": {"agent": "Not A Name"}}), "lowercase"),
         (json!({"what": "github", "choose": {"credential": "secret"}}), "app, pat"),
-        (json!({"what": "grok-bot", "choose": {"replace": "url", "auth": "key"}}), "only name, project"),
+        (json!({"what": "grok-bot", "choose": {"replace": "url", "auth": "key"}}), "only name and"),
         (json!({"what": "imessage", "choose": {"handles": ["secret"]}}), "phone numbers"),
         (json!({"what": "cursor", "choose": {"account": "bc-SECRET"}}), "UUID"),
         (json!({"what": "dots", "choose": {"dot": "!!"}}), "letter or digit"),
@@ -104,16 +104,20 @@ async fn choices_are_checked_and_never_repeated() {
 }
 
 #[tokio::test]
-async fn a_sign_in_counts_for_a_project_as_well() {
+async fn an_agent_connects_to_all_projects() {
     let app = app_with(json!({}));
-    let args = json!({"what": "coding-agent", "choose": {"agent": "codex", "project": "web"}});
+    let limited = json!({"what": "mcp-client", "choose": {"agent": "scout", "project": "web"}});
+    assert!(ask(&app, &owner(), limited).await.is_err());
+    let args = json!({"what": "mcp-client", "project": "web", "choose": {"agent": "scout"}});
+    let out = ask(&app, &owner(), args).await.unwrap();
+    assert!(!out["next"].to_string().contains("web"), "{out}");
+    let args = json!({"what": "coding-agent", "project": "web", "choose": {"agent": "codex"}});
     assert_eq!(ask(&app, &owner(), args.clone()).await.unwrap()["complete"], false);
     let sql = "INSERT INTO oauth_clients VALUES ('c','dynamic','Codex','[]','none',NULL,'codex',0,NULL);
          INSERT INTO oauth_tokens VALUES ('h','refresh','f','c','codex','https://crabwire.example.com/mcp',0,1e12,NULL)";
     app.store.with(|c| Ok(c.execute_batch(sql)?)).unwrap();
     let out = ask(&app, &owner(), args).await.unwrap();
     assert_eq!(out["complete"], true);
-    assert!(out["done"].to_string().contains("not bound to one project"), "{out}");
 }
 
 #[tokio::test]
@@ -309,6 +313,21 @@ async fn grok_routines() {
     assert!(ask(&app, &owner(), args).await.unwrap_err().message.contains("cannot be changed"));
 }
 
+/// A bot has one webhook. Without a name `connect` goes on with it, and it stops belonging to a project.
+#[tokio::test]
+async fn a_grok_bot_has_one_webhook_for_all_projects() {
+    let app = app_env(json!({"grok-routine": {"routines": {"grok-shark": {"auth": "key", "project": "shark"}}}}), &[]);
+    let woken =
+        |p: Option<&str>| crate::core::wakes::routine_for(&app, "grok", p).unwrap().map(|r| (r.name, r.project));
+    assert_eq!(woken(Some("shark")), Some(("grok-shark".into(), Some("shark".into()))));
+    assert_eq!(woken(None), Some(("grok-shark".into(), None)));
+    assert_eq!(woken(Some("other")), Some(("grok-shark".into(), None)));
+    let both = json!({"webhook_url": "https://example.com/hook", "webhook_secret": "s-1"});
+    let out = ask(&app, &owner(), json!({"what": "grok-bot", "choose": both})).await.unwrap();
+    assert_eq!(out["next"][0]["call"]["arguments"]["to"], "agent:grok", "{out}");
+    assert_eq!(claims::secret(&app, "GROK_ROUTINE_GROK_SHARK_SECRET").as_deref(), Some("s-1"));
+}
+
 #[tokio::test]
 async fn an_agent_enters_the_webhook_itself() {
     let app = app_env(json!({"grok-routine": {"routines": {"daily": {"auth": "key"}}}}), &[]);
@@ -362,6 +381,11 @@ async fn a_grok_bot_gets_its_name_and_its_routine() {
     ask(&app, &helper, args).await.unwrap();
     assert_eq!(names(), ["claude", "grok-bot", "grok-bot-2", "owner"]);
     assert_eq!(agent(), "grok-bot");
+
+    // One that came with a code has no owner access, and hears that nothing wakes it yet.
+    let paired = Caller { agent: "grok-bot".into(), auth: AuthKind::Connect, owner: false, ..owner() };
+    let out = ask(&app, &paired, json!({"what": "grok-bot"})).await.unwrap();
+    assert_eq!((&out["complete"], out["next"].as_array().unwrap().len()), (&json!(false), 1));
 }
 
 #[tokio::test]

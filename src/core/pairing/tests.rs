@@ -42,7 +42,7 @@ async fn a_code_becomes_one_key() {
     let key = lookup(&app, got["key"].as_str().unwrap()).unwrap().unwrap();
     assert_eq!((key.agent.as_str(), key.client.as_deref()), ("helper", Some("cli")));
     assert_eq!(key.id, got["key_id"].as_str().unwrap());
-    assert_eq!(key.grants, ["agent:helper"]);
+    assert_eq!(key.grants, ["agent:helper", "*"]);
     assert_eq!(agents(&app).unwrap(), ["helper"]);
     assert!(lookup(&app, "crabwire_other").unwrap().is_none());
 
@@ -230,7 +230,10 @@ async fn renames_move_keys_codes_grants_and_secrets() {
     let rename = async |old: &str, new: &str| tool(&app, "agent_rename", json!({"old": old, "new": new})).await;
     assert_eq!(rename("helper", "helper-two").await.unwrap(), json!({"old": "helper", "new": "helper-two", "keys": 1}));
     let key = lookup(&app, &token).unwrap().unwrap();
-    assert_eq!((key.id, key.agent.as_str(), key.grants), (id, "helper-two", vec!["agent:helper-two".to_string()]));
+    assert_eq!(
+        (key.id, key.agent.as_str(), key.grants),
+        (id, "helper-two", vec!["agent:helper-two".to_string(), "*".into()])
+    );
     assert_eq!(redeem_code(&app, &pending).await.json()["agent"], "helper-two");
     assert_eq!(claims::waiting_for(&app, "helper-two").unwrap(), ["A"]);
 

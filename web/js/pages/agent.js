@@ -1,27 +1,25 @@
 // One agent: what it is, what it may do, how messages reach it.
 
-import { del, patch, path, post, put, query } from "../api.js";
+import { patch, path, post, put, query } from "../api.js";
 import { h } from "../dom.js";
-import { arrow, t } from "../i18n.js";
+import { t } from "../i18n.js";
 import { safeClaim } from "../links.js";
 import { mailbox, titled } from "../names.js";
-import { TARGETS } from "../modes.js";
 import { remark, sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
   avatar, button, choice, code, confirm, dialog, facts, field, form, formDialog, heading, input, lamp, link, loaded, notFound,
-  platformName, project, registrant, save, section, select, time, toast, toggle,
+  platformName, project, registrant, save, section, time, toast, toggle
 } from "../ui.js";
-import { AGENTS, removeAgent, removeRoutine, routineState } from "./agents.js";
+import { AGENTS, removeAgent, removeWebhook, revokeKey, wakeState } from "./agents.js";
 import { writer } from "../write.js";
-import { PROJECTS, revokeKey } from "./tokens.js";
 
 const DETAIL = shape({
-  kind: str, agent: shape({}), keys: list(shape({ id: str, agent: str, project: maybe(str) })), routines: list(shape({ name: str })),
+  kind: str, agent: shape({}), keys: list(shape({ id: str, agent: str, project: maybe(str) })),
+  routines: list(shape({ name: str, block: str, status: maybe(str), last_seen_at: maybe(str),
+    fire_caps: maybe(shape({ burst: maybe(shape({ count: num, window_seconds: num })), daily: maybe(num) })) })),
   audit: list(shape({ id: num, at: str, action: str })),
-  routes: list(shape({ id: any, agent: maybe(str), project: maybe(str), target: shape({ name: maybe(str) }) })),
   memory: shape({ recall: str, save: str }),
-  fire_caps: maybe(shape({ burst: maybe(shape({ count: num, window_seconds: num })), daily: maybe(num) })),
 });
 const ACCESS = shape({
   agent: str, scopes: maybe(list(str)), tools: maybe(list(str)), targets: maybe(list(str)), source: maybe(any),
@@ -46,19 +44,16 @@ function address(id) {
 function mailTo(id, row) {
   if (row.agent) return `agent:${row.agent}`;
   const [kind, block, ...rest] = id.split(":");
-  return ["routine", "captain", "dot"].includes(kind) ? [block, kind, ...rest].join(":") : null;
+  return ["captain", "dot"].includes(kind) ? [block, kind, ...rest].join(":") : null;
 }
 
 /** The app behind an agent, for its picture. */
-function appOf(kind, row) {
-  if (kind === "dot") return "dots";
-  return kind === "routine" ? platformName(row.kind ?? row.block) : row.client;
-}
+const appOf = (kind, row, wakes) => (kind === "dot" ? "dots" : row.client ?? (wakes?.length ? platformName(wakes[0].kind ?? wakes[0].block) : null));
 
-function stateOf(kind, row, keys) {
-  if (kind === "routine") return routineState(row.status);
+function stateOf(kind, row, keys, wakes) {
   if (kind === "captain" || kind === "dot") return row.online ? "on" : "off";
   if (row.last_used_at || keys.some((key) => key.last_used_at)) return "on";
+  if (!keys.length && !row.client && wakes.length) return wakeState(wakes[0].status);
   // Nothing is noted about the use of a key in the server's settings.
   return kind === "mailbox" && !keys.length ? "unknown" : "off";
 }
@@ -67,56 +62,13 @@ function stateOf(kind, row, keys) {
 
 const rename = (page, name) => formDialog(t("rename"),
   field(t("name"), input("name", { value: titled(name), required: true, maxlength: 100, autofocus: true })), t("rename"), async (v) => {
-    const done = await save(post(path`/api/agents/${name}/rename`, { name: mailbox(v.name) }), t("saved"), ...TOUCHED, "/api/tokens");
+    const done = await save(post(path`/api/agents/${name}/rename`, { name: mailbox(v.name) }), t("saved"), ...TOUCHED);
     page.go(`/agents/${encodeURIComponent(done?.agent ?? done?.new ?? mailbox(v.name))}`, { replace: true });
   });
 
-const addAlias = (target) => formDialog(t("alias.add"),
-  field(t("alias"), input("alias", { required: true, maxlength: 40, pattern: "[A-Za-z0-9][A-Za-z0-9\\-]*", "data-rule": t("field.alias"), autofocus: true })), t("add"),
-  (v) => save(post("/api/aliases", { alias: v.alias.trim().toLowerCase(), target }), t("saved"), ...TOUCHED));
-
-async function removeAlias(alias) {
-  if (await confirm(t("alias.remove.ask", { name: alias }), t("remove"))) {
-    await save(del(path`/api/aliases/${alias}`), t("removed"), ...TOUCHED);
-  }
-}
-
-function addRoute(page, agent, own) {
-  const targets = page.read("/api/targets", { shape: TARGETS, stale: 60_000 });
-  const projects = page.read("/api/projects", { shape: PROJECTS, stale: 60_000 });
-  return Promise.all([targets.data ?? targets.reload(), projects.data ?? projects.reload()]).then(() => {
-    const failed = targets.error ?? projects.error;
-    if (!targets.data || !projects.data) throw failed;
-    const rows = targets.data.targets;
-    const choices = [["", t("choose")], ...rows.map((x) => [x.address, `${titled(x.name)} · ${x.kind}`])];
-    return formDialog(t("route.add"), [
-      field(t("route.from"), input("agent", { value: agent ?? "", placeholder: t("route.any") })),
-      field(t("project"), h("select", { name: "project" }, h("option", { value: "" }, t("all")),
-        projects.data.projects.map((p) => h("option", { value: p.slug }, p.name || p.slug)))),
-      field(t("route.to"), select(choices, rows.some((x) => x.address === own) ? own : "", null, { name: "to", required: true })),
-    ], t("add"), (v) => {
-      const to = rows.find((x) => x.address === v.to);
-      const destination = to.block === "agents" || to.address.startsWith("agent:") ? "agent" : to.block;
-      const body = { destination, agent: v.agent.trim() || null, project: v.project || null, target: { [to.kind]: to.id } };
-      return save(post("/api/routes", body), t("saved"), ...TOUCHED);
-    });
-  });
-}
-
-async function removeRoutes(routes, question) {
-  if (!(await confirm(question, t("remove")))) return;
-  const done = await Promise.allSettled(routes.map((route) => del(path`/api/routes/${route.id}`)));
-  const failed = done.find((x) => x.status === "rejected");
-  await save(null, failed ? null : t("removed"), ...TOUCHED);
-  if (failed) throw failed.reason;
-}
-
 /** Shows a new code or secret once, then offers to revoke the key it replaces. */
-async function changeAccess(page, key) {
-  const { projects } = page.read("/api/projects", { shape: PROJECTS, stale: 60_000 }).data ?? { projects: [] };
-  const made = await formDialog(t("key.change"), field(t("project"), h("select", { name: "project" },
-    h("option", { value: "" }, t("all")), projects.map((p) => h("option", { value: p.slug, selected: p.slug === key.project }, p.name || p.slug)))),
-  t("key.make"), (v) => post("/api/pairing/codes", { agent: key.agent, project: v.project || null, client: null }));
+async function changeAccess(key) {
+  const made = await save(post("/api/pairing/codes", { agent: key.agent, project: null, client: null }), null);
   if (!made) return;
   const old = await dialog(t("key.new"), (close) => [
     made.code ? code(made.code) : made.secret && h("p", {}, t("key.delivered", { name: made.secret })),
@@ -134,6 +86,14 @@ async function webhook(row) {
   const page = safeClaim(new URL(made, location.origin).href);
   if (page) location.assign(page);
 }
+
+/** What wakes the agent when a message arrives. */
+const wake = (agent) => (row) => section(t("webhook"),
+  h("div", { class: "runtime" }, lamp(wakeState(row.status), undefined, { words: true }), row.status && h("small", {}, row.status), time(row.last_seen_at)),
+  h("div", { class: "actions" },
+    /^(missing|invalid) webhook/.test(row.status ?? "") && button(t("webhook.add"), () => webhook(row), { kind: "main" }),
+    row.source !== "config" && button(t("remove"), () => removeWebhook(row, agent), { kind: "danger" })),
+  row.fire_caps && fireCaps(row, row.fire_caps));
 
 const setVisibility = (row) => (visibility) =>
   save(post("/api/visibility", { resource: row.visibility_resource, visibility }), t("saved"), ...TOUCHED)
@@ -156,10 +116,10 @@ function memoryLevels(agent, memory) {
 function fireCaps(row, caps) {
   const cap = (name, value) => input(name, { type: "number", min: 1, max: CAP, inputmode: "numeric", value: value ?? "", placeholder: t("unlimited") });
   const read = (text) => (text === "" ? null : Number(text));
-  return section(t("caps"), form(h("div", { class: "pair" },
+  return form(h("div", { class: "pair" },
     field(caps.burst ? t("caps.burst", { count: Math.round(caps.burst.window_seconds / 60) }) : t("caps.burst.any"), cap("burst", caps.burst?.count)),
     field(t("caps.daily"), cap("daily", caps.daily))), t("save"), (v) =>
-    save(put(query(path`/api/agents/${row.name}/fire-caps`, block(row)), { burst_count: read(v.burst), daily: read(v.daily) }), t("saved"), "/api/agents")));
+    save(put(query(path`/api/agents/${row.name}/fire-caps`, block(row)), { burst_count: read(v.burst), daily: read(v.daily) }), t("saved"), "/api/agents"));
 }
 
 function policy(page, agent) {
@@ -190,45 +150,34 @@ function policy(page, agent) {
   }));
 }
 
-const routeLine = (route) => h("li", { key: route.id }, h("div", {},
-  h("span", {}, h("b", {}, titled(route.agent) ?? t("route.any")), arrow(), h("b", {}, titled(route.target.name) ?? route.target.id)), project(route.project),
-  button(t("remove"), () => removeRoutes([route], t("route.remove.ask")), { kind: "danger small" })));
-
 const keyLine = (page) => (key) => h("li", { key: key.id }, h("div", {},
   h("code", {}, key.id), project(key.project), h("small", {}, key.client), time(key.last_used_at ?? key.created_at),
-  button(t("key.change"), () => changeAccess(page, key), { kind: "small" }),
+  button(t("key.change"), () => changeAccess(key), { kind: "small" }),
   button(t("tokens.revoke"), () => revokeKey(key.id, key.agent), { kind: "danger small" })));
 
 function details(page, data) {
-  const { kind, agent: row, keys, routes } = data;
+  const { agent: row, keys, routines: wakes } = data;
+  // One that is known only by its webhook is an agent like the others.
+  const only = data.kind === "routine";
+  const kind = only ? "mailbox" : data.kind;
   const mailbox = row.agent ?? null;
-  const target = row.address ?? (mailbox && `agent:${mailbox}`);
-  const aliases = row.aliases ?? [];
-  const state = stateOf(kind, row, keys);
+  const target = (!only && row.address) || (mailbox && `agent:${mailbox}`);
+  const state = stateOf(kind, row, keys, wakes);
   return [
     h("div", { class: "runtime" }, lamp(state, undefined, { words: true }), target && code(target, t("copy.address"))),
     facts([
-      [t("kind"), t(`kind.${"client" in row ? "client" : kind}`)], [t("block"), row.block && platformName(row.block)], [t("project"), project(row.project)],
-      [t("project.fact.claude"), row.claude_project], [t("agent.test"), kind === "routine" && row.status],
+      [t("kind"), t(`kind.${"client" in row ? "client" : kind}`)], [t("block"), !only && row.block && platformName(row.block)], [t("project"), project(row.project)],
+      [t("project.fact.claude"), row.claude_project],
       [t("registrant"), registrant(row.registrant)], [t("project.fact.created"), time(row.created_at)],
       [t("seen"), time(row.last_seen_at ?? row.last_used_at)],
     ]),
-    kind === "routine" && /^(missing|invalid) webhook/.test(row.status ?? "") && h("div", { class: "actions" }, button(t("routine.webhook"), () => webhook(row), { kind: "main" })),
-    section(t("routes"), routes.length > 0 && h("ul", { class: "rows" }, routes.map(routeLine)), h("div", { class: "actions" },
-      button(t("route.add"), () => addRoute(page, null, target), { icon: "plus" }),
-      kind === "captain" && routes.length > 1 && button(t("route.remove.all"), () => removeRoutes(routes, t("route.remove.all.ask")), { kind: "danger" }))),
+    wakes.map(wake(mailbox)),
     section(t("keys"), keys.length > 0 && h("ul", { class: "rows" }, keys.map(keyLine(page)))),
-    target && section(t("aliases"), h("div", { class: "chips" }, aliases.map((alias) => h("span", { class: "chip", key: alias }, alias,
-      h("button", { type: "button", "aria-label": `${t("remove")}: ${alias}`, onclick: () => removeAlias(alias).catch(() => toast(t("error.request_failed"), { bad: true })) }, "×"))),
-    button(t("alias.add"), () => addAlias(target), { icon: "plus" }))),
     visibility(row),
     mailbox && memoryLevels(mailbox, data.memory),
-    data.fire_caps && fireCaps(row, data.fire_caps),
     mailbox && policy(page, mailbox),
     section(t("history"), data.audit.length > 0 && h("ul", { class: "rows" }, data.audit.slice(0, 20).map((entry) =>
       h("li", { key: entry.id }, h("div", {}, h("span", {}, sentence(entry)), h("small", {}, remark(entry)), time(entry.at)))))),
-    kind === "routine" && row.source !== "config" && !row.primary && !/grok/.test(`${row.kind} ${row.block}`) && h("div", { class: "actions" },
-      button(t("routine.primary"), () => save(post(query(path`/api/routines/${row.name}/primary`, block(row))), t("saved"), ...TOUCHED))),
   ];
 }
 
@@ -248,7 +197,6 @@ function pending(page, name) {
 /** What removes the agent, if it can be removed here. */
 function removal(page, data) {
   const { kind, agent: row, keys } = data ?? {};
-  if (kind === "routine") return row.source !== "config" && (() => removeRoutine(row, page));
   return (kind === "key" || (kind === "mailbox" && ("client" in row || keys.length > 0))) && (() => removeAgent(row.agent, page));
 }
 
@@ -260,17 +208,21 @@ export default (page) => {
     return () => [heading(page.title), pending(page, name)];
   }
   const read = page.read(address(id), { shape: DETAIL, retry: false });
-  page.read("/api/projects", { shape: PROJECTS, stale: 60_000 });
   return () => {
+    // An old address of what wakes an agent leads to the agent.
+    if (id.startsWith("routine:") && read.data?.agent.agent) {
+      queueMicrotask(() => page.go(`/agents/${encodeURIComponent(read.data.agent.agent)}`, { replace: true }));
+      return [];
+    }
     if ([400, 404].includes(read.error?.status) && !read.data) return notFound(t("agents.unknown"));
     const row = read.data?.agent ?? {};
-    const name = row.name ?? row.agent ?? id.split(":").at(-1);
+    const name = (read.data?.kind === "routine" ? row.agent : row.name ?? row.agent) ?? id.split(":").at(-1);
     page.title = titled(name);
     const gone = removal(page, read.data);
     const to = mailTo(id, row);
     return [
-      heading([avatar(name, row.avatar_url, "agent", appOf(read.data?.kind, row)), page.title],
-        h("div", { class: "actions" }, to && writer(page, { to }), row.agent && read.data.kind !== "routine" && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" }), gone && button(t("remove"), gone, { kind: "danger" }))),
+      heading([avatar(name, row.avatar_url, "agent", appOf(read.data?.kind, row, read.data?.routines)), page.title],
+        h("div", { class: "actions" }, to && writer(page, { to }), row.agent && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" }), gone && button(t("remove"), gone, { kind: "danger" }))),
       loaded(read, (data) => details(page, data)),
     ];
   };

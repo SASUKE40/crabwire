@@ -102,7 +102,7 @@ All paths here are under `/api`. Authentication, CSRF and origin rules are in do
 | `kind` | agent or platform id; clients choose an icon from it |
 | `short_label`, `detail` | text or null |
 | `avatar_url` | optional: a picture the owner put there. The drawings that come with crabwire are left out here and in every other answer; the console shows logos instead |
-| `role` | agents only: `primary routine`, `routine`, `captain`, `dot`, `project`, `thread`, `session`, `agent`, `channel`, `out`, `destination`, `MCP client`, `active` |
+| `role` | agents only: `captain`, `dot`, `project`, `thread`, `session`, `agent`, `channel`, `out`, `destination`, `MCP client`, `active` |
 | `state` | agents only: `on`, `off`, `fault` or null |
 | `by` | who placed it: an item plus `identity` (registrant), or null |
 | `at` | when it was placed, or null |
@@ -110,7 +110,7 @@ All paths here are under `/api`. Authentication, CSRF and origin rules are in do
 
 Ids:
 
-- `agent:<name>`; a target address such as `claude-routine:routine:web`
+- `agent:<name>`; a target address such as `capy:captain:jam_1`
 - `<block>:<workspace>:<channel>` and `<block>:<workspace>:dm` for Slack
 - `<block>` for a project's GitHub repositories (label "N repos", detail lists them); `<block>:<owner/repo>` for unassigned ones
 - `config`, `owner`, `any-agent`
@@ -119,7 +119,7 @@ State rules:
 
 | Item | State |
 | --- | --- |
-| routine | `on` after a successful test, `fault` after a failed one, else `off` |
+| agent that is only woken by a webhook | `on` after a successful test, `fault` after a failed one, else `off` |
 | target of a project route | `off` when the block is missing or offline; `on` when the target is known; null when it is not known |
 | route to an agent mailbox | `on` when the agent is known, else `off` |
 | paired key | null, role `MCP client` |
@@ -550,7 +550,8 @@ Access
 - Unknown project scope; target with a space; agent `owner`.
 
 Board and agents
-- An agent that is a routine, a route target and a paired key in one project appears once.
+- An agent that is a route target and a paired key in one project appears once. What wakes an agent (a Claude or Grok routine) is
+  part of the agent: the board, `GET /targets` and the pages list the agent only.
 - Archived project: absent from `/board`, readable by slug.
 - Offline block gives state `off`; a removed target gives null, not `on`.
 - Two routines with one name in two blocks: `ambiguous_agent` until `block` is given.

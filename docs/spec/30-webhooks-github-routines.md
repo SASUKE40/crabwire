@@ -825,7 +825,8 @@ or triage wake. Triage actions are audited as `triage.<action>` with the permali
 ## E. Claude routines
 
 A *routine* is a Claude Code scheduled task with an API trigger. crabwire starts it, and the session answers through crabwire's own `reply` tool.
-General routines have no project; project routines have exactly one.
+General routines have no project; project routines have exactly one. A project is a place for memory and limits nobody:
+`connect` makes general routines only, and an agent whose only routine belongs to a project is woken by it for every message.
 
 ### E.1 Config and formats
 
@@ -917,7 +918,7 @@ id needs `replace=true`. Marking primary unmarks the others for that agent and p
 Project resolution:
 
 1. `project` given and existing: use it, if the caller's scope allows.
-2. `project` not given: use the one project already linked to this Claude Project title; else return candidates.
+2. `project` not given: a general routine, which works for all projects.
 3. `project` given but new: a valid project slug (lowercase letters, digits, dashes, at most 48 characters), not `general`. If similar projects exist and `create_new` is false, return
    candidates. Otherwise the project is created when the owner completes the link. A project still pending can be joined by slug.
 
@@ -957,7 +958,7 @@ a signed-out browser gets 303 to sign-in. The POST form has `csrf` and `token`.
 
 After a rejected token the owner gets a link that only replaces that routine's token; it stops working if the token changes another way.
 
-`connect(what="claude-project", choose={fire_url, claude_project, project, project_name, description, name, create_new, primary})` leads through
+`connect(what="claude-project", choose={fire_url, claude_project, name})` leads through
 the same flow and adds `routine_setup` `{"routine_prompt","rule","steps":[…]}`. Any other key in `choose`, such as a token, is refused.
 
 ---
@@ -1015,10 +1016,11 @@ Status rows: `name`, `project`, `auth`, `header`, `primary`, `source`, `url_env`
 `untested`, `tested` or a failure as in E.5, followed by ` (last success: <ISO time>)` once there was one. A new URL or secret resets it to
 `untested`.
 
-`connect(what="grok-bot", choose={name, project, auth, header, primary, webhook_url, webhook_secret, replace})`: gives routine-creation steps and the prompt (as E.5 with
-`grok`), saves a routine when name, project and auth are known, links for the missing or rejected value, then a test `send`.
+`connect(what="grok-bot", choose={name, auth, header, webhook_url, webhook_secret, replace})`: gives routine-creation steps and the prompt (as E.5 with
+`grok`), saves a routine when auth is known, links for the missing or rejected value, then a test `send`.
 `webhook_url` and `webhook_secret` save the values at once, so that the bot can finish without the owner; another value than the saved one needs `replace`.
-`replace` is `url` or `secret` and allows only `name`, `project` and the new value beside it. Changing `auth` or `header` of an existing routine is refused.
+`replace` is `url` or `secret` and allows only `name` and the new value beside it. Changing `auth` or `header` of an existing routine is refused.
+Without `name` it goes on with the routine that the bot has, else makes one with the name of the bot. A stored `project` is taken off.
 
 ---
 

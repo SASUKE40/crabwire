@@ -211,8 +211,14 @@ async fn grants_decide_what_is_visible() {
         async move { ok(&app, &who, "memory_search", args).await["scopes"].clone() }
     };
     let query = json!({"query": "shared"});
-    assert_eq!(search(agent("claude"), query.clone()).await, json!(["general"]));
-    assert_eq!(search(plain("codex"), query.clone()).await, json!(["general"]));
+    assert_eq!(search(agent("claude"), query.clone()).await, json!(["general", "agent:claude", "project:atlas"]));
+    assert_eq!(search(plain("codex"), query.clone()).await, json!(["general", "agent:codex", "project:atlas"]));
+    let open = paired("codex", &["agent:codex", "*"]);
+    assert_eq!(search(open.clone(), query.clone()).await, json!(["agent:codex", "general", "project:atlas"]));
+    let own = json!({"query": "shared", "include_general": false});
+    assert_eq!(search(open.clone(), own).await, json!(["agent:codex", "project:atlas"]));
+    ok(&app, &open, "memory_write", note("project:atlas", "From a paired agent", "words")).await;
+    assert!(err(&app, &open, "memory_write", note("project:secret", "No", "x")).await.starts_with("no project"));
     let key = paired("codex", &["general", "agent:codex", "agent:claude", "project:secret", "project:gone"]);
     assert_eq!(search(key.clone(), query).await, json!(["agent:codex", "project:secret", "general"]));
     assert_eq!(

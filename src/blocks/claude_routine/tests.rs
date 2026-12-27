@@ -478,17 +478,15 @@ async fn an_unclear_project_gives_candidates() {
     project(&app, "my-app", "Shop", Value::Null);
     project(&app, "billing", "Billing", Value::Null);
     projects::create(&app, &owner(), "hidden", "My App", "", Value::Null, true).unwrap();
-    let out = register(&app, json!({})).await.unwrap();
+    let out = register(&app, json!({"project": "myapp-2"})).await.unwrap();
     assert_eq!(out["pending"], false);
-    assert_eq!(out["candidates"], json!([{"slug": "my-app", "name": "Shop", "links": {}, "score": 1.0}]));
+    assert_eq!(out["candidates"][0]["slug"], "my-app");
     assert!(out["reason"].is_string() && out["rule"].is_string());
-    assert!(out["routine_prompt"].as_str().unwrap().contains("Your crabwire project is <project>."));
+    assert!(out["routine_prompt"].as_str().unwrap().contains("Your crabwire project is myapp-2."));
 
-    let similar = register(&app, json!({"project": "myapp-2"})).await.unwrap();
-    assert_eq!((&similar["pending"], &similar["candidates"][0]["slug"]), (&json!(false), &json!("my-app")));
     let new = register(&app, json!({"project": "myapp-2", "create_new": true})).await.unwrap();
     assert_eq!((&new["creates_project"], &new["name"]), (&json!(true), &json!("claude-myapp-2")));
-    let waiting = register(&app, json!({"claude_project": "myapp 2 docs"})).await.unwrap();
+    let waiting = register(&app, json!({"project": "myapp-2-docs", "claude_project": "Papers"})).await.unwrap();
     let pending = waiting["candidates"].as_array().unwrap().iter().find(|c| c["slug"] == "myapp-2").unwrap();
     assert_eq!((&pending["pending"], &pending["score"]), (&json!(true), &json!(0.9)));
     let joined = register(&app, json!({"project": "myapp-2", "claude_project": "Docs"})).await.unwrap();
@@ -500,11 +498,11 @@ async fn an_unclear_project_gives_candidates() {
 }
 
 #[tokio::test]
-async fn a_linked_title_finds_its_project() {
+async fn without_a_project_it_works_for_all() {
     let app = app();
     project(&app, "web", "Web", json!({"claude_project": "my app"}));
     let out = register(&app, json!({})).await.unwrap();
-    assert_eq!(out["project"], "web");
+    assert_eq!((&out["project"], &out["name"]), (&Value::Null, &json!("claude")));
     let keys: Vec<_> = out.as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(
         keys,
@@ -526,9 +524,7 @@ async fn a_linked_title_finds_its_project() {
     assert!(out["link"].as_str().unwrap().starts_with("https://crabwire.example.com/routines/claim/"));
     assert_eq!((&out["expires_in_s"], &out["routine_id"]), (&json!(1800), &json!("trig_R1")));
     let pending = &listed(&app).await["pending"][0];
-    assert_eq!((&pending["requested_by"], &pending["project"]), (&json!("claude"), &json!("web")));
-    project(&app, "two", "Two", json!({"claude_project": "My App"}));
-    assert_eq!(register(&app, json!({})).await.unwrap()["pending"], false, "two projects have the title");
+    assert_eq!((&pending["requested_by"], &pending["project"]), (&json!("claude"), &Value::Null));
 }
 
 #[tokio::test]

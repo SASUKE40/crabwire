@@ -80,7 +80,10 @@ async fn target_rows(State(app): App) -> Answer {
         }
         row
     };
-    Ok(Json(json!({"targets": listed(&app).await?.0.iter().map(row).collect::<Vec<_>>()})))
+    let rows = listed(&app).await?.0;
+    // A message to the agent wakes it, so what wakes it is no choice of its own.
+    let rows = rows.iter().filter(|t| t.kind != "routine");
+    Ok(Json(json!({"targets": rows.map(row).collect::<Vec<_>>()})))
 }
 
 /// `captain_target` when an address names a Captain that its block does not have. Passes when the block could not

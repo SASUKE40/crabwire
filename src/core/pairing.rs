@@ -170,20 +170,14 @@ pub fn keys(app: &SharedApp, include_revoked: bool) -> Result<Vec<KeyRecord>> {
     })
 }
 
-/// Memory scopes of a new key: its own, those configured for the agent, and its project.
+/// Memory scopes of a new key: its own, and then everything (`*`, projects that come later included), unless the
+/// configuration names scopes for the agent or the code is for one project.
 fn grants(app: &SharedApp, to: &Grantee) -> Result<Vec<String>> {
     let path = format!("auth.key_scopes.{}", to.agent);
     let configured = app.cfg.strings(&path).or_else(|| Some(vec![app.cfg.str(&path)?.to_string()]));
+    let all = || if to.project.is_none() { vec!["*".to_string()] } else { vec![] };
     let mut out = vec![format!("agent:{}", to.agent)];
-    for scope in configured.unwrap_or_default() {
-        if scope != "*" {
-            out.push(scope);
-            continue;
-        }
-        out.push("general".into());
-        let public = projects::all(app, true)?.into_iter().filter(|p| p["private"] != true);
-        out.extend(public.filter_map(|p| Some(format!("project:{}", p["slug"].as_str()?))));
-    }
+    out.extend(configured.unwrap_or_else(all));
     out.extend(to.project.iter().map(|p| format!("project:{p}")));
     let mut seen = std::collections::HashSet::new();
     out.retain(|scope| seen.insert(scope.clone()));
@@ -561,7 +555,7 @@ async fn code_form(State(app): State<SharedApp>, form: OwnerForm) -> Response {
                 ),
             };
             {
-                let body = format!("{body}<p><a href=\"/tokens\">Back to tokens</a></p>");
+                let body = format!("{body}<p><a href=\"/agents\">Back to agents</a></p>");
                 guard::page(&app, StatusCode::OK, "Pairing", &body, "'none'")
             }
         }

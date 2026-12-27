@@ -8,9 +8,8 @@ import { TARGETS } from "./modes.js";
 import { titled } from "./names.js";
 import { button, dialog, empty, field, formDialog, link, run, select, toast } from "./ui.js";
 import { AGENTS } from "./pages/agents.js";
-import { PROJECTS } from "./pages/tokens.js";
 
-const READERS = ["agent", "routine", "captain", "dot"];
+const READERS = ["agent", "captain", "dot"];
 const LONGEST = 20_000;
 
 /** Ctrl or Command with Enter sends. */
@@ -23,13 +22,12 @@ const quick = (event) => {
 const textarea = (props) => h("textarea", { name: "text", dir: "auto", required: true, maxlength: LONGEST, "aria-keyshortcuts": "Meta+Enter Control+Enter", onkeydown: quick, ...props });
 
 /** Addresses that somebody reads: the server also lists apps that never connected. */
-const connected = ({ keys, clients, static_keys: fixed }) => new Set([...keys.map((x) => x.agent), ...(clients ?? []).map((x) => x.agent), ...(fixed ?? [])]
-  .filter((name) => name !== "owner").map((name) => `agent:${name}`));
+const connected = ({ keys, clients, static_keys: fixed, routines }) => new Set([...keys.map((x) => x.agent), ...(clients ?? []).map((x) => x.agent), ...(fixed ?? []), ...routines.map((x) => x.agent)]
+  .filter((name) => name && name !== "owner").map((name) => `agent:${name}`));
 
 /** Asks what to say, to `to` when an address is given, and shows the conversation that starts with it. */
 async function openWriter(page, to = "") {
-  const [{ targets }, { projects }, agents] = await Promise.all([
-    get("/api/targets", { shape: TARGETS }), get("/api/projects", { shape: PROJECTS }), get("/api/agents", { shape: AGENTS })]);
+  const [{ targets }, agents] = await Promise.all([get("/api/targets", { shape: TARGETS }), get("/api/agents", { shape: AGENTS })]);
   const reachable = connected(agents);
   const readers = targets.filter((x) => READERS.includes(x.kind) && (x.kind !== "agent" || reachable.has(x.address)));
   if (!readers.length) return dialog(t("write.new"), () => empty(t("agents.none"), link(t("agents.connect"), "/agents?view=setup", "main")));
@@ -38,8 +36,7 @@ async function openWriter(page, to = "") {
   const sent = await formDialog(t("write.new"), [
     field(t("filter.recipient"), select(known ? choices : [["", t("choose")], ...choices], known?.address ?? "", null, { name: "to", required: true })),
     field(t("item.message"), textarea({ autofocus: Boolean(known), class: "letter" })),
-    projects.length > 0 && field(t("project"), select([["", "-"], ...projects.map((p) => [p.slug, p.name || p.slug])], "", null, { name: "project" })),
-  ], t("send"), (v) => post("/api/send", { task: v.text, to: v.to, project: v.project || null }));
+  ], t("send"), (v) => post("/api/send", { task: v.text, to: v.to }));
   if (!sent) return;
   toast(t("write.sent"));
   await changed("/api/inbox");

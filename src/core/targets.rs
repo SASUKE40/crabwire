@@ -617,7 +617,10 @@ async fn list(app: &SharedApp, who: &Caller, a: ListArgs) -> Result<Value> {
                 || row.name.to_lowercase().contains(q)
                 || row.slugs.iter().any(|s| s.contains(q))
         };
-        if block.as_ref().is_none_or(|b| *b == row.block)
+        // What wakes an agent is part of the agent. It is only listed when somebody asks for the kind.
+        let part = row.kind == "routine" && kind.is_none();
+        if !part
+            && block.as_ref().is_none_or(|b| *b == row.block)
             && kind.as_ref().is_none_or(|k| *k == row.kind)
             && query.as_ref().is_none_or(fits)
             && is_shown(app, who, &row)?

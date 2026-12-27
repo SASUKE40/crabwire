@@ -9,13 +9,12 @@ import { icon } from "../icons.js";
 import { markdown } from "../markdown.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  avatar, button, choice, colour, empty, errorText, failure, field, heading, input, loaded, notFound, platformName,
-  project, save, select, time, toast,
+  avatar, button, choice, empty, errorText, failure, field, heading, input, loaded, notFound, platformName,
+  project, save, select, time, toast
 } from "../ui.js";
 import { conversationHref } from "../links.js";
 import { amend, paged } from "../paged.js";
 import { answerBox, writer } from "../write.js";
-import { PROJECTS } from "./tokens.js";
 
 const CONVERSATION = shape({
   handle: str, title: str, status: maybe(str), open: maybe(bool), unread: bool, updated_at: any, project: maybe(str),
@@ -37,11 +36,12 @@ const KINDS = [
   "context", "conversation",
 ];
 const STATUSES = ["sent", "delivered", "answered", "completed", "cancelled"];
-const LIMITS = { q: 500, sender: 200, recipient: 200, channel: 200, block: 200, project: 48 };
-const FILTERS = ["q", "sort", "sender", "recipient", "block", "channel", "project", "kind", "status", "unread"];
-const HIDDEN = ["sender", "recipient", "channel", "block", "project", "kind", "status"];
+const LIMITS = { q: 500, sender: 200, recipient: 200, channel: 200, block: 200 };
+const FILTERS = ["q", "sort", "sender", "recipient", "block", "channel", "kind", "status", "unread"];
+const HIDDEN = ["sender", "recipient", "channel", "block", "kind", "status"];
 const NOTICES = { approved: false, rejected: false, "send-failed": true, "decide-refused": true };
 const UNDO_MS = 6000;
+/** The server takes this many at once. */
 const MOST = 50;
 const PAGE = 100;
 
@@ -84,7 +84,6 @@ function filterBar(page, params) {
   const text = (name) => field(t(`filter.${name}`), input(name, { id: `f-${name}`, maxlength: LIMITS[name], value: params.get(name) ?? "", oninput: typing(name) }));
   const pick = (name, values, label) => field(t(`filter.${name}`), select([["", t("all")], ...values.map((v) => [v, label(v)])],
     params.get(name) ?? "", (value) => change({ [name]: value }), { id: `f-${name}` }));
-  const projects = page.read("/api/projects", { shape: PROJECTS, stale: 60_000 }).data?.projects ?? [];
   const active = HIDDEN.filter((name) => params.get(name)).length;
   return h("div", { class: "filters", key: "filters" },
     h("div", { class: "searchbar" }, icon("search"),
@@ -93,8 +92,7 @@ function filterBar(page, params) {
       choice(t("filter.show"), [["", t("all")], ["1", t("inbox.unread")]], params.get("unread") === "1" ? "1" : "", (v) => change({ unread: v })),
       select([["", t("sort.newest")], ["oldest", t("sort.oldest")]], params.get("sort") ?? "", (v) => change({ sort: v }), { "aria-label": t("sort") })),
     h("details", {}, h("summary", {}, t("filters"), active > 0 && h("b", { class: "count" }, active)),
-      h("div", { class: "pair" }, text("sender"), text("recipient"), text("channel"),
-        pick("project", projects.map((p) => p.slug), (v) => v), text("block"),
+      h("div", { class: "pair" }, text("sender"), text("recipient"), text("channel"), text("block"),
         pick("kind", KINDS, (v) => t(`item.${v}`)), pick("status", STATUSES, (v) => t(`status.${v}`)))),
   );
 }
@@ -130,35 +128,25 @@ export const asking = (data) => {
 export function conversationRow(c, state) {
   const from = c.first_sender ?? {};
   const unread = c.unread && !state?.held.has(c.handle);
-  const mark = (event) => {
-    if (event.currentTarget.checked && state.marked.size >= MOST) {
-      event.currentTarget.checked = false;
-      return toast(t("inbox.most", { count: MOST }));
-    }
-    state.marked[event.currentTarget.checked ? "add" : "delete"](c.handle);
-    state.page.redraw();
-  };
   return h("li", { key: c.handle, class: [unread && "unread", state?.fresh.has(c.handle) && "fresh"].filter(Boolean).join(" ") },
     h("a", { href: conversationHref(c.handle) + (state ? location.search : ""), "aria-current": state?.open === c.handle ? "page" : null },
       avatar(nameOf(from), from.avatar_url, side(from), from.agent),
       h("span", { class: "who" }, nameOf(from), arrow(), titled(c.first_target) ?? c.destination), time(c.updated_at),
       h("b", { class: "title" }, subject(c)),
-      h("span", { class: "small" }, unread && h("span", { class: "sr" }, t("inbox.unread")),
-        c.project && h("span", { class: `project ${colour(c.project)}` }, c.project), news(c))),
-    state && unread && h("input", { type: "checkbox", checked: state.marked.has(c.handle), "aria-label": `${t("select")}: ${c.title}`, onchange: mark }));
+      h("span", { class: "small" }, unread && h("span", { class: "sr" }, t("inbox.unread")), news(c))));
 }
 
 /** Holds a "mark read" back for a moment so that it can be undone. */
 function markRead(state, handles) {
   for (const handle of handles) state.held.add(handle);
-  state.marked.clear();
   const release = () => { for (const handle of handles) state.held.delete(handle); };
   const work = {
     commit: async () => {
       clearTimeout(work.timer);
       state.waiting.delete(work);
       try {
-        await save(post("/api/inbox/actions", { action: "read", handles }), null, "/api/inbox");
+        const parts = Array.from({ length: Math.ceil(handles.length / MOST) }, (_, i) => handles.slice(i * MOST, (i + 1) * MOST));
+        await save(Promise.all(parts.map((part) => post("/api/inbox/actions", { action: "read", handles: part }))), null, "/api/inbox");
         amend("/api/inbox", (c) => { if (handles.includes(c.handle)) c.unread = false; });
       } catch (error) {
         toast(errorText(error), { bad: true });
@@ -187,12 +175,10 @@ function theList(state, read, address) {
     const last = rows.findLastIndex((c) => state.known.has(c.handle));
     rows.forEach((c, i) => { if (i < last && !state.known.has(c.handle)) state.fresh.add(c.handle); });
     for (const c of rows) state.known.add(c.handle);
-    const chosen = [...state.marked].filter((handle) => rows.some((c) => c.handle === handle));
+    const unread = rows.filter((c) => c.unread && !state.held.has(c.handle)).map((c) => c.handle);
     return [
       asking({ ...data, conversations: rows }),
-      chosen.length > 0 && h("div", { class: "savebar", key: "bar" }, h("b", { class: "grow" }, t("chosen", { count: chosen.length })),
-        button(t("clear"), () => { state.marked.clear(); state.page.redraw(); }, { kind: "quiet" }),
-        button(t("inbox.mark"), () => markRead(state, chosen), { kind: "main" })),
+      unread.length > 0 && h("div", { class: "actions tidy", key: "tidy" }, button(t("inbox.mark"), () => markRead(state, unread), { kind: "quiet small" })),
       rows.length ? h("ul", { class: "mail", key: "mail" }, rows.map((c) => conversationRow(c, state)))
         : empty(FILTERS.some((name) => new URLSearchParams(location.search).get(name)) ? t("nothing") : t("inbox.none")),
       more,
@@ -267,7 +253,7 @@ function theThread(state) {
   const report = () => import("../report.js").then((m) => m.openReport({ notice: items.at(-1)?.text ?? conversation.title }));
   return [
     h("header", { class: "thread" }, back, h("h2", {}, subject(conversation)),
-      h("p", { class: "small" }, project(conversation.project), news(conversation)), conversation.notice && button(t("report"), report, { kind: "small" })),
+      h("p", { class: "small" }, news(conversation)), conversation.notice && button(t("report"), report, { kind: "small" })),
     h("ol", { class: "messages" }, items.map(message)),
     answerBox(conversation.handle, thread.data.partners, state.chosen, async () => {
       await Promise.all([state.load(open), changed("/api/inbox")]);
@@ -278,7 +264,7 @@ function theThread(state) {
 
 export default (page) => {
   const state = {
-    page, open: undefined, thread: {}, marked: new Set(), held: new Set(), waiting: new Set(), known: new Set(), fresh: new Set(), chosen: {},
+    page, open: undefined, thread: {}, held: new Set(), waiting: new Set(), known: new Set(), fresh: new Set(), chosen: {},
     async load(handle) {
       const thread = { at: Date.now(), data: state.thread.handle === handle ? state.thread.data : null, handle };
       state.thread = thread;

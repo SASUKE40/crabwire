@@ -51,10 +51,10 @@ pub fn granted(app: &SharedApp, who: &Caller, scope: &Scope) -> Result<bool> {
     }
     let named = |list: &[String]| list.iter().any(|s| *s == scope.to_string());
     Ok(match (&who.grants, &who.limits.scopes) {
-        (Some(grants), _) => named(grants),
         (None, None) => open,
-        (None, Some(scopes)) => {
-            named(scopes) || (open && (matches!(scope, Scope::Agent(_)) || scopes.iter().any(|s| s == "*")))
+        (Some(scopes), _) | (None, Some(scopes)) => {
+            let own = who.grants.is_none() && matches!(scope, Scope::Agent(_));
+            named(scopes) || (open && (own || scopes.iter().any(|s| s == "*")))
         }
     })
 }
@@ -98,6 +98,8 @@ pub struct Selection {
     pub scopes: Vec<String>,
     /// Tells the caller which of the scopes it asked for were left out.
     pub note: Option<String>,
+    /// Rows are ranked over all scopes together instead of scope by scope.
+    pub mixed: bool,
 }
 
 pub fn select(
@@ -121,9 +123,9 @@ pub fn select(
             if include_general && granted(app, who, &Scope::General)? {
                 scopes.push("general".into());
             }
-            Selection { scopes, note: None }
+            Selection { scopes, ..Default::default() }
         }
-        (None, None) => Selection { scopes: default_scopes(app, who)?, note: None },
+        (None, None) => Selection { scopes: default_scopes(app, who)?, ..Default::default() },
     };
     audit_cross_read(app, who, named.as_ref(), &out.scopes);
     Ok(out)
@@ -142,7 +144,36 @@ fn select_named(app: &SharedApp, who: &Caller, wanted: &[String]) -> Result<Sele
         return Err(not_found());
     }
     let note = (!skipped.is_empty()).then(|| format!("Left out, because you have no access: {}.", skipped.join(", ")));
-    Ok(Selection { scopes, note })
+    Ok(Selection { scopes, note, mixed: false })
+}
+
+/// Like [`select`], but a call that names neither a project nor scopes covers all the caller may read: its own notes,
+/// the general ones and every project that is neither private nor archived.
+pub fn select_all(
+    app: &SharedApp,
+    who: &Caller,
+    project_arg: Option<&str>,
+    include_general: bool,
+    scopes: Option<&[String]>,
+) -> Result<Selection> {
+    if project_arg.is_some() || scopes.is_some_and(|s| !s.is_empty()) {
+        return select(app, who, project_arg, include_general, scopes);
+    }
+    let mut out = default_scopes(app, who)?;
+    let mut all = vec![Scope::Agent(who.agent.clone())];
+    for slug in projects(app)? {
+        if project(app, &slug)?.is_some_and(|row| !flag(&row, "private") && !flag(&row, "archived")) {
+            all.push(Scope::Project(slug));
+        }
+    }
+    for scope in all {
+        if !out.contains(&scope.to_string()) && granted(app, who, &scope)? {
+            out.push(scope.to_string());
+        }
+    }
+    out.retain(|scope| include_general || scope != "general");
+    audit_cross_read(app, who, None, &out);
+    Ok(Selection { scopes: out, note: None, mixed: true })
 }
 
 fn default_scopes(app: &SharedApp, who: &Caller) -> Result<Vec<String>> {

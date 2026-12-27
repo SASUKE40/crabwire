@@ -202,10 +202,17 @@ fn primary(routines: &[Routine], agent: Option<&str>, project: Option<&str>) -> 
     routines.iter().filter(fits).find(|r| r.primary).or_else(|| routines.iter().find(fits)).cloned()
 }
 
-/// The routine that serves this agent and project: the project's primary, else the general one.
+/// The routine that wakes this agent: the one of the project, else the general one, else whichever it has. A project
+/// limits nobody, so that last one works as a general routine.
 pub fn routine_for(app: &SharedApp, agent: &str, project: Option<&str>) -> Result<Option<Routine>> {
     let all = routines(app);
-    Ok(project.and_then(|p| primary(&all, Some(agent), Some(p))).or_else(|| primary(&all, Some(agent), None)))
+    let own = project.and_then(|p| primary(&all, Some(agent), Some(p))).or_else(|| primary(&all, Some(agent), None));
+    let any = || {
+        let mine = || all.iter().filter(|r| r.agent == agent);
+        let found = mine().find(|r| r.primary).or_else(|| mine().next())?;
+        Some(Routine { project: None, ..found.clone() })
+    };
+    Ok(own.or_else(any))
 }
 
 /// The place a block has for this very message; it goes before the routines that serve its reader.

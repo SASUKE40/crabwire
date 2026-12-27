@@ -13,7 +13,7 @@ import {
   button, confirm, empty, facts, field, form, formDialog, heading, input, loaded, notFound, save, select, tabs, time,
 } from "../ui.js";
 import { forget, paged } from "../paged.js";
-import { PROJECTS } from "./tokens.js";
+import { PROJECTS } from "./projects.js";
 
 const NOTE = { id: any, scope: str, namespace: maybe(str), key: maybe(str), title: maybe(str), summary: maybe(str), writer: maybe(any), updated_at: any, path: maybe(str) };
 const LIST = shape({ scopes: dict(dict(num)), items: list(shape(NOTE)), next_offset: maybe(num) });

@@ -274,11 +274,14 @@ const logoOf = (name) => {
 
 /**
  * A picture of this server, else the logo of a known app, else the first letter. `kind` tells agents, owners
- * and outsiders apart; only agents get a logo, so that nobody else can pass for one. `app` names the app behind an
+ * and outsiders apart; the owner and crabwire itself are the crab; only agents get a logo, so that nobody else can pass for one. `app` names the app behind an
  * agent whose own name does not tell.
  */
 export function avatar(name, url, kind = "agent", app = null) {
   const own = LOCAL_PICTURE.test(url ?? "") ? url : null;
+  if (!own && (kind === "owner" || (name === "crabwire" && kind !== "external"))) {
+    return h("span", { class: "avatar shell", "aria-hidden": "true" }, crab(28, 23, "still"));
+  }
   const logo = own ? null : kind === "agent" ? logoOf(name) ?? logoOf(app) : kind === "place" ? logoOf(app) : null;
   const symbol = own || logo ? null : SYMBOLS[name] ?? SYMBOLS[app];
   if (symbol) return h("span", { class: "avatar symbol", "aria-hidden": "true" }, icon(symbol));

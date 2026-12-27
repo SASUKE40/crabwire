@@ -6,16 +6,15 @@ use crate::{
     core::{guide, pairing, projects},
 };
 
-pub fn claude_routine_steps(project: Option<&str>) -> Vec<String> {
-    let project = project.unwrap_or("<project>");
+pub fn claude_routine_steps() -> Vec<String> {
     [
-        &format!("In Claude Code on the web, create a routine called crabwire {project} for the Claude Project."),
+        "In Claude Code on the web, create a routine called crabwire for the Claude Project.",
         "Give the routine the crabwire connector.",
         "Use routine_prompt as its complete prompt.",
         "Add a trigger of the type API.",
         "Copy the address of the trigger, or its trig_ id, and pass it on to the agent that sets this up.",
         "Generate the token of the trigger and keep it at hand. It goes only into the private link.",
-        "The agent calls connect(what=\"claude-project\") with fire_url, claude_project and project in choose.",
+        "The agent calls connect(what=\"claude-project\") with fire_url and claude_project in choose.",
         "Open the private link from the answer, paste the token and save it.",
     ]
     .map(str::to_string)
@@ -173,7 +172,7 @@ impl Setup<'_> {
         let Some(block) = self.block("claude-routine") else {
             return Ok(Plan::one(self.enable(
                 "claude-routine",
-                "Claude routines",
+                "wake-ups for Claude",
                 json!({"use": "claude-routine"}),
             )?));
         };
@@ -181,9 +180,9 @@ impl Setup<'_> {
         plan.more.insert(
             "routine_setup".into(),
             json!({
-                "routine_prompt": guide::routine_prompt("claude", self.project.as_deref()),
+                "routine_prompt": guide::routine_prompt("claude", None),
                 "rule": guide::ROUTINE_RULE,
-                "steps": claude_routine_steps(self.project.as_deref()),
+                "steps": claude_routine_steps(),
             }),
         );
         let (fire_url, title) = (self.text("fire_url")?, self.text("claude_project")?);
@@ -192,10 +191,10 @@ impl Setup<'_> {
                 "Create the routine with the steps in routine_setup. Give the agent the title of the Claude Project and the \
                  address or trig_ id of the trigger, but not the token.",
             ));
-            plan.next(Step::you("Then call connect with both.").again(
-                self,
-                json!({"fire_url": "<address or trig_ id>", "claude_project": "<title>", "project": "<slug>"}),
-            ));
+            plan.next(
+                Step::you("Then call connect with both.")
+                    .again(self, json!({"fire_url": "<address or trig_ id>", "claude_project": "<title>"})),
+            );
             return Ok(plan);
         };
         let Some(trigger) = trigger_id(&fire_url) else {
@@ -206,47 +205,29 @@ impl Setup<'_> {
             r["routine_id"] == trigger && !matches!(r["status"].as_str(), Some("no token" | "no routine id"))
         });
         if let Some(routine) = saved {
-            let name = routine["name"].as_str().unwrap_or("claude");
             plan.done(format!(
-                "The routine {name} is saved. Its status is: {}.",
+                "The trigger that wakes claude is saved. Its status is: {}.",
                 routine["status"].as_str().unwrap_or("untested")
             ));
             if routine["status"] != "tested" {
                 plan.next(
                     Step::you("Send a test message. It should start the routine, which replies.")
-                        .call("send", json!({"to": name, "task": "This is a test. Reply with one word: ready."}))
+                        .call(
+                            "send",
+                            json!({"to": "agent:claude", "task": "This is a test. Reply with one word: ready."}),
+                        )
                         .optional(),
                 );
             }
             return Ok(plan);
         }
         let mut arguments = json!({"fire_url": trigger, "claude_project": title});
-        if let Some(project) = &self.project {
-            arguments["project"] = json!(project);
-        }
-        for key in ["project_name", "description", "name"] {
-            if let Some(value) = self.text(key)? {
-                arguments[key] = json!(value);
-            }
-        }
-        for key in ["create_new", "primary"] {
-            if let Some(value) = self.flag(key)? {
-                arguments[key] = json!(value);
-            }
+        if let Some(name) = self.text("name")? {
+            arguments["name"] = json!(name);
         }
         let result = block.call_tool(self.app, self.who, "routine_register", arguments).await?.structured;
-        if let Some(link) = result["link"].as_str() {
-            plan.next(Step::person("Open this private link, paste the token of the trigger and save it.").link(link));
-        } else {
-            let reason = result["reason"].as_str().unwrap_or("It is not clear which project the routine belongs to.");
-            plan.next(
-                Step::you(format!(
-                    "{reason} Ask which project it is. For a new one, pass create_new=true with its slug."
-                ))
-                .again(self, json!({"project": "<slug>"}))
-                .set("choices", result["candidates"].clone()),
-            );
-        }
+        let link = result["link"].as_str().ok_or_else(|| Error::internal("the registration has no link"))?;
+        plan.next(Step::person("Open this private link, paste the token of the trigger and save it.").link(link));
         Ok(plan)
     }
 
@@ -261,10 +242,10 @@ impl Setup<'_> {
         let beside = |k: &str| match k {
             "webhook_url" => replace.as_deref() == Some("url"),
             "webhook_secret" => replace.as_deref() == Some("secret"),
-            _ => matches!(k, "replace" | "name" | "project"),
+            _ => matches!(k, "replace" | "name"),
         };
         if replace.is_some() && self.choose.keys().any(|k| !beside(k)) {
-            return Err(Error::invalid("With choose.replace, only name, project and the new value may be given."));
+            return Err(Error::invalid("With choose.replace, only name and the new value may be given."));
         }
         if let Some(h) = &header
             && !header_allowed(h)
@@ -273,28 +254,27 @@ impl Setup<'_> {
                 "choose.header must be the name of a header that the webhook reads its key from.",
             ));
         }
-        let name = match (self.text("name")?, &self.project) {
-            (Some(name), _) => Some(name.to_lowercase()),
-            (None, Some(project)) => Some(format!("grok-{project}").chars().take(40).collect()),
-            _ => None,
-        };
-        if let Some(n) = &name {
-            agent_name(n)
-                .map_err(|_| Error::invalid("choose.name must be 1 to 40 lowercase letters, digits or hyphens."))?;
-        }
         let block = self.block("grok-routine");
         let block_name = block.map_or("grok-routine", |b| b.cfg().name.as_str());
-        let saved = name.as_ref().and_then(|n| block?.cfg().get(&format!("routines.{n}")).cloned());
+        // One webhook for each bot: the one it has, else a new one with its name.
+        let name = match (self.text("name")?, block) {
+            (Some(name), _) => name.to_lowercase(),
+            (None, Some(block)) => grok_routine::of_agent(self.app, block.cfg(), bot)?.unwrap_or_else(|| bot.into()),
+            (None, None) => bot.into(),
+        };
+        agent_name(&name)
+            .map_err(|_| Error::invalid("choose.name must be 1 to 40 lowercase letters, digits or hyphens."))?;
+        let saved = block.and_then(|b| b.cfg().get(&format!("routines.{name}")).cloned());
         if let Some(row) = &saved {
             let differs =
                 |given: &Option<String>, saved: Option<&str>| given.as_deref().is_some_and(|g| Some(g) != saved);
             if differs(&auth, Some(row["auth"].as_str().unwrap_or("key"))) || differs(&header, row["header"].as_str()) {
                 return Err(Error::invalid(
-                    "auth and header of a saved routine cannot be changed. Choose another name for a new routine.",
+                    "auth and header of a saved webhook cannot be changed. Choose another name for a new one.",
                 ));
             }
         } else if replace.is_some() {
-            return Err(Error::not_found("There is no such routine. Check choose.name."));
+            return Err(Error::not_found("There is no webhook to replace yet."));
         }
         let auth = saved.as_ref().map(|r| r["auth"].as_str().unwrap_or("key").to_string()).or(auth);
 
@@ -302,32 +282,30 @@ impl Setup<'_> {
         plan.more.insert(
             "routine_setup".into(),
             json!({
-                "routine_prompt": guide::routine_prompt(bot, self.project.as_deref()),
+                "routine_prompt": guide::routine_prompt(bot, None),
                 "rule": guide::ROUTINE_RULE,
                 "steps": grok_routine_steps(auth.as_deref()),
             }),
         );
-        let (Some(name), Some(auth)) = (name, auth) else {
+        let Some(auth) = auth else {
             plan.next(Step::person("Create the routine in Grok with the steps in routine_setup."));
             plan.next(
                 Step::you(
-                    "Ask for the project, and how the webhook checks its caller: with a key in a header, or with a signature. \
-                     Then call connect again.",
+                    "Find out how the webhook checks its caller: with a key in a header, or with a signature. Then call \
+                     connect again.",
                 )
-                .again(self, json!({"project": "<slug>", "auth": "key"}))
+                .again(self, json!({"auth": "key"}))
                 .set("choices", json!([{"auth": "key"}, {"auth": "signature"}])),
             );
             return Ok(plan);
         };
         let mut row = json!({"auth": auth});
-        if let Some(project) = &self.project {
-            row["project"] = json!(projects::require(self.app, project)?);
+        if saved.as_ref().is_some_and(|s| s["project"].is_string()) {
+            // It was made when a webhook still belonged to one project.
+            row["project"] = Value::Null;
         }
         if let Some(header) = header {
             row["header"] = json!(header);
-        }
-        if let Some(primary) = self.flag("primary")? {
-            row["primary"] = json!(primary);
         }
         let part = env_part(&format!("{block_name}_{name}"));
         let named =
@@ -341,7 +319,7 @@ impl Setup<'_> {
             let known = claims::secret(self.app, env);
             if known.is_some_and(|k| k.trim() != *value) && replace.as_deref() != Some(what) {
                 return Err(Error::conflict(format!(
-                    "The routine {name} has another {what} already. Pass choose.replace=\"{what}\" with the new one."
+                    "The webhook has another {what} already. Pass choose.replace=\"{what}\" with the new one."
                 )));
             }
         }
@@ -357,12 +335,12 @@ impl Setup<'_> {
             if block.is_none() {
                 let mut settings = settings;
                 settings["use"] = json!("grok-routine");
-                plan.next(self.enable("grok-routine", "Grok routines", settings)?);
+                plan.next(self.enable("grok-routine", "wake-ups for Grok Bot", settings)?);
                 return Ok(plan);
             }
             config::save_block(self.app, block_name, settings)?;
         }
-        plan.done(format!("The routine {name} is saved."));
+        plan.done(format!("The webhook that wakes {bot} is saved."));
 
         let status = block.map(|b| b.health(self.app, true)).unwrap_or_default();
         let state = status["routines"].as_array().into_iter().flatten().find(|r| r["name"] == name.as_str());
@@ -385,18 +363,18 @@ impl Setup<'_> {
             if !state.starts_with("tested") {
                 plan.next(
                     Step::you("Send a test message. It should start the routine, which replies.")
-                        .call("send", json!({"to": name, "task": "This is a test. Reply with one word: ready."}))
+                        .call("send", json!({"to": format!("agent:{bot}"), "task": "This is a test. Reply with one word: ready."}))
                         .optional(),
                 );
             }
         } else {
-            let link = self.claim(block_name, &format!("Webhook of {name}"), &fields, json!({"routine": name}))?;
+            let link = self.claim(block_name, &format!("Webhook of {bot}"), &fields, json!({"routine": name}))?;
             let what = fields.iter().map(|f| f.1.to_lowercase()).collect::<Vec<_>>().join(" and the ");
             plan.next(
                 Step::you(format!(
                     "If you can read the {what} of the routine yourself, call connect again with it. The owner has nothing to do then."
                 ))
-                .again(self, json!({"name": name, "webhook_url": "<address>", "webhook_secret": "<key or signing secret>"}))
+                .again(self, json!({"webhook_url": "<address>", "webhook_secret": "<key or signing secret>"}))
                 .optional(),
             );
             plan.next(

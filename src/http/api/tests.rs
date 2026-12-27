@@ -547,7 +547,7 @@ async fn tokens_show_no_values() {
     assert!(saved["added_at"].is_string() && saved["revoke_id"].is_null());
     let paired = stored(&key_id);
     assert_eq!((&paired["name"], &paired["label"]), (&json!("Agent access key"), &json!("scout")));
-    assert_eq!((&paired["revoke_id"], &paired["memory_scopes"]), (&json!(key_id), &json!(["agent:scout"])));
+    assert_eq!((&paired["revoke_id"], &paired["memory_scopes"]), (&json!(key_id), &json!(["agent:scout", "*"])));
 }
 
 #[tokio::test]
@@ -574,7 +574,7 @@ async fn pairing_codes_and_keys() {
     let remove =
         |scope: &str| console.call("POST", format!("/pairing/keys/{id}/memory/remove"), json!({"scope": scope}));
     let done = remove("agent:claude").await;
-    assert_eq!(done, (200, json!({"id": id, "scopes": [], "removed": true})));
+    assert_eq!(done, (200, json!({"id": id, "scopes": ["*"], "removed": true})));
     assert_eq!(remove("agent:claude").await.1["removed"], false);
     assert_eq!(remove("everything").await, (400, error("invalid_request")));
     let revoke = |id: &str| console.call("POST", format!("/pairing/keys/{id}/revoke"), Value::Null);
@@ -831,12 +831,12 @@ async fn the_board_shows_each_agent_once() {
     assert_eq!(
         items,
         [
-            (&json!("one:routine:nightly"), &json!("primary routine"), &json!("off")),
+            (&json!("agent:claude"), &json!("agent"), &json!("on")),
             (&json!("capy:captain:jam_1"), &json!("captain"), &json!("on")),
             (&json!("agent:scout"), &json!("MCP client"), &Value::Null),
         ]
     );
-    assert_eq!(list[0]["agents"][0]["by"]["id"], "config");
+    assert_eq!(list[0]["agents"][0]["by"]["id"], "owner");
     assert_eq!(
         (&list[0]["agents"][1]["by"]["id"], &list[0]["agents"][1]["by"]["identity"]["kind"]),
         (&json!("owner"), &json!("owner"))

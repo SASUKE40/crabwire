@@ -213,6 +213,7 @@ pub fn connected(app: &SharedApp) -> Result<Vec<String>> {
     out.insert("owner".into());
     out.extend(pairing::agents(app)?);
     out.extend(oauth::clients(app)?.iter().filter_map(|c| c.get("agent")?.as_str().map(str::to_string)));
+    out.extend(super::wakes::routines(app).into_iter().map(|r| r.agent));
     Ok(out.into_iter().collect())
 }
 

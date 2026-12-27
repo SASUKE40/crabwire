@@ -3,8 +3,9 @@
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
+import { post } from "./api.js";
 import { any, dict, list, maybe, shape, str } from "./shape.js";
-import { PLATFORMS, avatar, code, copier, dialog, loaded, outside, platformName, section } from "./ui.js";
+import { PLATFORMS, avatar, button, code, copier, dialog, field, formDialog, input, loaded, outside, platformName, section } from "./ui.js";
 
 const SETUP = shape({
   public_origin: maybe(str), docs_version: str, prompts: dict(str), local_drivers: maybe(list(any)),
@@ -47,11 +48,21 @@ function personalPrompt(name, title, { any, prompts }) {
     const named = whole.replace('what="mcp-client"', `what="mcp-client" and choose={"agent": "${name}"}`);
     return `${named} If ${title} has no way to add an MCP server, stop and tell me.`;
   }
-  return `${whole.split(" Then call connect")[0]}\n\n${prompts[name]}`.trim();
+  return `${whole.split(" Then call connect")[0]}\n\n${prompts[name].trim()}\n\n${/Then listen .*/s.exec(whole)?.[0] ?? ""}`.trim();
 }
 
 const readPrompt = (title, text) =>
   dialog(title, () => [h("pre", { tabindex: 0 }, text), h("div", { class: "actions" }, copier(text, t("copy"), { wide: true }))], { wide: true });
+
+/** A code for an agent that cannot sign in by itself. It is exchanged for a key once. */
+async function pair() {
+  const made = await formDialog(t("tokens.pair"), field(t("agent"), input("agent", {
+    required: true, pattern: "[a-z0-9][a-z0-9\\-]{0,39}", "data-rule": t("field.agent"), placeholder: "codex", autofocus: true,
+  })), t("tokens.code"), (v) => post("/api/pairing/codes", { agent: v.agent, project: null, client: null }));
+  if (!made) return;
+  await dialog(t("key.new"), () => (made.code ? [code(made.code), h("p", { class: "soft" }, t("key.once"))]
+    : h("p", {}, t("key.delivered", { name: made.secret }))));
+}
 
 /** The view of every app that can be connected. Copying a prompt fills in the address of this server. */
 export function setup(page, agents) {
@@ -88,7 +99,7 @@ export function setup(page, agents) {
       group(t("setup.first"), PERSONAL.map(([name, title, mine]) => [name, personalPrompt(name, title, data), title, mine])),
       group(t("setup.third"), [...(data.any ? [["any", data.any.prompt, t("setup.any")]] : []), ...others.filter(([name]) => !SOURCES.includes(name))]),
       group(t("setup.sources"), others.filter(([name]) => SOURCES.includes(name))),
-      section(t("setup.coding"), code(`${origin}/mcp`, t("copy.address")), byHand.length > 0 && h("ul", { class: "tiles" }, byHand.map(([name, title, steps]) => h("li", { key: name }, avatar(name),
+      section(t("setup.coding"), code(`${origin}/mcp`, t("copy.address")), h("div", { class: "actions" }, button(t("tokens.code"), pair)), byHand.length > 0 && h("ul", { class: "tiles" }, byHand.map(([name, title, steps]) => h("li", { key: name }, avatar(name),
         h("button", { type: "button", class: "btn", "aria-haspopup": "dialog", onclick: () => dialog(title, () => steps, { wide: true }) }, h("span", {}, title)),
         tick(name), icon("more"))))),
     ];

@@ -252,9 +252,15 @@ async fn related(app: &SharedApp, rows: Rows, kind: &str, row: Value) -> Result<
         Some(agent) => memory::level(app, &access::owner_session("console"), Some(agent), None, None)?,
         None => json!({"recall": "proactive", "save": "proactive"}),
     };
+    let mut own: Vec<Value> = rows.routines.into_iter().filter(|r| same(r)).collect();
+    for row in &mut own {
+        let found = routines::find(app, row["name"].as_str().unwrap_or_default(), row["block"].as_str());
+        if let Ok(routine) = found {
+            row["fire_caps"] = wakes::caps_status(app, &routine)?;
+        }
+    }
     let mut out = json!({
-        "kind": kind, "agent": row,
-        "routines": rows.routines.into_iter().filter(|r| same(r)).collect::<Vec<_>>(),
+        "kind": kind, "agent": row, "routines": own,
         "keys": rows.keys.into_iter().filter(|r| same(r)).collect::<Vec<_>>(),
         "memory": {"recall": level["recall"], "save": level["save"]},
         "routes": routes, "audit": history(app, agent.as_deref(), &address)?,
@@ -302,7 +308,8 @@ async fn setup(State(app): App) -> Answer {
         "Connect yourself to crabwire, the relay between my agents. Add {mcp_url} to your MCP servers (streamable \
          HTTP) and sign in with OAuth. If you cannot sign in, ask me for a pairing code and exchange it with \
          POST {}/connect. Then call connect with what=\"mcp-client\", do the steps it returns, and finish with \
-         setup_test.",
+         setup_test. Then listen to crabwire until I tell you to stop: read inbox, subscribe to its MCP events, or keep \
+         calling wait if you have none, and answer what arrives.",
         mcp_url.trim_end_matches("/mcp"),
     );
     Ok(Json(json!({

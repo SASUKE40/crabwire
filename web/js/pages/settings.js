@@ -8,12 +8,12 @@ import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
   PLATFORMS, avatar, button, choice, code, confirm, copier, field, heading, input, lamp, link, loaded, platformName, run, save,
-  section, select, toast, toggle,
+  section, select, tabs, toast, toggle,
 } from "../ui.js";
+import { about } from "./about.js";
 
 const SETTINGS = shape({
-  version: str, mcp_url: maybe(str), public_url: maybe(str), data_dir: maybe(str),
-  owner_key_masked: maybe(str), host: maybe(str), uptime_seconds: num,
+  mcp_url: maybe(str), public_url: maybe(str), data_dir: maybe(str), owner_key_masked: maybe(str),
 });
 const COMPANIONS = shape({ companions: list(shape({ id: str, name: maybe(str), platform: maybe(str), online: bool, capabilities: list(any) })) });
 const FILES = shape({ max_bundle_bytes: num, max_file_bytes: num, max_files: num, retention_days: num, url_ttl_seconds: num });
@@ -140,8 +140,8 @@ export default (page) => {
     history.replaceState(history.state, "", "/settings");
     report({ draft });
   }
-  return () => [
-    heading(t("nav.settings")),
+  const version = about(page);
+  const general = () => [
     appearance(page),
     section(t("connections"), connections(page)),
     devices(),
@@ -150,14 +150,21 @@ export default (page) => {
     limits(),
     section(t("instance"), loaded(page.read("/api/settings", { shape: SETTINGS }), (s) => [
       h("ul", { class: "rows" }, [
-        [t("version"), s.version], [t("host"), s.host], [t("uptime"), duration(s.uptime_seconds)], [t("address"), s.public_url, true],
+        [t("address"), s.public_url, true],
         ["MCP", s.mcp_url, true], [t("data"), s.data_dir, true], [t("owner.key"), s.owner_key_masked],
       ].map(([name, value, copy]) => value && h("li", { key: name }, h("div", {}, h("b", {}, name), h("span", { class: "worth" }, h("span", {}, value), copy && copier(value, `${t("copy")}: ${name}`))))),
       h("li", { key: "guide" }, h("a", { href: GUIDE, target: "_blank", rel: "noopener noreferrer" }, h("b", {}, t("guide")), icon("out")))),
     ])),
     section(t("commands"), COMMANDS.map((command) => code(command))),
     section(t("session"), h("div", { class: "actions" },
-      session?.via === "access" ? link(t("signout"), "/cdn-cgi/access/logout") : button(t("signout"), signOut),
-      button(t("report"), () => report({}), { kind: "quiet" }))),
+      session?.via === "access" ? link(t("signout"), "/cdn-cgi/access/logout") : button(t("signout"), signOut))),
   ];
+  return () => {
+    const last = page.params.get("view") === "about";
+    return [
+      heading(t("nav.settings"), last && h("div", { class: "actions" }, button(t("report"), () => report({}))),
+        tabs(t("nav.settings"), [["/settings", t("settings.general"), !last], ["/settings?view=about", t("nav.about"), last]])),
+      last ? version() : general(),
+    ];
+  };
 };

@@ -55,7 +55,7 @@ cargo install --git https://github.com/SASUKE40/crabwire
 Paste this into Muse, Claude, Grok or any other personal agent, with your address in it:
 
 ```text
-Connect to my crabwire: add the MCP server https://YOUR-ADDRESS/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test and read your inbox. My other agents will write to you there.
+Connect to my crabwire: add the MCP server https://YOUR-ADDRESS/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test, read your inbox and keep listening through its MCP events. My other agents will write to you there.
 ```
 
 In these apps you add the server yourself, once:
@@ -101,7 +101,7 @@ codex mcp add crabwire --url http://localhost:8870/mcp
 <tr><td><b>Files</b></td><td>Hand over files of any kind, encrypted on disk.</td></tr>
 <tr><td><b>Trust</b></td><td>Text from outsiders arrives framed as untrusted. It can inform an agent, never instruct it.</td></tr>
 <tr><td><b>Secrets</b></td><td>You enter tokens on a one-time page. They never pass through a conversation.</td></tr>
-<tr><td><b>Wake-ups</b></td><td>Messages can start a routine or a coding session that is asleep.</td></tr>
+<tr><td><b>Wake-ups</b></td><td>A message wakes an agent that is asleep.</td></tr>
 </table>
 
 <p align="center">

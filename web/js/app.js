@@ -8,7 +8,6 @@ import { icon } from "./icons.js";
 import { num, shape } from "./shape.js";
 import { mountTips } from "./tips.js";
 import { dialog, mountToasts, notFound, refreshTimes, slide, slider, uid } from "./ui.js";
-import about from "./pages/about.js";
 import agent from "./pages/agent.js";
 import agents from "./pages/agents.js";
 import audit from "./pages/audit.js";
@@ -19,11 +18,10 @@ import overview from "./pages/overview.js";
 import project from "./pages/project.js";
 import projects from "./pages/projects.js";
 import settings from "./pages/settings.js";
-import tokens from "./pages/tokens.js";
 
 const SECTIONS = [
-  ["/", "overview"], ["/agents", "agents"], ["/inbox", "inbox"], ["/projects", "projects"], ["/memory", "memory"], ["/tokens", "tokens"],
-  ["/audit", "audit"], ["/settings", "settings"], ["/about", "about"],
+  ["/", "overview"], ["/agents", "agents"], ["/inbox", "inbox"], ["/projects", "projects"], ["/memory", "memory"],
+  ["/audit", "audit"], ["/settings", "settings"],
 ];
 const ON_PHONES = 3;
 
@@ -34,14 +32,14 @@ const ROUTES = [
   [/^\/agents\/([^/]+)\/?$/, "agents", agent],
   [/^\/projects\/?$/, "projects", projects],
   [/^\/projects\/([^/]+)\/?$/, "projects", project],
-  [/^\/tokens\/?$/, "tokens", tokens],
   [/^\/inbox(?:\/([^/]+))?\/?$/, "inbox", inbox, true],
   [/^\/memory\/?$/, "memory", memory],
   [/^\/audit\/?$/, "audit", audit],
   [/^\/settings\/?$/, "settings", settings],
   [/^\/connections\/([^/]+)\/?$/, "settings", connection],
-  [/^\/about\/?$/, "about", about],
 ];
+/** Pages that are part of another one now. */
+const MOVED = { "/tokens": "/agents", "/about": "/settings?view=about" };
 
 function match(pathname) {
   for (const [pattern, section, view, shared] of ROUTES) {
@@ -157,6 +155,8 @@ function go(href, { replace = false } = {}) {
 }
 
 function arrive(fresh) {
+  const place = MOVED[location.pathname.replace(/\/$/, "")];
+  if (place) history.replaceState(history.state, "", place);
   const route = match(location.pathname);
   const first = !page;
   const moved = !page || page.id !== route.id;
