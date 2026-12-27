@@ -169,6 +169,7 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .page > .facts { margin-bottom: 28px; }
 .runtime { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 34px; margin-bottom: 30px; }
 .part .runtime { margin: 0; }
+.runtime .facts div { display: flex; align-items: baseline; gap: 7px; }
 .runtime .code { flex: 1 1 320px; max-width: 560px; }
 :is(.empty, .resting) .crab { padding: 22px 16px 14px; border-radius: 50%; background: var(--c); width: 128px; height: 128px; }
 .empty { display: grid; justify-items: center; gap: 16px; padding: 56px 16px; text-align: center; text-wrap-style: balance; font-size: var(--t-l); font-weight: 700; }

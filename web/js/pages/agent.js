@@ -162,17 +162,15 @@ function details(page, data) {
   const only = data.kind === "routine";
   const kind = only ? "mailbox" : data.kind;
   const mailbox = row.agent ?? null;
-  const target = (!only && row.address) || (mailbox && `agent:${mailbox}`);
   const state = stateOf(kind, row, keys, wakes);
   const [events, more] = split(page, "history", data.audit);
   return [
-    h("div", { class: "runtime" }, lamp(state, undefined, { words: true }), target && code(target, t("copy.address"))),
-    facts([
-      [t("kind"), t(`kind.${"client" in row ? "client" : kind}`)], [t("block"), !only && row.block && platformName(row.block)], [t("project"), project(row.project)],
+    h("div", { class: "runtime" }, lamp(state, undefined, { words: true }), facts([
+      [t("block"), !only && row.block && platformName(row.block)], [t("project"), project(row.project)],
       [t("project.fact.claude"), row.claude_project],
       [t("registrant"), registrant(row.registrant)], [t("project.fact.created"), time(row.created_at)],
       [t("seen"), time(row.last_seen_at ?? row.last_used_at)],
-    ]),
+    ])),
     wakes.map(wake(mailbox)),
     section(t("keys"), keys.length > 0 && h("ul", { class: "rows" }, keys.map(keyLine(page)))),
     visibility(row),
