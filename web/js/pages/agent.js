@@ -222,7 +222,7 @@ export default (page) => {
     const to = mailTo(id, row);
     return [
       heading([avatar(name, row.avatar_url, "agent", appOf(read.data?.kind, row, read.data?.routines)), page.title],
-        h("div", { class: "actions" }, to && writer(page, { to }), row.agent && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" }), gone && button(t("remove"), gone, { kind: "danger" }))),
+        h("div", { class: "actions" }, to && writer(page, { to }), row.agent && button(t("rename"), () => rename(page, row.agent)), gone && button(t("remove"), gone, { kind: "danger" }))),
       loaded(read, (data) => details(page, data)),
     ];
   };
