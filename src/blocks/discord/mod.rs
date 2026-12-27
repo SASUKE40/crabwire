@@ -340,7 +340,7 @@ impl Discord {
         let then = claims::Then { owner: block.clone(), data: json!({}) };
         let (link, _) = claims::create_replacement_link(app, "Replace the Discord bot token", vec![field], then)?;
         let sender =
-            Caller { agent: "crabwire".into(), label: "crabwire".into(), trust: Trust::Agent, ..Caller::system(block) };
+            Caller { agent: "crabwire".into(), label: "Crabwire".into(), trust: Trust::Agent, ..Caller::system(block) };
         let text = format!(
             "Discord refused the bot token of {block}. Reset it in the developer portal and enter the new one on this \
              page within 30 minutes: {link}"

@@ -14,7 +14,7 @@ use url::Url;
 
 pub const PAIRED_AGENT: &str = "claude-code";
 pub const PAIRING_FILE: &str = "pairing.json";
-const NO_URL: &str = "Set CRABWIRE_URL to the base URL of your crabwire server";
+const NO_URL: &str = "Set CRABWIRE_URL to the base URL of your Crabwire server";
 const NOT_PAIRED: &str = "the channel has no server yet; run `crabwire channel-pair --url https://YOUR-SERVER`";
 
 /// Holds the pairing file and, unless the environment says otherwise, the cursors.

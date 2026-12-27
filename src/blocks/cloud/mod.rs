@@ -82,7 +82,7 @@ fn prompt(wake: &Wake) -> String {
     }
     let hint = match wake.trust.is_owner_level() {
         true => format!(
-            "[This message from {} came through crabwire. Answer with reply(conversation=\"{}\", text=<answer>, \
+            "[This message from {} came through Crabwire. Answer with reply(conversation=\"{}\", text=<answer>, \
              final=true).]",
             routines::sender(&wake.from),
             wake.handle

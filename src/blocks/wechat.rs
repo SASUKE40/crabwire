@@ -187,7 +187,7 @@ impl Wechat {
         self.online.store(false, Ordering::Relaxed);
         self.login.session_ended();
         self.set_account(app, Account::Bound { binding: binding.clone(), ended: true });
-        let text = format!("WeChat signed crabwire out. Scan a new QR code on {}.", self.page(app));
+        let text = format!("WeChat signed Crabwire out. Scan a new QR code on {}.", self.page(app));
         notices::raise(app, &self.notice_key(), &text, json!({"block": self.cfg.name}));
     }
 

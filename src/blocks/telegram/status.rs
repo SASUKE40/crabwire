@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 const BOT_FATHER: &str = "https://t.me/BotFather";
 pub const IN_USE: &str =
-    "This bot already sends messages to another program. Create a new bot for crabwire in BotFather.";
+    "This bot already sends messages to another program. Create a new bot for Crabwire in BotFather.";
 
 pub fn has_env_token(block: &Telegram, app: &SharedApp) -> bool {
     app.cfg.env(&block.token_env()).is_some()

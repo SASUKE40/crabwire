@@ -45,8 +45,8 @@ function side(from) {
   return from.agent || from.kind === "agent" ? "agent" : "external";
 }
 
-const plainName = (from) => from.label ?? from.user_name ?? from.name ?? from.agent ?? "crabwire";
-/** `crabwire` itself keeps its small letter. */
+const plainName = (from) => from.label ?? from.user_name ?? from.name ?? from.agent ?? "Crabwire";
+/** Only the name of an agent is given its capital here; other names stay as they are. */
 const nameOf = (from) => (side(from) === "agent" ? titled : String)(plainName(from));
 
 /** The title without "Muse asks: " or "Muse (agent) asks: " in front: the line above it names both ends. */
@@ -220,7 +220,7 @@ function jumpTo(event) {
 }
 
 const message = (item) => {
-  const from = item.from ?? { kind: "system", name: "crabwire" };
+  const from = item.from ?? { kind: "system", name: "Crabwire" };
   return h("li", { key: `${item.cursor}`, class: `message ${side(from)}`, "data-handle": item.handle },
     avatar(nameOf(from), from.avatar_url, side(from), from.agent),
     h("div", {}, h("header", {}, h("b", {}, nameOf(from)),

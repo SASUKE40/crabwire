@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
-const FORCED_NAME: &str = "crabwire";
+const FORCED_NAME: &str = "Crabwire";
 const PLUG: &str = ":electric_plug:";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

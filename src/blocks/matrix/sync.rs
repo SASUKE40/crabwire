@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 
-pub(super) const ENCRYPTED: &str = "Create the Matrix room with encryption off to use crabwire.";
+pub(super) const ENCRYPTED: &str = "Create the Matrix room with encryption off to use Crabwire.";
 
 const BACKOFF: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(60)];
 /// Attempts at one message before the ones after it get their turn.
@@ -237,7 +237,7 @@ impl Matrix {
                 api.send(&direct, "m.room.message", &transaction, &note).await.map(drop)
             }
             Ok(None) => {
-                let text = format!("crabwire cannot read an encrypted Matrix room. {ENCRYPTED}");
+                let text = format!("Crabwire cannot read an encrypted Matrix room. {ENCRYPTED}");
                 notices::raise(app, &format!("matrix_encrypted:{}", self.cfg.name), &text, json!({"room": room}));
                 Ok(())
             }

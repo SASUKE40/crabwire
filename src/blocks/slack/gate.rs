@@ -329,7 +329,7 @@ impl Slack {
             audit::record(app, entry.outcome("refused", "policy: never"));
             let identity = write.identity.as_str();
             return Err(Error::forbidden(format!(
-                "policy: never. crabwire does not write as the {identity} account of '{}'.",
+                "policy: never. Crabwire does not write as the {identity} account of '{}'.",
                 write.workspace
             )));
         }
@@ -488,7 +488,7 @@ impl Slack {
     /// Approved requests that a restart interrupted. Slack may have the post, so it is not sent again.
     pub fn fail_interrupted(&self, app: &SharedApp) -> Result<()> {
         for request in select(app, "block=?1 AND status='approved'", [&self.cfg.name])? {
-            let error = "crabwire stopped while this was being sent, so the result is unknown.";
+            let error = "Crabwire stopped while this was being sent, so the result is unknown.";
             let entry = request.write.entry(&self.cfg.name, "write_failed", &request.write.agent_actor());
             audit::record(app, audit::Entry { ref_: request.id.clone(), ..entry }.outcome("failed", error));
             self.finish(app, &request.id, "failed", &json!({"error": error}))?;

@@ -24,7 +24,7 @@ crabwire_runta() {
 
   say() { printf '%s\n' "$@"; }
   fail() {
-    printf 'crabwire on Runta: %s\n' "$*" >&2
+    printf 'Crabwire on Runta: %s\n' "$*" >&2
     exit 1
   }
   has() { command -v "$1" >/dev/null 2>&1; }
@@ -77,7 +77,7 @@ crabwire_runta() {
 set -eu
 program=$1 home=$2 url=$3 version=$4 base=${5:-https://github.com/SASUKE40/crabwire/releases}
 fail() {
-  printf 'crabwire on Runta: %s\n' "$*" >&2
+  printf 'Crabwire on Runta: %s\n' "$*" >&2
   exit 1
 }
 umask 022
@@ -113,7 +113,7 @@ mv -f "$home/.env.new" "$home/.env"
 # Service
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
   {
-    printf '[Unit]\nDescription=crabwire server\nWants=network-online.target\nAfter=network-online.target\n'
+    printf '[Unit]\nDescription=Crabwire server\nWants=network-online.target\nAfter=network-online.target\n'
     printf 'StartLimitIntervalSec=0\n\n[Service]\nExecStart=%s up --dir %s\n' "$program" "$home"
     # Certificates that Runta sets for commands; a service does not inherit them.
     value=''
@@ -141,7 +141,7 @@ else
     left=20
     while ours; do
       left=$((left - 1))
-      [ "$left" -gt 0 ] || fail "the running crabwire does not stop."
+      [ "$left" -gt 0 ] || fail "the running Crabwire does not stop."
       sleep 1
     done
   fi
@@ -244,13 +244,13 @@ SETUP
   esac
 
   # crabwire
-  say "Installing crabwire ($version)"
+  say "Installing Crabwire ($version)"
   user=$(inside id -u) || fail "runta exec does not work with the runtime $name."
   sudo=''
   [ "$user" = 0 ] || sudo='sudo -nE'
   # shellcheck disable=SC2086 # two words or none
   service=$(inside $sudo sh -c "$(setup)" sh "$program" "$home" "$url" "$version" "${CRABWIRE_BASE_URL:-}") ||
-    fail "crabwire could not be set up. The runtime is still there; run this script again, or remove it with: runta rm $name"
+    fail "Crabwire could not be set up. The runtime is still there; run this script again, or remove it with: runta rm $name"
 
   say "Waiting for $url"
   end=$(($(date +%s) + patience))
@@ -271,16 +271,16 @@ SETUP
   done
 
   login="runta exec $name --${sudo:+ sudo} crabwire login-link --dir $home"
-  say "" "crabwire $running is running." ""
+  say "" "Crabwire $running is running." ""
   say "MCP address: $url/mcp"
   # shellcheck disable=SC2086
   link=$(inside $sudo "$program" login-link --dir "$home") || fail "no sign-in link. Try again with: $login"
   say "Sign in:     $link"
   say "" "The link works once, for five minutes. For a new one:" "  $login"
   say "" "Paste this into each of your agents:" ""
-  say "  Connect to my crabwire: add the MCP server $url/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test and read your inbox. My other agents will write to you there."
+  say "  Connect to my Crabwire: add the MCP server $url/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test and read your inbox. My other agents will write to you there."
   if [ "$service" != systemd ]; then
-    say "" "This runtime has no systemd: after \"runta shutdown\" and \"runta boot\", run this script again to start crabwire."
+    say "" "This runtime has no systemd: after \"runta shutdown\" and \"runta boot\", run this script again to start Crabwire."
   fi
 }
 

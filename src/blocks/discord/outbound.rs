@@ -14,7 +14,7 @@ pub const MAX_TEXT: usize = 2000;
 const MAX_NAME: usize = 80;
 const MAX_THREAD_NAME: usize = 100;
 /// What Discord calls the bot where nothing better is known.
-const FALLBACK: &str = "crabwire";
+const FALLBACK: &str = "Crabwire";
 const TYPING_EVERY_S: u64 = 8;
 const TYPING_S: u64 = 600;
 
@@ -362,9 +362,9 @@ mod tests {
 
     #[test]
     fn webhook_names() {
-        assert_eq!(webhook_name("Discord Clyde"), "crabwire crabwire");
-        assert_eq!(webhook_name("myDISCORDbot"), "mycrabwirebot");
-        assert_eq!(webhook_name("  "), "crabwire");
+        assert_eq!(webhook_name("Discord Clyde"), "Crabwire Crabwire");
+        assert_eq!(webhook_name("myDISCORDbot"), "myCrabwirebot");
+        assert_eq!(webhook_name("  "), "Crabwire");
         assert_eq!(webhook_name(&"é".repeat(90)).chars().count(), 80);
     }
 
@@ -379,6 +379,6 @@ mod tests {
         assert_eq!(name("<@9>"), "");
         assert_eq!(name(&"x".repeat(150)).len(), 100);
         assert_eq!(thread_title("", "Dana"), "Reply to Dana");
-        assert_eq!(thread_title("", ""), "crabwire");
+        assert_eq!(thread_title("", ""), "Crabwire");
     }
 }

@@ -24,8 +24,8 @@ const DAY: f64 = 86_400.0;
 const HANDOFF_FALLBACK: usize = 600;
 const NEXT: &str = "Before you work, look the project up with memory_search. Keep lasting facts, decisions and results \
                     with memory_write, and add memory to send or reply to leave a handoff. When you save something in \
-                    your client's own memory or notes files, save it to crabwire project memory too; when you read those, \
-                    read crabwire project memory as well.";
+                    your client's own memory or notes files, save it to Crabwire project memory too; when you read those, \
+                    read Crabwire project memory as well.";
 
 #[derive(Debug, Deserialize)]
 pub struct PackArgs {

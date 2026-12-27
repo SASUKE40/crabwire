@@ -66,7 +66,7 @@ pub fn routes() -> Router<SharedApp> {
 async fn resource_metadata(PublicUrl(base): PublicUrl) -> Response {
     let body = json!({
         "resource": resource(&base), "authorization_servers": [base], "scopes_supported": [SCOPE],
-        "bearer_methods_supported": ["header"], "resource_name": "crabwire",
+        "bearer_methods_supported": ["header"], "resource_name": "Crabwire",
     });
     axum::Json(body).into_response()
 }

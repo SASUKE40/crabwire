@@ -128,7 +128,7 @@ class Page {
       goal.scrollIntoView();
       aim = null;
     }
-    document.title = `${this.title ?? t(this.section ? `nav.${this.section}` : "notfound")} | crabwire`;
+    document.title = `${this.title ?? t(this.section ? `nav.${this.section}` : "notfound")} | Crabwire`;
   }
 
   end() {
@@ -218,7 +218,7 @@ function drawRail() {
   document.body.dataset.place = rail.dataset.place = page.section ?? "";
   patch(rail, [
     slider(),
-    h("a", { class: "mark", href: "/", "aria-label": "crabwire", key: "mark" },
+    h("a", { class: "mark", href: "/", "aria-label": "Crabwire", key: "mark" },
       crab(48, 39)),
     SECTIONS.map(item),
     h("button", { type: "button", class: "more", key: "more", onclick: openMore, "aria-current": later ? "page" : null,

@@ -79,7 +79,7 @@ impl Muse {
     async fn connect(&self, args: &[&str]) -> Result<(Peer, Notes), CallError> {
         let program = self.program().map_err(|_| CallError::Closed)?;
         let (peer, notes) = Peer::stdio(&program, args, &self.env.child(&[]), answer).map_err(|_| CallError::Closed)?;
-        let info = json!({"name": "crabwire", "title": "crabwire", "version": env!("CARGO_PKG_VERSION")});
+        let info = json!({"name": "crabwire", "title": "Crabwire", "version": env!("CARGO_PKG_VERSION")});
         let hello = json!({"clientInfo": info, "capabilities": {"userInputDialogs": false}});
         let reply = match peer.call("initialize", hello, CALL).await {
             // Kept open so that the caller can look at the exit code.

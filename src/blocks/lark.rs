@@ -397,7 +397,7 @@ impl Lark {
         if THREAD.is_match(id) {
             let root = messages::by_thread(app, block, id)?.filter(|m| m.chat == chat);
             return root.ok_or_else(|| {
-                Error::invalid("crabwire has not seen this thread. Use the id of one of its messages.")
+                Error::invalid("Crabwire has not seen this thread. Use the id of one of its messages.")
             });
         }
         if !MESSAGE.is_match(id) {

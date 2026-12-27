@@ -97,7 +97,7 @@ fn scalar(value: &Value) -> Option<&Value> {
 fn sender(app: &SharedApp, from: &Value, names: &Names) -> Value {
     let text = |key: &str| from[key].as_str().filter(|s| !s.is_empty());
     let name = ["name", "label", "user_name", "agent", "author", "user", "id", "block"].iter().find_map(|k| text(k));
-    let mut out = json!({"kind": text("kind").unwrap_or("system"), "name": name.unwrap_or("crabwire")});
+    let mut out = json!({"kind": text("kind").unwrap_or("system"), "name": name.unwrap_or("Crabwire")});
     for key in SENDER {
         if let Some(value) = from.get(key).and_then(scalar) {
             out[*key] = value.clone();

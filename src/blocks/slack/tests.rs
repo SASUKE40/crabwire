@@ -443,7 +443,7 @@ async fn an_own_post_is_known_although_its_event_comes_first() {
         chat::record_post(&b.app, "slack", "acme", CHANNEL, None, "1700000000.000001", None, None).unwrap();
         drop(sending);
     };
-    tokio::join!(b.event(message("UOWNER", CHANNEL, "1700000000.000001", "by crabwire")), recorded);
+    tokio::join!(b.event(message("UOWNER", CHANNEL, "1700000000.000001", "by Crabwire")), recorded);
     assert_eq!(b.events().await.len(), 0);
 }
 

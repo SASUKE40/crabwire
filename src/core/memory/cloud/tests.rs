@@ -206,7 +206,7 @@ async fn notion_gets_one_page_per_note() {
     write(&app, "general", "tea", "Tea", "Green, no sugar.").await;
     connect(&app, Service::Notion, None).await.unwrap();
     let shown = || world.lock().unwrap().shown();
-    assert_eq!(shown(), [" / crabwire: ", "crabwire / General: ", "General / Tea: Green, no sugar."]);
+    assert_eq!(shown(), [" / Crabwire: ", "Crabwire / General: ", "General / Tea: Green, no sugar."]);
 
     // Signed in again, but to another account: everything goes there too.
     let first = std::mem::take(&mut world.lock().unwrap().things);
@@ -221,14 +221,14 @@ async fn notion_gets_one_page_per_note() {
     write(&app, "general", "tea", "Tea", "Black.").await;
     write(&app, "agent:muse", "own", "Own", "Mine.").await;
     assert!(run(&app, Service::Notion).await);
-    assert_eq!(shown()[2..], ["General / Tea: Black.", "crabwire / muse: ", "muse / Own: Mine."]);
+    assert_eq!(shown()[2..], ["General / Tea: Black.", "Crabwire / muse: ", "muse / Own: Mine."]);
 
     let who = access::owner_session("session:test");
     memory::call(&app, &who, "memory_delete", json!({"scope": "general", "namespace": "facts", "key": "tea"}))
         .await
         .unwrap();
     assert!(run(&app, Service::Notion).await);
-    assert_eq!(shown()[2], "General / Removed: Removed in crabwire.");
+    assert_eq!(shown()[2], "General / Removed: Removed in Crabwire.");
     let status = status(&app, &who, Some(BASE)).unwrap();
     assert_eq!(status["services"][0]["notes"], 1);
     assert!(status["services"][0]["url"].as_str().unwrap().starts_with("https://www.notion.so/"));
@@ -255,7 +255,7 @@ async fn pages_thrown_away_come_back() {
         assert!(run(&app, Service::Notion).await);
         let shown = world.lock().unwrap().shown();
         assert!(shown.iter().any(|s| s.starts_with("General / Tea")), "{shown:?}");
-        assert_eq!(shown.iter().filter(|s| s.starts_with(" / crabwire")).count(), 1);
+        assert_eq!(shown.iter().filter(|s| s.starts_with(" / Crabwire")).count(), 1);
     }
 }
 
@@ -316,9 +316,9 @@ async fn drive_gets_folders_files_and_the_archive() {
     connect(&app, Service::Drive, Some(google())).await.unwrap();
     let shown = || world.lock().unwrap().shown();
     let all = shown();
-    assert_eq!(all[..2], [" / crabwire: folder", "crabwire / General: folder"]);
+    assert_eq!(all[..2], [" / Crabwire: folder", "Crabwire / General: folder"]);
     assert!(all[2].starts_with("General / Tea coffee.md: ---\nid: ") && all[2].contains("Green."), "{all:?}");
-    assert!(all[3].starts_with("crabwire / crabwire-memory.zip: PK"));
+    assert!(all[3].starts_with("Crabwire / crabwire-memory.zip: PK"));
 
     memory::call(&app, &who, "memory_delete", json!({"scope": "general", "namespace": "facts", "key": "tea"}))
         .await
@@ -330,7 +330,7 @@ async fn drive_gets_folders_files_and_the_archive() {
     world.lock().unwrap().things[0].4 = true;
     write(&app, "general", "b", "B", "x").await;
     assert!(run(&app, Service::Drive).await);
-    assert_eq!(shown().iter().filter(|s| s.starts_with(" / crabwire")).count(), 1);
+    assert_eq!(shown().iter().filter(|s| s.starts_with(" / Crabwire")).count(), 1);
 
     // A second sign-in needs no client.
     disconnect(&app, &who, Service::Drive).unwrap();

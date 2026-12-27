@@ -46,7 +46,7 @@ fn spec(dir: &Path, tunnel: Option<String>) -> Spec {
     args.extend(tunnel.into_iter().flat_map(|t| ["--tunnel".to_string(), t]));
     Spec {
         name: format!("crabwire-instance-{}", dir_suffix(dir)),
-        description: "crabwire server".into(),
+        description: "Crabwire server".into(),
         args,
         files: dir.join("data"),
         legacy: vec![],

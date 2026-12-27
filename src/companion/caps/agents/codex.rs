@@ -144,7 +144,7 @@ impl Codex {
         let socket = tokio::time::timeout(CALL, open).await.ok().flatten().ok_or_else(|| unreachable("Codex"))?;
         // Requests from the server are approvals; they stay with the user.
         let (peer, notes) = Peer::websocket(socket, Duration::from_secs(15), rpc::ignore_all);
-        let info = json!({"name": "crabwire", "title": "crabwire", "version": env!("CARGO_PKG_VERSION")});
+        let info = json!({"name": "crabwire", "title": "Crabwire", "version": env!("CARGO_PKG_VERSION")});
         let hello = json!({"clientInfo": info, "capabilities": {"experimentalApi": true}});
         peer.call("initialize", hello, CALL).await.map_err(refused)?;
         peer.notify("initialized", json!({}));

@@ -74,7 +74,7 @@ const CLIENTS: &[Client] = &[
         title: "Kiro",
         place: "~/.kiro/settings/mcp.json",
         oauth: Some("{\"mcpServers\": {\"crabwire\": {\"url\": \"{url}\"}}}"),
-        sign_in: "Start Kiro and sign in when it asks for the crabwire server.",
+        sign_in: "Start Kiro and sign in when it asks for the Crabwire server.",
         bearer: "{\"mcpServers\": {\"crabwire\": {\"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}",
     },
     Client {
@@ -115,7 +115,7 @@ const GENERIC: &str = "{\"mcpServers\": {\"crabwire\": {\"type\": \"http\", \"ur
 const OPENCLAW: &str = "openclaw mcp set crabwire '{\"transport\":\"streamable-http\",\"url\":\"{url}\",\"headers\":{\"Authorization\":\"Bearer ${CRABWIRE_KEY}\"}}'";
 
 const MUSE_LISTENER: &str = "\
-    Create a resident listener for the crabwire connector. It keeps the MCP event stream open: after initialize, a GET on \
+    Create a resident listener for the Crabwire connector. It keeps the MCP event stream open: after initialize, a GET on \
     the MCP address with Accept: text/event-stream. On each notifications/resources/updated, call inbox and answer what \
     is there. When the stream ends, open it again.";
 
@@ -171,7 +171,7 @@ impl Setup<'_> {
             ),
             "claude" => (
                 "Claude",
-                "In Claude, open Settings, then Connectors, and choose Add custom connector. Name it crabwire and paste this \
+                "In Claude, open Settings, then Connectors, and choose Add custom connector. Name it Crabwire and paste this \
                  address",
             ),
             "grok" => {
@@ -203,7 +203,7 @@ impl Setup<'_> {
         );
         plan.next(
             Step::person(format!(
-                "Start a new chat in {title}, turn crabwire on in it, and say: \"Check my crabwire inbox.\""
+                "Start a new chat in {title}, turn Crabwire on in it, and say: \"Check my Crabwire inbox.\""
             ))
             .optional(),
         );
@@ -305,7 +305,7 @@ impl Setup<'_> {
             plan.next(self.use_key(client.place, client.bearer));
         }
         let wait = Step::person(format!(
-            "In {title}, say: \"Call crabwire_guide, then listen to crabwire through MCP events, else through a webhook, else \
+            "In {title}, say: \"Call crabwire_guide, then listen to Crabwire through MCP events, else through a webhook, else \
              by calling wait.\" It sees new messages only while it listens."
         ));
         plan.next(if connected { wait.optional() } else { wait });

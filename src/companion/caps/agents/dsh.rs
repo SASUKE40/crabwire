@@ -176,7 +176,7 @@ impl Capability for Dsh {
     }
 
     async fn unavailable(&self, ctx: &Ctx) -> Option<String> {
-        (!self.installed(ctx)).then(|| "Install DeepSeek Harness and its crabwire plugin.".into())
+        (!self.installed(ctx)).then(|| "Install DeepSeek Harness and its Crabwire plugin.".into())
     }
 
     async fn manifest(&self, ctx: &Ctx) -> Option<Value> {

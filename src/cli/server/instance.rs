@@ -57,7 +57,7 @@ impl Files {
     }
 
     fn write_config(&self, public_url: Option<&str>) -> Result<()> {
-        let mut text = "# Settings of this crabwire instance. Restart after a change.\nversion: 2\n".to_string();
+        let mut text = "# Settings of this Crabwire instance. Restart after a change.\nversion: 2\n".to_string();
         if let Some(url) = public_url {
             // A JSON string is a valid YAML scalar whatever it holds.
             text += &format!("public_url: {}\n", serde_json::Value::from(url));

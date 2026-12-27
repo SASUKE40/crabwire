@@ -39,7 +39,7 @@ impl Discord {
                 Some("This bot is in too many servers for one connection. Use a bot of its own.".to_string())
             }
             4012 => Some("Update crabwire: Discord no longer takes this version of its gateway.".into()),
-            4013 => Some("Discord refused the requested intents. Update crabwire.".into()),
+            4013 => Some("Discord refused the requested intents. Update Crabwire.".into()),
             4014 => Some(format!(
                 "Turn on Message Content Intent under Bot in the developer portal ({PORTAL}), then restart. Or set \
                  blocks.{name}.message_content to false."

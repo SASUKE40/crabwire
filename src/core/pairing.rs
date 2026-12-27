@@ -425,7 +425,7 @@ fn open_request(app: &SharedApp, client: &Client, body: &[u8]) -> Result<Value> 
     };
     let then = Then { owner: "pairing".into(), data: json!({"request": id}) };
     let (code, expires_at) =
-        claims::new_code(app, &format!("Connect {} to crabwire", to.agent), vec![field], then, false)?;
+        claims::new_code(app, &format!("Connect {} to Crabwire", to.agent), vec![field], then, false)?;
     app.store.tx(|tx| {
         tx.execute("DELETE FROM pair_requests WHERE expires_at<?1", [util::now() - 86_400.0])?;
         tx.execute(

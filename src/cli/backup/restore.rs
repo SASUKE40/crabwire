@@ -149,7 +149,7 @@ fn lock(path: &Path) -> Result<Option<Connection>> {
     match db.execute_batch("PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE;") {
         Ok(()) => Ok(Some(db)),
         Err(e) if matches!(e.sqlite_error_code(), Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)) => {
-            Err(Error::conflict("crabwire is running with this data. Stop it, then restore."))
+            Err(Error::conflict("Crabwire is running with this data. Stop it, then restore."))
         }
         // A damaged database is a good reason to restore.
         Err(_) => Ok(None),

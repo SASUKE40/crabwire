@@ -119,7 +119,7 @@ impl Fail {
         match self {
             Self::Connect => format!("{provider} could not be reached."),
             Self::Unconfirmed => format!("{provider} did not answer in time."),
-            Self::Unreadable => format!("{provider} sent an answer that crabwire cannot use."),
+            Self::Unreadable => format!("{provider} sent an answer that Crabwire cannot use."),
             Self::Status { status: 401 | 403, .. } => format!("{provider} refused the credential."),
             Self::Status { status: 429, .. } => format!("{provider} limits requests at the moment. Try again later."),
             Self::Status { status, .. } => format!("{provider} answered with HTTP status {status}."),

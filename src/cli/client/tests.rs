@@ -101,7 +101,7 @@ async fn failures_name_the_cause() {
     assert!(moved.call("x", json!({})).await.unwrap_err().message.contains("302"));
     let gone = Server::new("http://127.0.0.1:1/mcp".into(), OWNER_KEY.into()).unwrap();
     let e = gone.call("x", json!({})).await.unwrap_err();
-    assert!(e.message.contains("Cannot reach crabwire") && !e.message.contains(OWNER_KEY));
+    assert!(e.message.contains("Cannot reach Crabwire") && !e.message.contains(OWNER_KEY));
 }
 
 #[tokio::test]

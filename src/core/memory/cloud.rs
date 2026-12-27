@@ -33,7 +33,7 @@ use std::{
 
 const RETRY_SECONDS: [f64; 4] = [60.0, 300.0, 900.0, 3600.0];
 /// Name of the page or folder that holds everything.
-const ROOT: &str = "crabwire";
+const ROOT: &str = "Crabwire";
 const ARCHIVE: &str = "crabwire-memory.zip";
 /// How often a request is repeated when the service asks to slow down.
 const PATIENCE: usize = 5;
@@ -278,7 +278,7 @@ impl Link {
 
     async fn remove(&mut self, id: &str) -> Step<()> {
         match self {
-            Self::Notion(link) => link.replace(id, "Removed", "Removed in crabwire.").await,
+            Self::Notion(link) => link.replace(id, "Removed", "Removed in Crabwire.").await,
             Self::Drive(link) => link.remove(id).await,
         }
     }

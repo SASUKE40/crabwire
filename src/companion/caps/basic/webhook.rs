@@ -67,7 +67,7 @@ impl Webhook {
         let signer = Signer::new(receiver.bearer, secret).ok_or_else(|| fail("The webhook secret is not usable."))?;
         let mut body = map.clone();
         body.insert("type".into(), "crabwire.message".into());
-        let hint = format!("To answer, call the crabwire reply tool with conversation=\"{}\".", text("handle"));
+        let hint = format!("To answer, call the Crabwire reply tool with conversation=\"{}\".", text("handle"));
         body.insert("reply".into(), hint.into());
         let body = Value::from(body).to_string();
         for delay in RETRIES.into_iter().map(Some).chain([None]) {

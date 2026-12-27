@@ -20,7 +20,7 @@ const PATIENT: Duration = Duration::from_secs(60);
 pub fn tool() -> Value {
     json!({
         "name": "reply",
-        "description": "Answer a crabwire message that arrived on this channel. Send one final answer per handle.",
+        "description": "Answer a Crabwire message that arrived on this channel. Send one final answer per handle.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -98,12 +98,12 @@ impl Handles {
         match server.reply(handle, text).await {
             Ok(()) => {
                 self.lock().order.retain(|h| h != handle);
-                result("Reply sent to crabwire.", false)
+                result("Reply sent to Crabwire.", false)
             }
-            Err(Failure::NotSent) => result("crabwire cannot be reached. The reply was not sent; try again.", true),
-            Err(Failure::Refused(reason)) => result(&format!("crabwire refused the reply. {reason}"), true),
+            Err(Failure::NotSent) => result("Crabwire cannot be reached. The reply was not sent; try again.", true),
+            Err(Failure::Refused(reason)) => result(&format!("Crabwire refused the reply. {reason}"), true),
             Err(Failure::Unconfirmed) => result(
-                "crabwire did not confirm the reply, so it may have arrived. Check the conversation before you send it again.",
+                "Crabwire did not confirm the reply, so it may have arrived. Check the conversation before you send it again.",
                 true,
             ),
         }

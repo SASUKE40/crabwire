@@ -124,7 +124,7 @@ fn sync_item(app: &SharedApp, who: &Caller, a: &SyncArgs, raw: &Value) -> Result
         // Its new place may be closed to this caller, so nothing about it is told.
         Some(e) if e.scope != copy.scope.to_string() => Ok(json!({
             "source_key": item.source_key, "action": "conflict",
-            "reason": "the entry was moved in crabwire since the last sync, so it was left as it is",
+            "reason": "the entry was moved in Crabwire since the last sync, so it was left as it is",
         })),
         Some(e) if item.deleted => copy.remove(tx, who, e),
         Some(e) => copy.update(tx, who, e),
@@ -148,7 +148,7 @@ fn outcome(source_key: &str, e: &Entry, action: &str) -> Value {
 
 fn conflict(source_key: &str, e: &Entry) -> Value {
     let mut row = outcome(source_key, e, "conflict");
-    row["reason"] = "the entry was changed in crabwire since the last sync, so it was left as it is".into();
+    row["reason"] = "the entry was changed in Crabwire since the last sync, so it was left as it is".into();
     row
 }
 
@@ -223,7 +223,7 @@ impl Copy<'_> {
         let synced = e.origin.as_ref().map(|o| o.hash.clone()).unwrap_or_default();
         if e.deleted_at.is_some() {
             if !synced.is_empty() {
-                return Err(Error::invalid("the entry was deleted in crabwire; restore it there first"));
+                return Err(Error::invalid("the entry was deleted in Crabwire; restore it there first"));
             }
             e.deleted_at = None;
             e.deleted_by = None;

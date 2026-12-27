@@ -46,7 +46,7 @@ const SPACE: &str = "owner";
 const SEND_TIMEOUT_S: f64 = 35.0;
 /// Error code of a companion that does not know an action.
 const ACTION_GONE: &str = "action_unavailable";
-const START_COMPANION: &str = "Start crabwire Companion with the iMessage capability on your Mac.";
+const START_COMPANION: &str = "Start Crabwire Companion with the iMessage capability on your Mac.";
 const SET_HANDLES: &str = "Set the phone number or email address that you write from.";
 const PLATFORM: Platform = Platform {
     title: TITLE,
@@ -134,7 +134,7 @@ fn permission(text: &str) -> Option<String> {
         return None;
     };
     Some(format!(
-        "Give crabwire Companion the {what} permission in System Settings, Privacy & Security, so that it can {why}."
+        "Give Crabwire Companion the {what} permission in System Settings, Privacy & Security, so that it can {why}."
     ))
 }
 

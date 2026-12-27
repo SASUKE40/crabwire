@@ -482,7 +482,7 @@ async fn an_unclear_project_gives_candidates() {
     assert_eq!(out["pending"], false);
     assert_eq!(out["candidates"][0]["slug"], "my-app");
     assert!(out["reason"].is_string() && out["rule"].is_string());
-    assert!(out["routine_prompt"].as_str().unwrap().contains("Your crabwire project is myapp-2."));
+    assert!(out["routine_prompt"].as_str().unwrap().contains("Your Crabwire project is myapp-2."));
 
     let new = register(&app, json!({"project": "myapp-2", "create_new": true})).await.unwrap();
     assert_eq!((&new["creates_project"], &new["name"]), (&json!(true), &json!("claude-myapp-2")));

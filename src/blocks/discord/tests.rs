@@ -585,7 +585,7 @@ async fn a_mention_is_answered_in_a_thread_as_the_agent() {
     let posts = b.server.calls("POST /webhooks/700/hook-token?wait=true&thread_id=3001");
     assert_eq!(posts.len(), 2);
     let body = &posts[0].2;
-    assert_eq!((&body["username"], &body["allowed_mentions"]), (&json!("crabwire Codex"), &json!({"parse": []})));
+    assert_eq!((&body["username"], &body["allowed_mentions"]), (&json!("Crabwire Codex"), &json!({"parse": []})));
     assert_eq!(body["avatar_url"], "https://crabwire.example.com/avatars/codex.png");
     assert!(lock(&b.block.typing).is_empty());
 

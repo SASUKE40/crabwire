@@ -26,7 +26,7 @@ const MAX_WAIT: Duration = Duration::from_secs(60);
 const QUICK: Duration = Duration::from_secs(5);
 const ATTEMPTS: u32 = 3;
 const NOT_READY: &str =
-    "Open crabwire Companion on your Mac and check that it has Full Disk Access; it cannot read messages now.";
+    "Open Crabwire Companion on your Mac and check that it has Full Disk Access; it cannot read messages now.";
 
 /// A progress frame and the companion it came from.
 pub struct Frame {
@@ -44,7 +44,7 @@ impl Listener for Queue {
             return Err(Error::invalid(format!("Unknown iMessage event: {}", event.event)));
         }
         let frame = Frame { companion: event.device.id, data: event.data };
-        self.0.send(frame).map_err(|_| Error::new(503, "stopping", "crabwire is stopping."))?;
+        self.0.send(frame).map_err(|_| Error::new(503, "stopping", "Crabwire is stopping."))?;
         Ok(json!({"ok": true}))
     }
 }

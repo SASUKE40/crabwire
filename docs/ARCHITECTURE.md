@@ -1,6 +1,6 @@
 # Architecture
 
-crabwire is a self-hosted switchboard for AI agents, written in Rust from a specification: one binary, one SQLite database, no other services.
+Crabwire is a self-hosted switchboard for AI agents, written in Rust from a specification: one binary, one SQLite database, no other services.
 
 ## Clean-room rule
 

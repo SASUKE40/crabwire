@@ -1,8 +1,8 @@
 {
   "name": "crabwire",
-  "displayName": "crabwire",
+  "displayName": "Crabwire",
   "version": "0.1.0",
-  "description": "Receive crabwire messages in a running Claude Code session and answer them.",
+  "description": "Receive Crabwire messages in a running Claude Code session and answer them.",
   "author": {
     "name": "crabwire"
   },
@@ -11,13 +11,13 @@
   "userConfig": {
     "url": {
       "type": "string",
-      "title": "crabwire URL",
+      "title": "Crabwire URL",
       "description": "Address of your crabwire server. Leave it empty after `crabwire channel-pair`.",
       "default": ""
     },
     "key": {
       "type": "string",
-      "title": "crabwire key",
+      "title": "Crabwire key",
       "description": "Key that may read this agent's inbox. Leave it empty after `crabwire channel-pair`.",
       "default": "",
       "sensitive": true
@@ -26,7 +26,7 @@
   "channels": [
     {
       "server": "crabwire",
-      "displayName": "crabwire"
+      "displayName": "Crabwire"
     }
   ]
 }

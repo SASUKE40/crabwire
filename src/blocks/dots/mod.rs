@@ -496,7 +496,7 @@ impl Block for Dots {
                 "app_ids": "Slack app ids of dots", "match": "words in the names of dots", "rescan_minutes": 30,
                 "poll_seconds": 5, "default": "the dot that `dot` means",
                 "dots": {"<name>": {"user_id": "", "slug": "", "name": "", "mailbox": MAILBOX, "disabled": false}},
-                "group_dm": false, "owner_dm": false, "agents_as_owner": false, "owner_posts_as": "crabwire or owner",
+                "group_dm": false, "owner_dm": false, "agents_as_owner": false, "owner_posts_as": "Crabwire or owner",
             }),
             routable: true,
             ..Default::default()

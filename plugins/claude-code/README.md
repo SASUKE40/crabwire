@@ -1,7 +1,7 @@
-# crabwire for Claude Code
+# Crabwire for Claude Code
 
-Brings messages from your crabwire server into a running Claude Code session and lets the session answer them. It also
-reports the state of the session to a crabwire companion on the same computer, if one runs there.
+Brings messages from your Crabwire server into a running Claude Code session and lets the session answer them. It also
+reports the state of the session to a Crabwire companion on the same computer, if one runs there.
 
 ## Set up
 
@@ -12,6 +12,6 @@ reports the state of the session to a crabwire companion on the same computer, i
 4. Start a session with `claude --dangerously-load-development-channels plugin:crabwire@crabwire`.
 
 Without pairing you can enter a server URL and a key in the plugin's settings. Messages then arrive, but the `reply`
-tool is not offered; answer through the crabwire MCP server.
+tool is not offered; answer through the Crabwire MCP server.
 
 Session reports need no settings. Without a companion the hooks do nothing.

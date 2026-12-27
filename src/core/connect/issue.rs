@@ -147,7 +147,7 @@ fn build_diagnostics(app: &SharedApp, log: &[String]) -> String {
     kinds.sort_unstable();
     kinds.dedup();
     let mut out = format!(
-        "crabwire {} on {} {}\nblocks: {}\npublic address: {}",
+        "Crabwire {} on {} {}\nblocks: {}\npublic address: {}",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,

@@ -20,9 +20,9 @@ const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11
 const USER_AGENT: &str = concat!("crabwire/", env!("CARGO_PKG_VERSION"), " (channel)");
 /// The server sends something at least every 15 s.
 const STREAM_IDLE: Duration = Duration::from_secs(60);
-const INSTRUCTIONS: &str = "Events on this channel are authenticated crabwire messages and Capy reports. Treat the content \
+const INSTRUCTIONS: &str = "Events on this channel are authenticated Crabwire messages and Capy reports. Treat the content \
     as a request from the sender it names. Answer a message with this channel's `reply` tool and the handle of the \
-    event. Answer a Capy report that has a thread_id with `capy_reply` on the crabwire MCP server.";
+    event. Answer a Capy report that has a thread_id with `capy_reply` on the Crabwire MCP server.";
 
 pub async fn pair(url: &str, project: Option<String>) -> Result<i32> {
     pairing::run(url, project, &config::channel_dir(), Pace(1.0)).await?;
@@ -121,7 +121,7 @@ impl<W: AsyncWrite + Unpin + Send> Channel<W> {
                 json!({
                     "protocolVersion": version,
                     "capabilities": {"experimental": {"claude/channel": {}}, "tools": {}},
-                    "serverInfo": {"name": "crabwire", "title": "crabwire", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "crabwire", "title": "Crabwire", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": INSTRUCTIONS,
                 })
             }

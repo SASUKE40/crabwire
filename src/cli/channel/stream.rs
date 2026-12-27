@@ -66,12 +66,12 @@ impl<W: AsyncWrite + Unpin + Send> Channel<W> {
             let Ok(Some(chunk)) = stream.chunk().await else {
                 return Ended::Failed("The connection ended; reconnecting.");
             };
-            let Ok(frames) = parser.feed(&chunk) else { return Ended::Failed("crabwire sent an oversized event.") };
+            let Ok(frames) = parser.feed(&chunk) else { return Ended::Failed("Crabwire sent an oversized event.") };
             for frame in frames.iter().filter(|f| f.data.is_some()) {
                 if after.is_none() {
                     return match self.start(mailbox, frame) {
                         Some(()) => Ended::Ready,
-                        None => Ended::Failed("crabwire did not say where to start; reconnecting."),
+                        None => Ended::Failed("Crabwire did not say where to start; reconnecting."),
                     };
                 }
                 let Some(mailbox) = mailbox else { return Ended::Failed("The mailbox is not known; reconnecting.") };
@@ -91,13 +91,13 @@ impl<W: AsyncWrite + Unpin + Send> Channel<W> {
         }
         let request = self.http.get(format!("{}/inbox/events", self.settings.url)).query(&query);
         let request = request.bearer_auth(&self.settings.key).header(header::ACCEPT, "text/event-stream").send();
-        let response = tokio::time::timeout(ANSWER_LIMIT, request).await.map_err(|_| "crabwire did not answer.")?;
-        let response = response.map_err(|_| "crabwire cannot be reached.")?;
+        let response = tokio::time::timeout(ANSWER_LIMIT, request).await.map_err(|_| "Crabwire did not answer.")?;
+        let response = response.map_err(|_| "Crabwire cannot be reached.")?;
         match response.status() {
             StatusCode::OK if is_event_stream(&response) => Ok(response),
-            StatusCode::UNAUTHORIZED => Err("crabwire rejected the key. Pair again with `crabwire channel-pair`."),
+            StatusCode::UNAUTHORIZED => Err("Crabwire rejected the key. Pair again with `crabwire channel-pair`."),
             StatusCode::FORBIDDEN => Err("The key may not read this inbox."),
-            _ => Err("crabwire sent an unexpected answer."),
+            _ => Err("Crabwire sent an unexpected answer."),
         }
     }
 
@@ -116,7 +116,7 @@ impl<W: AsyncWrite + Unpin + Send> Channel<W> {
     async fn accept(&self, mailbox: &mut Mailbox, frame: &Frame, backoff: &mut Backoff) -> Result<(), &'static str> {
         match frame.event.as_deref() {
             Some("ready") if ready(frame, Some(mailbox)).is_none() => {
-                Err("crabwire opened another mailbox; reconnecting.")
+                Err("Crabwire opened another mailbox; reconnecting.")
             }
             Some("heartbeat") => {
                 backoff.reset();
@@ -133,7 +133,7 @@ impl<W: AsyncWrite + Unpin + Send> Channel<W> {
 
     /// The position moves only after the notification is out, so a crash repeats an item and never loses one.
     async fn item(&self, mailbox: &mut Mailbox, frame: &Frame) -> Result<(), &'static str> {
-        const INVALID: &str = "crabwire sent an invalid item; reconnecting.";
+        const INVALID: &str = "Crabwire sent an invalid item; reconnecting.";
         let at = frame.id.as_deref().and_then(cursor::parse).ok_or(INVALID)?;
         let item: Value = serde_json::from_str(frame.data.as_deref().unwrap_or_default()).map_err(|_| INVALID)?;
         if item["owner"] != mailbox.agent.as_str() {

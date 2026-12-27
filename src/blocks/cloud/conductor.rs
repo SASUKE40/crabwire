@@ -332,7 +332,7 @@ fn uuid() -> String {
 
 fn instructed(text: &str, handle: &str) -> String {
     format!(
-        "{text}\n\n[Answer with crabwire's tool: reply(conversation=\"{handle}\", text=<answer>, final=true). When you \
+        "{text}\n\n[Answer with Crabwire's tool: reply(conversation=\"{handle}\", text=<answer>, final=true). When you \
          do not have that tool, write your final answer as your last message in this session.]"
     )
 }
@@ -411,7 +411,7 @@ impl Conductor {
         if util::now() < run.deadline {
             return Ok(false);
         }
-        let text = "Conductor did not finish within 24 hours. crabwire stopped waiting for the answer.";
+        let text = "Conductor did not finish within 24 hours. Crabwire stopped waiting for the answer.";
         give_up(app, &self.cfg, AGENT, &run.handle, "expired", text).await?;
         Ok(true)
     }

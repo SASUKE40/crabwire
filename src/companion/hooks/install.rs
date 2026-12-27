@@ -26,7 +26,7 @@ pub async fn plugin(name: &str) -> Result<i32> {
         }
         _ => {
             return Err(Error::not_found(
-                "this version of crabwire does not include the OpenClaw plugin; connect OpenClaw to the server's MCP URL instead",
+                "this version of Crabwire does not include the OpenClaw plugin; connect OpenClaw to the server's MCP URL instead",
             ));
         }
     }

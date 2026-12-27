@@ -136,7 +136,7 @@ impl Generation {
                 Err(e) => {
                     tracing::error!("new settings are not used: {}", e.message);
                     let text =
-                        "The new settings do not work, so crabwire still runs with the earlier ones. See the log.";
+                        "The new settings do not work, so Crabwire still runs with the earlier ones. See the log.";
                     notices::raise(&self.app, RELOAD_NOTICE, text, Value::Null);
                     self.stored = config::stored_blocks(&self.app.store).unwrap_or_default();
                 }

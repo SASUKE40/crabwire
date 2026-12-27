@@ -955,7 +955,7 @@ async fn send_digest(app: &SharedApp, routine: Routine) -> Result<()> {
         subject: "Inbox digest".into(),
         text: format!("{messages} waiting in your inbox. Call inbox() to read what is new."),
         project: routine.project.clone(),
-        from: json!({"kind": "system", "label": "crabwire"}),
+        from: json!({"kind": "system", "label": "Crabwire"}),
         trust: Trust::OwnerAgent,
         routine,
     };

@@ -1,6 +1,6 @@
-# crabwire on Runta
+# Crabwire on Runta
 
-[Runta](https://runta.com) gives crabwire a small computer in the cloud with a public HTTPS address.
+[Runta](https://runta.com) gives Crabwire a small computer in the cloud with a public HTTPS address.
 
 ## Start
 
@@ -10,7 +10,7 @@ runta login                        # or: export RUNTA_TOKEN=rt...
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta
 ```
 
-With crabwire installed, that is `crabwire up --tunnel runta`. Without installing it here, use `runta.sh`:
+With Crabwire installed, that is `crabwire up --tunnel runta`. Without installing it here, use `runta.sh`:
 
 ```sh
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh
@@ -29,7 +29,7 @@ runta exec crabwire -- crabwire login-link --dir /var/lib/crabwire
 <tr><td><b>Price</b></td><td>about $50 a month when always awake (<a href="https://runta.com/pricing">Runta's prices</a>, December 2026)</td></tr>
 <tr><td><b>Address</b></td><td><code>https://8870-&lt;runtime id&gt;.runta.dev</code>, MCP at <code>/mcp</code></td></tr>
 <tr><td><b>Data</b></td><td><code>/var/lib/crabwire</code>, on the disk of the runtime</td></tr>
-<tr><td><b>Service</b></td><td>systemd unit <code>crabwire</code>; without systemd, a script that restarts crabwire after a crash</td></tr>
+<tr><td><b>Service</b></td><td>systemd unit <code>crabwire</code>; without systemd, a script that restarts Crabwire after a crash</td></tr>
 </table>
 
 Set variables for `sh`, not for `curl`:

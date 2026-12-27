@@ -25,7 +25,7 @@ const fn kind_of(
 const TOOL: &str = "\
 - The tool gets a key of its own through a pairing code. The code works once, for ten minutes; the key is shown once.
 - The person exchanges the code on the computer that keeps the key. Do not ask to see the key.
-- crabwire Companion on the same computer is optional. With it, a message can wake the tool; without it, the tool sees messages when it calls `inbox`.";
+- Crabwire Companion on the same computer is optional. With it, a message can wake the tool; without it, the tool sees messages when it calls `inbox`.";
 
 const CLOUD_AGENT: &str = "\
 - Turning it on needs the owner's approval, then the owner pastes an API key on a private page.
@@ -83,12 +83,12 @@ pub const KINDS: &[KindInfo] = &[
 - With a Conductor API key as well, its cloud projects and sessions become targets."),
     kind_of("openclaw", "OpenClaw", PAIRED, "\
 - OpenClaw keeps the key in the environment variable `CRABWIRE_KEY`; its configuration only refers to it.
-- To wake OpenClaw on a message, run crabwire Companion with the capability `webhook` on the same computer."),
+- To wake OpenClaw on a message, run Crabwire Companion with the capability `webhook` on the same computer."),
     kind_of("paseo", "Paseo", PAIRED, TOOL),
     kind_of("herdr", "Herdr", PAIRED, TOOL),
     kind_of("happy", "Happy", PAIRED, "\
 - Happy gets a key through a pairing code.
-- crabwire Companion lets messages wake one Happy session. The owner picks and approves that session."),
+- Crabwire Companion lets messages wake one Happy session. The owner picks and approves that session."),
     kind_of("copilot", "Copilot CLI", PAIRED, TOOL),
     kind_of("pi", "Pi", PAIRED, TOOL),
     kind_of("omp", "Omp", PAIRED, TOOL),
@@ -164,9 +164,9 @@ pub const KINDS: &[KindInfo] = &[
         "iMessage",
         &["handles", "project"],
         "\
-- This needs a Mac that is signed in to Messages and stays on, with crabwire Companion.
+- This needs a Mac that is signed in to Messages and stays on, with Crabwire Companion.
 - `handles` are the phone numbers and email addresses the owner writes from. Messages from anybody else are ignored.
-- On the Mac, crabwire Companion needs Full Disk Access to read messages and the Automation permission to send them.",
+- On the Mac, Crabwire Companion needs Full Disk Access to read messages and the Automation permission to send them.",
     ),
     kind_of(
         "webhook",

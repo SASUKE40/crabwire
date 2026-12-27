@@ -170,7 +170,7 @@ pub fn coordinator_prompt(app: &SharedApp) -> String {
     let base = base.trim_end_matches('/');
     let role = include_str!("guide/captain.md").trim();
     format!(
-        "You coordinate the owner's agents through crabwire, the MCP server at `{base}/mcp`. If you have no crabwire \
+        "You coordinate the owner's agents through Crabwire, the MCP server at `{base}/mcp`. If you have no Crabwire \
          tools, ask the owner to connect you to that address.\n\n\
          Call `crabwire_guide` first and work by it. The role below replaces the one it gives you.\n\n{role}\n"
     )
@@ -180,7 +180,7 @@ pub fn coordinator_prompt(app: &SharedApp) -> String {
 pub fn routine_prompt(agent: &str, project: Option<&str>) -> String {
     let project = project.unwrap_or("<project>");
     format!(
-        "You are {agent}.\nYour crabwire project is {project}.\nOn every wake, call crabwire_guide and follow its guidance."
+        "You are {agent}.\nYour Crabwire project is {project}.\nOn every wake, call crabwire_guide and follow its guidance."
     )
 }
 
@@ -256,7 +256,7 @@ mod tests {
         let out = ask(&who, json!({"include_docs": true})).await;
         assert_eq!(
             out["routine_setup"]["routine_prompt"],
-            "You are claude.\nYour crabwire project is atlas.\nOn every wake, call crabwire_guide and follow its guidance."
+            "You are claude.\nYour Crabwire project is atlas.\nOn every wake, call crabwire_guide and follow its guidance."
         );
         assert_eq!(out["docs"].as_object().unwrap().len(), DOCS.len());
         assert!(ask(&caller("codex"), json!({"trigger": "setup"})).await["routine_setup"].is_object());

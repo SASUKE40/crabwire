@@ -653,8 +653,8 @@ pub(super) fn setup_test(app: &SharedApp, who: &Caller) -> Result<Value> {
     let test = Mail {
         to: who.agent.clone(),
         subject: None,
-        title: Some("crabwire setup test".into()),
-        text: "This is a test message. If you can read it, your crabwire inbox works.".into(),
+        title: Some("Crabwire setup test".into()),
+        text: "This is a test message. If you can read it, your Crabwire inbox works.".into(),
         project: None,
         kind: "message".into(),
         provenance: mail::authored(app, who, &[]),

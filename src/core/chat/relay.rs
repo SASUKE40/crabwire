@@ -211,7 +211,7 @@ async fn publish(app: &SharedApp, transport: &dyn Transport, space: &super::Spac
         && !allowed(root)?
     {
         return Err(Error::rate_limited(format!(
-            "The loop guard stopped this post: the thread already has {} posts from crabwire in the last hour.",
+            "The loop guard stopped this post: the thread already has {} posts from Crabwire in the last hour.",
             space.bot_posts_per_hour
         )));
     }

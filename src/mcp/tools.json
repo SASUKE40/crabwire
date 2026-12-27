@@ -30,7 +30,7 @@
   {
     "name": "event_get",
     "title": "Get a delivered event",
-    "description": "Return the payload of a webhook that crabwire sent you, by the value of its webhook-id header.",
+    "description": "Return the payload of a webhook that Crabwire sent you, by the value of its webhook-id header.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
       "type": "object",
@@ -43,7 +43,7 @@
   {
     "name": "more_tools",
     "title": "Find and run other tools",
-    "description": "Everything crabwire can do beyond the tools in your list, for example webhooks, chat services, memory history and moves, file links, and paired computers. Without arguments it lists those tools; with `tool` it explains one; with `tool` and `arguments` it runs it. Use it also for a tool that a guide or a result names and you do not have.",
+    "description": "Everything Crabwire can do beyond the tools in your list, for example webhooks, chat services, memory history and moves, file links, and paired computers. Without arguments it lists those tools; with `tool` it explains one; with `tool` and `arguments` it runs it. Use it also for a tool that a guide or a result names and you do not have.",
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": false,
@@ -83,7 +83,7 @@
   },
   {
     "name": "crabwire_guide",
-    "title": "How to work with crabwire",
+    "title": "How to work with Crabwire",
     "description": "Return the working instructions for your role. Call it once at the start of a session or wake, and follow it.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
@@ -97,7 +97,7 @@
   {
     "name": "report_issue",
     "title": "Draft a bug report",
-    "description": "Prepare a bug report about crabwire for the owner to review. Nothing is published: you get a link that the owner opens and submits. Leave out secrets and private data; common ones are removed automatically.",
+    "description": "Prepare a bug report about Crabwire for the owner to review. Nothing is published: you get a link that the owner opens and submits. Leave out secrets and private data; common ones are removed automatically.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -108,7 +108,7 @@
         "steps": {"default": "", "type": "string", "description": "How to make it happen again."},
         "summary": {"default": "", "type": "string", "description": "Short context."},
         "notes": {"default": "", "type": "string", "description": "Anything else that helps."},
-        "notice": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "The crabwire notice this is about, if any."}
+        "notice": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "The Crabwire notice this is about, if any."}
       },
       "required": ["title", "what_happened", "expected"]
     }
@@ -757,7 +757,7 @@
   {
     "name": "cloud_session_register",
     "title": "Register a cloud session",
-    "description": "Tell crabwire which cloud coding session belongs to an agent, so that mail for the agent also starts or prompts that session. Registering again replaces the earlier one. Do the steps in `next` when there are any.",
+    "description": "Tell Crabwire which cloud coding session belongs to an agent, so that mail for the agent also starts or prompts that session. Registering again replaces the earlier one. Do the steps in `next` when there are any.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -766,7 +766,7 @@
         "session": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Id of the session, thread or issue to prompt."},
         "account": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Organisation, environment, workspace id or owner/repo, depending on the app."},
         "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Address of a self-hosted or automation endpoint; public HTTPS only."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Crabwire project slug."},
         "mention": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Agent or computer id that the app needs to address the right worker."},
         "workspace": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Workspace id, for paradev and bb."},
         "provider": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Coding agent that should run in a new session, for apps that offer several."},
@@ -993,7 +993,7 @@
       "properties": {
         "routine": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Routine name or trig_ id."},
         "claude_project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Title of the Claude Project you run in."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Crabwire project slug."}
       }
     }
   },
@@ -1005,8 +1005,8 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "scope": {"default": "delegated", "enum": ["delegated", "captain", "project"], "type": "string", "description": "delegated for threads started through crabwire, captain for one Captain's threads, project for a project's."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
+        "scope": {"default": "delegated", "enum": ["delegated", "captain", "project"], "type": "string", "description": "delegated for threads started through Crabwire, captain for one Captain's threads, project for a project's."},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Crabwire project slug."},
         "captain": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Captain id or name."},
         "limit": {"default": 10, "maximum": 30, "minimum": 1, "type": "integer", "description": "Most rows, 1 to 30."}
       }
@@ -1021,7 +1021,7 @@
       "type": "object",
       "properties": {
         "captain": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Captain id or name; the routed one when omitted."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Crabwire project slug."}
       }
     }
   },
@@ -1188,7 +1188,7 @@
   {
     "name": "slack_channels",
     "title": "List Slack channels",
-    "description": "Find channels in a workspace by name. Shows whether the account is a member and whether crabwire watches the channel.",
+    "description": "Find channels in a workspace by name. Shows whether the account is a member and whether Crabwire watches the channel.",
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
     "inputSchema": {
       "type": "object",
@@ -1256,7 +1256,7 @@
   {
     "name": "slack_watched",
     "title": "List watched channels",
-    "description": "List the channels crabwire watches in each workspace, and configured names that match no channel.",
+    "description": "List the channels Crabwire watches in each workspace, and configured names that match no channel.",
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
     "inputSchema": {
       "type": "object",

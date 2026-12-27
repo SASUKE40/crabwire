@@ -28,12 +28,12 @@ pub use probe::check_mcp;
 use probe::{Choices, Probe};
 use runner::{End, Event, Runner};
 
-const DISCONNECTED: &str = "This computer is disconnected from crabwire.";
+const DISCONNECTED: &str = "This computer is disconnected from Crabwire.";
 const PAIR_HINT: &str = "Pair it with `crabwire companion connect URL`.";
 const EVENT_QUEUE: usize = 64;
 
 #[derive(Debug, Parser)]
-#[command(name = "crabwire companion", about = "Connect this computer to crabwire")]
+#[command(name = "crabwire companion", about = "Connect this computer to Crabwire")]
 struct Cli {
     #[command(subcommand)]
     action: Action,
@@ -224,13 +224,13 @@ async fn serve(
         }
         Some(End::PairAgain) => {
             eprintln!(
-                "crabwire: the server does not accept what this computer offers now. Run `crabwire companion disconnect`, \
+                "Crabwire: the server does not accept what this computer offers now. Run `crabwire companion disconnect`, \
                  then pair again to add capabilities."
             );
             Ok(if background { 0 } else { 1 })
         }
         Some(End::Outdated) => {
-            eprintln!("crabwire: the server needs a newer companion. Update crabwire, then start it again.");
+            eprintln!("Crabwire: the server needs a newer companion. Update Crabwire, then start it again.");
             Ok(0)
         }
     }
@@ -239,7 +239,7 @@ async fn serve(
 /// Exit code 0 tells the service manager not to start the companion again.
 async fn background(dir: &Path) -> Result<i32> {
     let Some(pairing) = state::load(dir)? else {
-        eprintln!("crabwire: this computer is not paired. {PAIR_HINT}");
+        eprintln!("Crabwire: this computer is not paired. {PAIR_HINT}");
         return Ok(0);
     };
     if state::is_running(dir) {

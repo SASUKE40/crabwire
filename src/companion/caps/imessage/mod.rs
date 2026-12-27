@@ -86,7 +86,7 @@ fn normal_handle(raw: &str) -> Option<String> {
 }
 
 fn no_access() -> Error {
-    fail("Give crabwire Companion Full Disk Access in System Settings, under Privacy & Security, to read Messages.")
+    fail("Give Crabwire Companion Full Disk Access in System Settings, under Privacy & Security, to read Messages.")
 }
 
 struct Watch {
@@ -234,7 +234,7 @@ impl IMessage {
         match out.code {
             Some(0) => Ok(json!({"sent": true})),
             _ if out.stderr.trim_end().ends_with("(-1743)") => Err(fail(
-                "Allow crabwire Companion to control Messages in System Settings, under Privacy & Security, Automation.",
+                "Allow Crabwire Companion to control Messages in System Settings, under Privacy & Security, Automation.",
             )),
             _ => Err(failed()),
         }

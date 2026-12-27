@@ -116,7 +116,7 @@ impl From<Failure> for Error {
             Failure::Unknown => Self::new(502, "ambiguous", "Slack did not answer in time, so the result is unknown."),
             Failure::Unreachable => Self::upstream("Slack cannot be reached."),
             Failure::Forbidden => {
-                Self::forbidden("crabwire never joins a channel or invites anyone. Ask a person to do it.")
+                Self::forbidden("Crabwire never joins a channel or invites anyone. Ask a person to do it.")
             }
             other => Self::upstream(format!("Slack refused the call ({}).", other.code())),
         }

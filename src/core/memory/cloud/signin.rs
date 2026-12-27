@@ -117,7 +117,7 @@ pub async fn begin(
 async fn register(app: &SharedApp, redirect: &str) -> Result<Client> {
     let service = Service::Notion;
     let body = json!({
-        "client_name": "crabwire", "redirect_uris": [redirect], "grant_types": ["authorization_code", "refresh_token"],
+        "client_name": "Crabwire", "redirect_uris": [redirect], "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"], "token_endpoint_auth_method": "none",
     });
     let response = app.net.api.post(address(app, NOTION, "/register")).json(&body).send().await;

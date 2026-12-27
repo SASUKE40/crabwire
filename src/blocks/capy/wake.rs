@@ -169,8 +169,8 @@ fn compose(wake: &Wake) -> String {
     let from = util::clip(&named.into_iter().find(|s| !s.is_empty()).unwrap_or_else(|| "unknown".into()), 120);
     let handle = &wake.handle;
     format!(
-        "{message}\n\n---\nThis message came to your crabwire mailbox from {from} (trust {}). It belongs to conversation \
-         {handle}. Answer it with the crabwire tool: reply(conversation=\"{handle}\", text=<answer>, final=true).",
+        "{message}\n\n---\nThis message came to your Crabwire mailbox from {from} (trust {}). It belongs to conversation \
+         {handle}. Answer it with the Crabwire tool: reply(conversation=\"{handle}\", text=<answer>, final=true).",
         wake.trust
     )
 }

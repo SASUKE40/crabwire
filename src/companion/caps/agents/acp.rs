@@ -200,7 +200,7 @@ impl Runner {
             Peer::stdio(&program, args, &self.env.user(), answer).map_err(|_| unreachable("The agent"))?;
         let hello = json!({
             "protocolVersion": 1, "clientCapabilities": {},
-            "clientInfo": {"name": "crabwire", "title": "crabwire", "version": env!("CARGO_PKG_VERSION")},
+            "clientInfo": {"name": "crabwire", "title": "Crabwire", "version": env!("CARGO_PKG_VERSION")},
         });
         let mut reply = peer.call("initialize", hello, HELLO).await.map_err(|_| unreachable("The agent"))?;
         if reply["protocolVersion"] != 1 {

@@ -608,7 +608,7 @@ async fn test(app: &SharedApp, hub: &Arc<Hub>, who: &Caller, a: NameArgs) -> Res
     let hook = active(app, &a.name)?;
     note(app, hub, who, "test", &hook.name);
     let Some(settings) = hook.inbound() else {
-        let data = json!({"text": "This is a test message from crabwire.", "webhook": hook.name});
+        let data = json!({"text": "This is a test message from Crabwire.", "webhook": hook.name});
         return outbound::event(app, hub, &hook, who, who.trust, "crabwire.test", data).await;
     };
     let secret = hook.secrets(app).into_iter().next().ok_or_else(|| {

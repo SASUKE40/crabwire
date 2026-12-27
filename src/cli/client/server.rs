@@ -148,12 +148,12 @@ impl Server {
     }
 
     fn unreachable(&self) -> Error {
-        let text = format!("Cannot reach crabwire at {}. Check that it runs, --url and the owner key.", self.mcp);
+        let text = format!("Cannot reach Crabwire at {}. Check that it runs, --url and the owner key.", self.mcp);
         Error::upstream(text)
     }
 
     fn odd_answer(&self) -> Error {
-        Error::upstream(format!("{} does not answer like a crabwire server. Check --url.", self.mcp))
+        Error::upstream(format!("{} does not answer like a Crabwire server. Check --url.", self.mcp))
     }
 }
 

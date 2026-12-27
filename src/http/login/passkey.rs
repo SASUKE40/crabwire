@@ -153,7 +153,7 @@ pub async fn register_options(AppState(app): AppState<SharedApp>, owner: Owner, 
     let known: Vec<Value> = known.iter().map(|id| json!({"type": "public-key", "id": id})).collect();
     offer(&app, &client, &owner.label, |c| {
         json!({
-            "rp": {"id": c.rp_id, "name": "crabwire"},
+            "rp": {"id": c.rp_id, "name": "Crabwire"},
             "user": {"id": util::b64url(user), "name": "owner", "displayName": "Owner"},
             "challenge": c.value,
             "pubKeyCredParams": [{"type": "public-key", "alg": ES256}, {"type": "public-key", "alg": RS256}],

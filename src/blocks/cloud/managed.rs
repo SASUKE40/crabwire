@@ -30,8 +30,8 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_ANSWER: usize = 8 * SMALL;
 const MAX_PAGES: usize = 100;
 const TARGET: (&str, &str) = ("session", "cloud");
-const LAST_MESSAGE: &str = "Write your complete answer as your last message. crabwire passes on that message only.";
-const RESTARTED: &str = "crabwire restarted before it received the answer. Send another message to go on.";
+const LAST_MESSAGE: &str = "Write your complete answer as your last message. Crabwire passes on that message only.";
+const RESTARTED: &str = "Crabwire restarted before it received the answer. Send another message to go on.";
 /// Where a block keeps what the next turn needs, inside `Conversation::data`.
 const STATE: &str = "managed";
 
@@ -444,7 +444,7 @@ impl Turn {
 
 fn unsaved(e: Error) -> Reason {
     tracing::error!("cloud turn: {e}");
-    "crabwire could not save the state of this conversation.".into()
+    "Crabwire could not save the state of this conversation.".into()
 }
 
 /// Worth another look at the next poll.

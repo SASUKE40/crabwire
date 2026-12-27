@@ -10,7 +10,7 @@ use crate::{
 pub fn claude_routine_steps() -> Vec<String> {
     [
         "In Claude Code on the web, create a routine called crabwire for the Claude Project.",
-        "Give the routine the crabwire connector.",
+        "Give the routine the Crabwire connector.",
         "Use routine_prompt as its complete prompt.",
         "Add a trigger of the type API.",
         "Copy the address of the trigger, or its trig_ id, and pass it on to the agent that sets this up.",
@@ -26,7 +26,7 @@ fn grok_routine_steps(auth: Option<&str>) -> Vec<String> {
     let secret = if auth == Some("signature") { "signing secret" } else { "key" };
     [
         "In Grok, create a routine for the bot.",
-        "Give the routine the crabwire connector.",
+        "Give the routine the Crabwire connector.",
         "Use routine_prompt as its complete prompt.",
         "Add a custom webhook as its trigger.",
         &format!(
@@ -304,7 +304,7 @@ impl Setup<'_> {
         } else if saved.is_none() && url.is_none() {
             plan.next(
                 Step::you(
-                    "If your app can start you with a webhook, create one whose task is: \"Read my crabwire inbox and answer \
+                    "If your app can start you with a webhook, create one whose task is: \"Read my Crabwire inbox and answer \
                      what is there.\" Then call connect again with its address, and with its key if it has one.",
                 )
                 .again(self, json!({"webhook_url": "<address>", "webhook_secret": "<key>"})),

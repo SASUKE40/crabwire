@@ -17,7 +17,7 @@ pub struct Sample {
 
 pub fn build(hook: &Inbound, secret: &str, now_ms: i64) -> Result<Sample> {
     let id = util::new_id("", 24);
-    let text = "This is a test event from crabwire.";
+    let text = "This is a test event from Crabwire.";
     let body = match hook.verify {
         Scheme::Stripe => json!({"id": format!("evt_test_{id}"), "type": "crabwire.test", "data": {"text": text}}),
         Scheme::Linear => json!({

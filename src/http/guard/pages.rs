@@ -73,7 +73,7 @@ pub fn render(
         )
     });
     let script = script.unwrap_or_default();
-    let (title, brand) = (escape(title), escape(app.cfg.str("branding.display_name").unwrap_or("crabwire")));
+    let (title, brand) = (escape(title), escape(app.cfg.str("branding.display_name").unwrap_or("Crabwire")));
     let html = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\

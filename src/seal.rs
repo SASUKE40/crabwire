@@ -41,7 +41,7 @@ impl Sealer {
         };
         let key: [u8; 32] = raw.try_into().map_err(|_| {
             Error::internal(format!(
-                "{} is not a 32 byte key. Restore it from a backup; if crabwire never ran here before, delete it.",
+                "{} is not a 32 byte key. Restore it from a backup; if Crabwire never ran here before, delete it.",
                 path.display()
             ))
         })?;

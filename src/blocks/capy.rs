@@ -248,7 +248,7 @@ impl Block for Capy {
         }
         Ok(json!({
             "conversation": c.handle, "handle": c.handle, "thread_id": thread, "status": "cancelled",
-            "note": "crabwire no longer follows this work. The Capy thread itself keeps running.",
+            "note": "Crabwire no longer follows this work. The Capy thread itself keeps running.",
         }))
     }
 

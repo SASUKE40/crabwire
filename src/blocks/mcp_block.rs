@@ -49,7 +49,7 @@ impl Block for McpBlock {
         let mut out = json!({"online": true, "configured": true, "next_step": null, "problems": []});
         let mut steps = vec![];
         if !hosted_apps_reach(app) {
-            steps.push("Give crabwire a public HTTPS address so that hosted apps can connect.".to_string());
+            steps.push("Give Crabwire a public HTTPS address so that hosted apps can connect.".to_string());
         }
         match if owner { status::address_change(app) } else { Ok(None) } {
             Ok(Some(change)) => {

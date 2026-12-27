@@ -274,7 +274,7 @@ pub fn registrant(app: &SharedApp, by: &str) -> crate::Result<Value> {
         "" | "config" => Value::Null,
         "owner" => json!({"kind": "owner", "name": "Owner"}),
         _ if name.starts_with("admin:") => json!({"kind": "owner", "name": "Owner"}),
-        "crabwire" | "core" | "connect" | "console" => json!({"kind": "service", "name": "crabwire"}),
+        "crabwire" | "core" | "connect" | "console" => json!({"kind": "service", "name": "Crabwire"}),
         _ if agents::is_known(app, name)? => {
             // An agent with owner access acts for the owner.
             let on = |a: Value| a["owner_access"] == true && a["owner_access_applies"] == true;

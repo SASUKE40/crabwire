@@ -4,12 +4,20 @@ import { get, path, post, query } from "./api.js";
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { any, bool, list, maybe, shape, str } from "./shape.js";
-import { button, code, dialog, field, form, input, outside, select, toast } from "./ui.js";
+import { button, code, dialog, field, form, outside, select, toast } from "./ui.js";
 
 const DRAFT = shape({ id: any, notice: maybe(str), title: maybe(str) });
 const REPORT = shape({ repo_url: maybe(str), diagnostics: shape({ text: str }), drafts: list(DRAFT) });
 const MADE = shape({ url: str, trimmed: bool, diagnostics: any });
-const FIELDS = ["title", "summary", "what_happened", "expected", "steps", "notes"];
+/** What only the draft of an agent fills in. A person writes in one box. */
+const EXTRA = ["summary", "expected", "steps", "notes"];
+
+/** The first line, cut at a word. */
+const titleFrom = (text) => {
+  const line = text.trim().split("\n")[0];
+  return line.length <= 80 ? line : `${line.slice(0, 80).replace(/\s+\S*$/, "")}…`;
+};
+const where = () => `Page: /${location.pathname.split("/")[1]}`;
 
 const textOf = (diagnostics) => (typeof diagnostics === "string" ? diagnostics : diagnostics?.text ?? "");
 const close = (draft) => post(path`/api/issue-report/drafts/${draft.id}/close`).catch((error) => {
@@ -32,7 +40,8 @@ export async function openReport({ draft: wanted, notice } = {}) {
     // Opened by the click itself: a tab opened after the answer would be blocked.
     const tab = window.open("", "_blank");
     try {
-      const body = Object.fromEntries(FIELDS.map((name) => [name, values[name].trim()]));
+      const body = { title: draft?.title || titleFrom(values.what_happened), what_happened: values.what_happened.trim(), notes: where() };
+      for (const name of EXTRA) if (values[name]?.trim()) body[name] = values[name].trim();
       if (notice) body.notice = notice;
       if (draft) body.draft_id = draft.id;
       const made = await post("/api/issue-report/url", body, { shape: MADE });
@@ -63,14 +72,14 @@ export async function openReport({ draft: wanted, notice } = {}) {
       draft = null;
       redraw();
     };
-    const area = (name) => field(t(`report.${name}`), h("textarea", { name, rows: 2, maxlength: 4000, value: draft?.[name] ?? "" }));
+    const area = (name, props) => field(t(`report.${name}`), h("textarea", { name, dir: "auto", rows: 2, maxlength: 4000, value: draft?.[name] ?? "", ...props }));
     return [
       drafts.length > 0 && h("div", { class: "row" },
         select([["", t("report.blank")], ...drafts.map((d) => [String(d.id), d.title || d.notice || `#${d.id}`])], draft ? String(draft.id) : "", choose, { "aria-label": t("report.drafts") }),
         draft && button(t("report.dismiss"), dismiss, { kind: "quiet" })),
       h("div", { key: draft?.id ?? "blank" }, form([
-        field(t("report.title"), input("title", { autofocus: true, required: true, maxlength: 200, value: draft?.title ?? "", autocapitalize: "sentences" })),
-        ...FIELDS.slice(1).map(area),
+        area("what_happened", { class: "letter", autofocus: true, required: true }),
+        ...EXTRA.filter((name) => draft?.[name]).map((name) => area(name)),
         h("details", {}, h("summary", {}, t("report.diagnostics")), h("pre", {}, info.diagnostics.text)),
       ], t("report.open"), async (values) => {
         trimmed = await submit(values, done);

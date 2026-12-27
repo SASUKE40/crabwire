@@ -206,7 +206,7 @@ async fn reading_goes_on_where_it_stopped() {
     drop(mac);
     until("offline", || !block.connected()).await;
     let missing = &block.health(&app, false)["problems"];
-    assert_eq!(missing, &json!(["Start crabwire Companion with the iMessage capability on your Mac."]));
+    assert_eq!(missing, &json!(["Start Crabwire Companion with the iMessage capability on your Mac."]));
 }
 
 #[tokio::test]

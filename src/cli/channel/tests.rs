@@ -245,11 +245,11 @@ async fn replies_go_through_the_server_once() {
     }
     let error = json!({"content": [{"type": "text", "text": "closed for crabwire_secret"}], "isError": true});
     fake.answer(200, json!({"jsonrpc": "2.0", "id": 2, "result": error}));
-    assert_eq!(client.reply("h_1", "x").await, (false, "crabwire refused the reply. closed for [redacted]".into()));
+    assert_eq!(client.reply("h_1", "x").await, (false, "Crabwire refused the reply. closed for [redacted]".into()));
     fake.answer(502, json!({}));
     assert!(client.reply("h_1", "x").await.1.contains("did not confirm"));
     fake.answer(200, json!({"jsonrpc": "2.0", "id": 2, "result": {"content": []}}));
-    assert_eq!(client.reply("h_1", &"x".repeat(20_000)).await, (true, "Reply sent to crabwire.".into()));
+    assert_eq!(client.reply("h_1", &"x".repeat(20_000)).await, (true, "Reply sent to Crabwire.".into()));
     assert!(!client.reply("h_1", "again").await.0);
     let seen = fake.seen.lock().unwrap();
     let calls: Vec<_> = seen.iter().filter(|s| s.2["method"] == "tools/call").collect();

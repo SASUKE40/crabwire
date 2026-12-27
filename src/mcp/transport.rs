@@ -441,7 +441,7 @@ fn finish_modern(app: &SharedApp, method: &str, mut result: Value) -> Value {
 }
 
 fn server_info(app: &SharedApp) -> Value {
-    let title = app.cfg.str("branding.display_name").unwrap_or("crabwire");
+    let title = app.cfg.str("branding.display_name").unwrap_or("Crabwire");
     json!({"name": "crabwire", "title": title, "version": env!("CARGO_PKG_VERSION")})
 }
 

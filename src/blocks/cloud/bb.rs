@@ -85,7 +85,7 @@ pub(super) async fn pair(app: &SharedApp, url: &str, code: &str, agent: &str) ->
     let device = Device::new()?;
     let to = format!("{url}/api/v1/access/pairings/redeem");
     let proof = device.proof(&Method::POST, &to, None, util::now())?;
-    let body = json!({"kind": "device", "code": code, "label": format!("crabwire ({agent})")});
+    let body = json!({"kind": "device", "code": code, "label": format!("Crabwire ({agent})")});
     let request = app.net.public.post(&to).timeout(TIMEOUT).header("DPoP", proof).json(&body);
     let answer = call(request, code, SMALL).await.map_err(|e| match &e {
         Fail::Status { status: 429, .. } => Error::rate_limited("bb got too many wrong codes. Wait a few minutes."),

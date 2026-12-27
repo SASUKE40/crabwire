@@ -67,7 +67,7 @@ pub fn parse(text: &str, name: &str) -> Result<Value> {
     }
     let mut yaml: Yaml = serde_yaml_ng::from_str(text).map_err(bad)?;
     yaml.apply_merge().map_err(bad)?;
-    match to_json(yaml).ok_or_else(|| error(format!("{name} holds a key or number that crabwire cannot use.")))? {
+    match to_json(yaml).ok_or_else(|| error(format!("{name} holds a key or number that Crabwire cannot use.")))? {
         Value::Null => Ok(Value::Object(Map::new())),
         root @ Value::Object(_) => Ok(root),
         _ => Err(error(format!("{name} must be a mapping of keys to values."))),

@@ -100,7 +100,7 @@ fn tell(app: &SharedApp, agent: &str, waiting: &[&items::Item]) -> Result<()> {
     let body = json!({
         "subject": format!("crabwire: {} unread {noun}", handles.len()),
         "text": format!("{one} in your inbox. Read with inbox and answer with reply: {}", handles.join(", ")),
-        "from": {"kind": "system", "label": "crabwire", "trust": "system"},
+        "from": {"kind": "system", "label": "Crabwire", "trust": "system"},
         "trust": "system", "handles": handles,
     });
     let item = inbox::NewItem {

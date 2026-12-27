@@ -3,12 +3,12 @@
   "owner": {
     "name": "crabwire"
   },
-  "description": "crabwire for Claude Code",
+  "description": "Crabwire for Claude Code",
   "plugins": [
     {
       "name": "crabwire",
       "source": "./plugins/claude-code",
-      "description": "Receive crabwire messages in a running Claude Code session and answer them."
+      "description": "Receive Crabwire messages in a running Claude Code session and answer them."
     }
   ]
 }

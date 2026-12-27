@@ -378,7 +378,7 @@ impl Service {
             return Err(Error::new(
                 422,
                 "invalid_path",
-                "move crabwire to a folder whose path has no quote or percent sign",
+                "move Crabwire to a folder whose path has no quote or percent sign",
             ));
         }
         let quoted: Vec<String> = words.iter().map(|w| format!("\"{w}\"")).collect();
@@ -477,7 +477,7 @@ fn refuse_throwaway(program: &Path) -> Result<()> {
         return Err(Error::new(
             422,
             "temporary_install",
-            "this copy of crabwire is in a temporary folder; install it permanently first, then install the service",
+            "this copy of Crabwire is in a temporary folder; install it permanently first, then install the service",
         ));
     }
     Ok(())

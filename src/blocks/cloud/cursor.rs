@@ -515,7 +515,7 @@ impl Cloud {
                 self.later(app, run, None)?;
                 return Ok(false);
             }
-            None => "Cursor did not finish this run within 24 hours. crabwire stopped waiting for it.".into(),
+            None => "Cursor did not finish this run within 24 hours. Crabwire stopped waiting for it.".into(),
         };
         self.deliver(app, &to, &run.handle, &text, true).await?;
         set_state(app, run.seq, "done")?;
@@ -523,7 +523,7 @@ impl Cloud {
     }
 }
 
-const UNCONFIRMED: &str = "crabwire lost the connection while it passed this message to Cursor. Cursor may or may not \
+const UNCONFIRMED: &str = "Crabwire lost the connection while it passed this message to Cursor. Cursor may or may not \
                            have started on it, so it was not sent again.";
 
 fn result_of(answer: &Value) -> String {

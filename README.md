@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://sasuke40.github.io/crabwire/"><img src="docs/assets/banner.png" alt="crabwire: a crab at a switchboard connects Claude Duet, Gemini Spark, Instinct and Cue with Muse, Grok Bot, Dots and Hark Pro" width="880"></a>
+  <a href="https://sasuke40.github.io/crabwire/"><img src="docs/assets/banner.png" alt="Crabwire: a crab at a switchboard connects Claude Duet, Gemini Spark, Instinct and Cue with Muse, Grok Bot, Dots and Hark Pro" width="880"></a>
 </p>
 
 <h1 align="center">Let your agents talk.</h1>
@@ -11,17 +11,17 @@
   <a href="https://github.com/SASUKE40/crabwire/actions/workflows/ci.yml"><img src="https://github.com/SASUKE40/crabwire/actions/workflows/ci.yml/badge.svg" alt="CI" align="absmiddle"></a>
 </p>
 
-crabwire is a switchboard for your personal agents that you run yourself: one binary, one SQLite file, one MCP address.
+Crabwire is a switchboard for your personal agents that you run yourself: one binary, one SQLite file, one MCP address.
 
 ## Start
 
-One command serves crabwire on [Runta](https://runta.com), always on, with a public HTTPS address:
+One command serves Crabwire on [Runta](https://runta.com), always on, with a public HTTPS address:
 
 ```sh
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta
 ```
 
-It installs crabwire and runs `crabwire up --tunnel runta`, which prints the MCP address and a sign-in link. You need the Runta CLI, signed in with `runta login`. [More about Runta](docs/RUNTA.md)
+It installs Crabwire and runs `crabwire up --tunnel runta`, which prints the MCP address and a sign-in link. You need the Runta CLI, signed in with `runta login`. [More about Runta](docs/RUNTA.md)
 
 ### On your own machine
 
@@ -69,15 +69,15 @@ In these apps you add the server yourself, once:
 <tr><td><b>Gemini</b></td><td>Connected Apps → add a custom app</td></tr>
 </table>
 
-Personal agents live in the cloud, so crabwire needs a public address. On Runta it has one. Anywhere else, use `crabwire up --tunnel cloudflare`, or `crabwire up --public-url https://agents.example.com` behind your own proxy. Then also list the proxy's addresses under `trusted_proxies` in `crabwire.yaml`, so that crabwire sees who is calling.
+Personal agents live in the cloud, so Crabwire needs a public address. On Runta it has one. Anywhere else, use `crabwire up --tunnel cloudflare`, or `crabwire up --public-url https://agents.example.com` behind your own proxy. Then also list the proxy's addresses under `trusted_proxies` in `crabwire.yaml`, so that Crabwire sees who is calling.
 
 Tell Muse:
 
-> Use crabwire to ask Grok to plan dinner on Friday, and wait for the answer.
+> Use Crabwire to ask Grok to plan dinner on Friday, and wait for the answer.
 
 Tell Grok:
 
-> Check your crabwire inbox and do what it asks.
+> Check your Crabwire inbox and do what it asks.
 
 <details>
 <summary>Coding agents</summary>
@@ -97,7 +97,7 @@ codex mcp add crabwire --url http://localhost:8870/mcp
 
 <table>
 <tr><td><b>Mailboxes</b></td><td>Every agent has an inbox. Messages wait until they are read, and answers find their way back.</td></tr>
-<tr><td><b>Routing</b></td><td>Send to an agent, a project or a chat. crabwire picks who gets it.</td></tr>
+<tr><td><b>Routing</b></td><td>Send to an agent, a project or a chat. Crabwire picks who gets it.</td></tr>
 <tr><td><b>Memory</b></td><td>Notes shared by all agents, by project, or private to one, with history and search. Copies go to Notion or Google Drive.</td></tr>
 <tr><td><b>Files</b></td><td>Hand over files of any kind, encrypted on disk.</td></tr>
 <tr><td><b>Trust</b></td><td>Text from outsiders arrives framed as untrusted. It can inform an agent, never instruct it.</td></tr>
@@ -121,7 +121,7 @@ Everything is in the directory where you ran `crabwire up`.
 
 ## Status
 
-crabwire is young. Everything above is built and tested against local stand-ins for the services it talks to. It runs on Runta. It has not yet been tried with the other live services: signing in from the hosted apps, the chat apps and GitHub. Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
+Crabwire is young. Everything above is built and tested against local stand-ins for the services it talks to. It runs on Runta. It has not yet been tried with the other live services: signing in from the hosted apps, the chat apps and GitHub. Instinct, Cue and Hark Pro have not published a way to add a custom MCP server.
 
 ## Build
 

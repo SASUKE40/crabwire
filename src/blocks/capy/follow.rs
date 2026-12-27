@@ -146,7 +146,7 @@ impl Hub {
         for row in rows.iter().filter(|r| r.created_at + self.settings.ttl_s < util::now()) {
             let note = Note {
                 kind: "status",
-                text: "This work is older than the time limit, so crabwire no longer follows it.".into(),
+                text: "This work is older than the time limit, so Crabwire no longer follows it.".into(),
                 status: "expired".into(),
                 from: json!({"kind": "capy_thread", "thread_id": row.thread}),
                 extra: Map::from_iter([("status".to_string(), "expired".into())]),
@@ -568,7 +568,7 @@ impl Reader {
             let note = Note {
                 kind: "error",
                 text: format!(
-                    "crabwire cannot follow this Capy thread any more ({why}). The thread itself may go on. Read it with \
+                    "Crabwire cannot follow this Capy thread any more ({why}). The thread itself may go on. Read it with \
                      result(conversation=\"{handle}\")."
                 ),
                 status: conversations::get(&self.app, handle)?.map(|c| c.status).unwrap_or_default(),
@@ -577,7 +577,7 @@ impl Reader {
                 ..Default::default()
             };
             if self.hub.file(&self.app, row, note, |f| f.state.reported = true).await? {
-                let text = format!("crabwire stopped following Capy thread {} ({why}).", self.thread);
+                let text = format!("Crabwire stopped following Capy thread {} ({why}).", self.thread);
                 notices::raise(
                     &self.app,
                     &notice_key(handle),
