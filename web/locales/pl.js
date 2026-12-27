@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Nie ma takiej notatki", "note.title": "Tytuł", "note.body": "Tekst", "note.tags": "Tagi", "note.path": "Ścieżka", "note.move": "Przenieś",
   "note.promote": "Ustaw jako ogólną", "note.promote.ask": "Pokazywać tę notatkę wszystkim agentom?", "note.delete.ask": "Usunąć {name}?", "note.restore": "Przywróć",
   "note.restore.ask": "Przywrócić wersję {rev}?", "note.writer": "Zapisane przez", "note.author": "Utworzone przez", "note.source": "Źródło", "note.updated": "Zmieniono",
+  cloud: "Chmura", "cloud.busy": "Zapisywanie", "cloud.stop": "Odłącz", "cloud.stop.ask": "Odłączyć {name}?", "cloud.stop.text": "Zapisane notatki tam zostaną.", "cloud.signin": "Zaloguj się ponownie", "cloud.failed": "Nie wszystko zapisano", "cloud.refused": "Logowanie się nie udało. Spróbuj ponownie.", "cloud.api": "Włącz Drive API", "cloud.client": "Utwórz klienta web", "cloud.redirect": "Adres przekierowania", "cloud.id": "ID klienta", "cloud.secret": "Tajny klucz klienta",
   backup: "Kopia zapasowa", "backup.git": "Git", "backup.nogit": "Na serwerze nie ma programu Git.", "backup.auto": "Twórz automatycznie", "backup.success": "Ostatnia kopia",
   "backup.attempt": "Ostatnia próba", "backup.commit": "Commit", "backup.pending": "Bez kopii", "backup.credential": "Dane logowania", "backup.remote": "Repozytorium",
   "backup.branch": "Gałąź", "backup.author": "Autor", "backup.email": "E-mail", "backup.enter": "Podaj dane logowania", "backup.open": "Otwórz prywatną stronę",

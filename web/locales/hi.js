@@ -76,6 +76,7 @@ export default {
   "note.unknown": "ऐसा कोई नोट नहीं है", "note.title": "शीर्षक", "note.body": "टेक्स्ट", "note.tags": "टैग", "note.path": "पाथ", "note.move": "मूव करें",
   "note.promote": "सबको दिखाएं", "note.promote.ask": "यह नोट सभी एजेंट को दिखाएं?", "note.delete.ask": "{name} को मिटाएं?", "note.restore": "वापस लाएं",
   "note.restore.ask": "रिविज़न {rev} पर वापस जाएं?", "note.writer": "किसने लिखा", "note.author": "किसने बनाया", "note.source": "कहां से सिंक हुआ", "note.updated": "पिछला बदलाव",
+  cloud: "क्लाउड", "cloud.busy": "सहेजा जा रहा है", "cloud.stop": "डिस्कनेक्ट करें", "cloud.stop.ask": "{name} को डिस्कनेक्ट करें?", "cloud.stop.text": "सहेजे गए नोट वहीं रहेंगे।", "cloud.signin": "फिर से साइन इन करें", "cloud.failed": "सब कुछ सहेजा नहीं गया", "cloud.refused": "साइन इन नहीं हुआ। फिर कोशिश करें।", "cloud.api": "Drive API चालू करें", "cloud.client": "वेब क्लाइंट बनाएँ", "cloud.redirect": "रीडायरेक्ट पता", "cloud.id": "क्लाइंट ID", "cloud.secret": "क्लाइंट सीक्रेट",
   backup: "बैकअप", "backup.git": "Git", "backup.nogit": "सर्वर पर Git इंस्टॉल नहीं है।", "backup.auto": "अपने-आप बैकअप लें", "backup.success": "पिछला बैकअप",
   "backup.attempt": "पिछली कोशिश", "backup.commit": "कमिट", "backup.pending": "बैकअप बाकी", "backup.credential": "क्रेडेंशियल", "backup.remote": "रिपॉज़िटरी",
   "backup.branch": "ब्रांच", "backup.author": "लेखक", "backup.email": "ईमेल", "backup.enter": "क्रेडेंशियल डालें", "backup.open": "निजी पेज खोलें",

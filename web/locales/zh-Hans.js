@@ -76,6 +76,7 @@ export default {
   "note.unknown": "没有这条笔记", "note.title": "标题", "note.body": "正文", "note.tags": "标签", "note.path": "路径", "note.move": "移动",
   "note.promote": "设为通用", "note.promote.ask": "向所有智能体显示此笔记？", "note.delete.ask": "删除 {name}？", "note.restore": "恢复",
   "note.restore.ask": "恢复到版本 {rev}？", "note.writer": "撰写者", "note.author": "创建者", "note.source": "同步自", "note.updated": "修改时间",
+  cloud: "云端", "cloud.busy": "正在保存", "cloud.stop": "断开连接", "cloud.stop.ask": "断开 {name}？", "cloud.stop.text": "已保存的笔记会留在那里。", "cloud.signin": "请重新登录", "cloud.failed": "没有全部保存", "cloud.refused": "登录未成功，请重试。", "cloud.api": "启用 Drive API", "cloud.client": "创建 Web 客户端", "cloud.redirect": "重定向地址", "cloud.id": "客户端 ID", "cloud.secret": "客户端密钥",
   backup: "备份", "backup.git": "Git", "backup.nogit": "服务器上未安装 Git。", "backup.auto": "自动备份", "backup.success": "上次备份",
   "backup.attempt": "上次尝试", "backup.commit": "提交", "backup.pending": "未备份", "backup.credential": "凭据", "backup.remote": "仓库",
   "backup.branch": "分支", "backup.author": "作者", "backup.email": "邮箱", "backup.enter": "输入凭据", "backup.open": "打开私密页面",

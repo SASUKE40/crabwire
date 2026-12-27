@@ -76,6 +76,7 @@ export default {
   "note.unknown": "노트를 찾을 수 없어요", "note.title": "제목", "note.body": "본문", "note.tags": "태그", "note.path": "경로", "note.move": "이동",
   "note.promote": "공통으로 전환", "note.promote.ask": "이 노트를 모든 에이전트 공통으로 전환할까요?", "note.delete.ask": "{name} 노트를 삭제할까요?", "note.restore": "복원",
   "note.restore.ask": "버전 {rev} 상태로 복원할까요?", "note.writer": "수정자", "note.author": "작성자", "note.source": "동기화 원본", "note.updated": "수정일",
+  cloud: "클라우드", "cloud.busy": "저장 중", "cloud.stop": "연결 해제", "cloud.stop.ask": "{name} 연결을 해제할까요?", "cloud.stop.text": "저장된 메모는 그대로 남습니다.", "cloud.signin": "다시 로그인하세요", "cloud.failed": "일부가 저장되지 않았습니다", "cloud.refused": "로그인하지 못했습니다. 다시 시도하세요.", "cloud.api": "Drive API 켜기", "cloud.client": "웹 클라이언트 만들기", "cloud.redirect": "리디렉션 주소", "cloud.id": "클라이언트 ID", "cloud.secret": "클라이언트 보안 비밀번호",
   backup: "백업", "backup.git": "Git", "backup.nogit": "서버에 Git이 설치되어 있지 않아요.", "backup.auto": "자동 백업", "backup.success": "마지막 백업",
   "backup.attempt": "마지막 시도", "backup.commit": "커밋", "backup.pending": "백업 안 됨", "backup.credential": "인증 정보", "backup.remote": "저장소",
   "backup.branch": "브랜치", "backup.author": "작성자", "backup.email": "이메일", "backup.enter": "인증 정보 입력", "backup.open": "비공개 페이지 열기",

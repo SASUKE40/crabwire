@@ -76,6 +76,7 @@ export default {
   "note.unknown": "ไม่มีโน้ตนี้", "note.title": "หัวข้อ", "note.body": "เนื้อหา", "note.tags": "แท็ก", "note.path": "พาธ", "note.move": "ย้าย",
   "note.promote": "ตั้งเป็นโน้ตทั่วไป", "note.promote.ask": "ให้เอเจนต์ทุกตัวเห็นโน้ตนี้ไหม", "note.delete.ask": "ลบ {name} ไหม", "note.restore": "กู้คืน",
   "note.restore.ask": "กู้คืนเวอร์ชัน {rev} ไหม", "note.writer": "เขียนโดย", "note.author": "สร้างโดย", "note.source": "ซิงค์จาก", "note.updated": "แก้ไขเมื่อ",
+  cloud: "คลาวด์", "cloud.busy": "กำลังบันทึก", "cloud.stop": "ยกเลิกการเชื่อมต่อ", "cloud.stop.ask": "ยกเลิกการเชื่อมต่อ {name} ไหม", "cloud.stop.text": "โน้ตที่บันทึกไว้จะยังอยู่ที่นั่น", "cloud.signin": "ลงชื่อเข้าใช้อีกครั้ง", "cloud.failed": "บันทึกได้ไม่ครบ", "cloud.refused": "ลงชื่อเข้าใช้ไม่สำเร็จ ลองอีกครั้ง", "cloud.api": "เปิดใช้ Drive API", "cloud.client": "สร้างเว็บไคลเอ็นต์", "cloud.redirect": "ที่อยู่เปลี่ยนเส้นทาง", "cloud.id": "รหัสไคลเอ็นต์", "cloud.secret": "รหัสลับไคลเอ็นต์",
   backup: "สำรองข้อมูล", "backup.git": "Git", "backup.nogit": "เซิร์ฟเวอร์ยังไม่ได้ติดตั้ง Git", "backup.auto": "สำรองอัตโนมัติ", "backup.success": "สำรองล่าสุด",
   "backup.attempt": "ลองล่าสุด", "backup.commit": "คอมมิต", "backup.pending": "ยังไม่ได้สำรอง", "backup.credential": "ข้อมูลเข้าสู่ระบบ", "backup.remote": "ที่เก็บ Git",
   "backup.branch": "แบรนช์", "backup.author": "ผู้เขียน", "backup.email": "อีเมล", "backup.enter": "ใส่ข้อมูลเข้าสู่ระบบ", "backup.open": "เปิดหน้าส่วนตัว",

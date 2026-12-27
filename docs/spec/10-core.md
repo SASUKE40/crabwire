@@ -863,6 +863,13 @@ Handoff save on `send`/`reply`: only with a project and `save` not `off`. The bo
   `{"created":3,"updated":0,"unchanged":1,"conflict":1,"skipped":0,"problems":[{"id":"mem_…","action":"conflict","reason":"…"}]}`.
   Only the manifest is read. At most 50 MiB and 10,000 entries; paths must be safe and unique. Trust is capped at `agent`
   unless `trust_owner`; content marked as imported; sync fields dropped; `overwrite` is needed to replace.
+- Copies in Notion and Google Drive (crabwire's own addition, console only): one page or file per note under `crabwire`,
+  one page or folder per scope. One way: changes made there never come back. A copy follows a change after the same delay
+  as a Git backup, sends only what changed, and tries again after 1, 5, 15 and then every 60 minutes. A deleted note
+  becomes an emptied page in Notion and goes into the bin of Google Drive. Places thrown away there are made anew. Google
+  Drive also gets `crabwire-memory.zip`, a complete archive for `memory_import`. Notion is reached through its public MCP
+  server, where crabwire registers itself; Google Drive needs the owner's own OAuth client and gets only the scope
+  `drive.file`. Tokens are sealed like every stored credential.
 - `memory_backup_status()`: `{"enabled","remote","branch","author_name","author_email","last_success_at","last_attempt_at",
   "last_commit","last_error","pending_changes","next_retry_at","git_available","credential_saved","credential_claimed_at"}`.
 - `memory_backup_configure(remote, branch, author_name, author_email, enabled)`: status + `link`, `link_expires_at` (a

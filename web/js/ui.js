@@ -257,6 +257,7 @@ const WHOLE = {
   emdash: "emdash", fx: "fx", happy: "happy", herdr: "herdr", maestro: "maestro", "mcp-client": "mcp", omp: "omp", orca: "orca",
   orchestrator: "orchestrator", paradev: "paradev", paseo: "paseo", pi: "pi", rex: "rex", traycer: "traycer", slack: "slack",
   discord: "discord", telegram: "telegram", matrix: "matrix", lark: "lark", wechat: "wechat", imessage: "imessage", github: "github",
+  notion: "notion", drive: "drive",
 };
 /** Logos in `web/agents`, by how the name of an agent or app starts. The first match counts. */
 const LOGOS = [
@@ -292,7 +293,7 @@ export function avatar(name, url, kind = "agent", app = null) {
 
 const KINDS = {
   slack: "Slack", discord: "Discord", telegram: "Telegram", lark: "Lark", matrix: "Matrix", wechat: "WeChat",
-  imessage: "iMessage", github: "GitHub", webhook: "Webhooks", mcp: "MCP", http: "HTTP", "claude-routine": "Claude",
+  imessage: "iMessage", github: "GitHub", notion: "Notion", drive: "Google Drive", webhook: "Webhooks", mcp: "MCP", http: "HTTP", "claude-routine": "Claude",
   claude_routine: "Claude", grok_routine: "Grok", "grok-routine": "Grok",
 };
 export const PLATFORMS = ["slack", "discord", "telegram", "lark", "matrix", "wechat", "imessage", "github", "webhook"];

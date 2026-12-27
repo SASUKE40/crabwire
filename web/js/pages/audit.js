@@ -22,7 +22,7 @@ const TABS = {
   all: null,
   messages: "agent_send,send,delegate,fire,reply,post,react,request_write,listen_note,turn_cap,conversation_resume,cancel,webhook,chat_event,send_refused,send_key_fallback,owner_delivery",
   projects: "project_create,project_update,auto_link",
-  memory: "memory_write,memory_edit,memory_delete,memory_rename,memory_move,memory_restore,memory_promote,memory_sync,memory_import,memory_export,memory_level,memory_settings,memory_backup_configure,memory_backup_now,memory_backup_restore,memory_backup_failed,cross_read",
+  memory: "memory_write,memory_edit,memory_delete,memory_rename,memory_move,memory_restore,memory_promote,memory_sync,memory_import,memory_export,memory_level,memory_settings,memory_backup_configure,memory_backup_now,memory_backup_restore,memory_backup_failed,memory_cloud_connect,memory_cloud_disconnect,memory_cloud_failed,cross_read",
 };
 const NAMED = { projects: "nav.projects", memory: "nav.memory" };
 const STATE = { "": "on", ok: "on", refused: "fault", error: "fault", failed: "fault" };

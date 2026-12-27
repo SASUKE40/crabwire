@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Notiz nicht gefunden", "note.title": "Titel", "note.body": "Text", "note.tags": "Tags", "note.path": "Pfad", "note.move": "Verschieben",
   "note.promote": "Allgemein machen", "note.promote.ask": "Diese Notiz für alle Agenten allgemein machen?", "note.delete.ask": "{name} löschen?", "note.restore": "Wiederherstellen",
   "note.restore.ask": "Version {rev} wiederherstellen?", "note.writer": "Geschrieben von", "note.author": "Erstellt von", "note.source": "Synchronisiert von", "note.updated": "Geändert",
+  cloud: "Cloud", "cloud.busy": "Wird gespeichert", "cloud.stop": "Trennen", "cloud.stop.ask": "{name} trennen?", "cloud.stop.text": "Die gespeicherten Notizen bleiben dort.", "cloud.signin": "Neu anmelden", "cloud.failed": "Nicht alles wurde gespeichert", "cloud.refused": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.", "cloud.api": "Drive-API einschalten", "cloud.client": "Web-Client anlegen", "cloud.redirect": "Weiterleitungsadresse", "cloud.id": "Client-ID", "cloud.secret": "Client-Schlüssel",
   backup: "Backup", "backup.git": "Git", "backup.nogit": "Git ist auf dem Server nicht installiert.", "backup.auto": "Automatisch sichern", "backup.success": "Letztes Backup",
   "backup.attempt": "Letzter Versuch", "backup.commit": "Commit", "backup.pending": "Nicht gesichert", "backup.credential": "Zugangsdaten", "backup.remote": "Repository",
   "backup.branch": "Branch", "backup.author": "Autor", "backup.email": "E-Mail", "backup.enter": "Zugangsdaten eingeben", "backup.open": "Private Seite öffnen",

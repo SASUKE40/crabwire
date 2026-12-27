@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Catatan tidak ditemukan", "note.title": "Judul", "note.body": "Teks", "note.tags": "Tag", "note.path": "Lokasi", "note.move": "Pindahkan",
   "note.promote": "Jadikan umum", "note.promote.ask": "Tampilkan catatan ini ke semua agen?", "note.delete.ask": "Hapus {name}?", "note.restore": "Pulihkan",
   "note.restore.ask": "Pulihkan ke revisi {rev}?", "note.writer": "Ditulis oleh", "note.author": "Dibuat oleh", "note.source": "Disinkronkan dari", "note.updated": "Diubah",
+  cloud: "Cloud", "cloud.busy": "Menyimpan", "cloud.stop": "Putuskan", "cloud.stop.ask": "Putuskan {name}?", "cloud.stop.text": "Catatan yang tersimpan tetap ada di sana.", "cloud.signin": "Masuk lagi", "cloud.failed": "Tidak semuanya tersimpan", "cloud.refused": "Gagal masuk. Coba lagi.", "cloud.api": "Aktifkan Drive API", "cloud.client": "Buat klien web", "cloud.redirect": "Alamat pengalihan", "cloud.id": "ID klien", "cloud.secret": "Rahasia klien",
   backup: "Cadangan", "backup.git": "Git", "backup.nogit": "Git belum terpasang di server.", "backup.auto": "Cadangkan otomatis", "backup.success": "Cadangan terakhir",
   "backup.attempt": "Percobaan terakhir", "backup.commit": "Commit", "backup.pending": "Belum dicadangkan", "backup.credential": "Kredensial", "backup.remote": "Repositori",
   "backup.branch": "Branch", "backup.author": "Penulis", "backup.email": "Email", "backup.enter": "Masukkan kredensial", "backup.open": "Buka halaman pribadi",

@@ -102,7 +102,7 @@ fn manifest(app: &SharedApp, snapshot: &Snapshot, at: f64) -> Value {
 }
 
 /// JSON strings are valid YAML, so quoting never depends on the text.
-fn markdown(e: &Entry) -> String {
+pub(super) fn markdown(e: &Entry) -> String {
     format!(
         "---\nid: {}\nscope: {}\nnamespace: {}\nkey: {}\nsource: {}\nupdated: {}\ntags: {}\n---\n\n# {}\n\n{}\n",
         json!(e.id),
@@ -145,6 +145,13 @@ pub fn files(app: &SharedApp, snapshot: Snapshot, at: f64) -> BTreeMap<String, S
 /// File name and bytes of a complete archive, and the number of entries in it.
 pub fn export(app: &SharedApp, who: &Caller) -> Result<(String, Vec<u8>, usize)> {
     access::require_owner(who)?;
+    let (bytes, count) = pack(app)?;
+    done(app, who, "memory_export", format!("{count} entries"));
+    Ok((format!("{}.zip", Utc::now().format("%Y%m%d")), bytes, count))
+}
+
+/// Bytes of a complete archive, and the number of entries in it.
+pub(super) fn pack(app: &SharedApp) -> Result<(Vec<u8>, usize)> {
     let snapshot = snapshot(app)?;
     let count = snapshot.entries.len();
     let mut files = files(app, snapshot, util::now());
@@ -156,9 +163,7 @@ pub fn export(app: &SharedApp, who: &Caller) -> Result<(String, Vec<u8>, usize)>
         zip.start_file(path, options).map_err(failed)?;
         zip.write_all(text.as_bytes())?;
     }
-    let bytes = zip.finish().map_err(failed)?.into_inner();
-    done(app, who, "memory_export", format!("{count} entries"));
-    Ok((format!("{}.zip", Utc::now().format("%Y%m%d")), bytes, count))
+    Ok((zip.finish().map_err(failed)?.into_inner(), count))
 }
 
 fn refuse(why: impl std::fmt::Display) -> Error {

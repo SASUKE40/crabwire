@@ -77,6 +77,7 @@ export default {
   "note.unknown": "No such note", "note.title": "Title", "note.body": "Text", "note.tags": "Tags", "note.path": "Path", "note.move": "Move",
   "note.promote": "Make general", "note.promote.ask": "Show this note to every agent?", "note.delete.ask": "Delete {name}?", "note.restore": "Restore",
   "note.restore.ask": "Go back to revision {rev}?", "note.writer": "Written by", "note.author": "Created by", "note.source": "Synced from", "note.updated": "Changed",
+  cloud: "Cloud", "cloud.busy": "Saving", "cloud.stop": "Disconnect", "cloud.stop.ask": "Disconnect {name}?", "cloud.stop.text": "The saved notes stay there.", "cloud.signin": "Sign in again", "cloud.failed": "Not everything was saved", "cloud.refused": "The sign-in did not work. Try again.", "cloud.api": "Switch on the Drive API", "cloud.client": "Create a web client", "cloud.redirect": "Redirect address", "cloud.id": "Client ID", "cloud.secret": "Client secret",
   backup: "Backup", "backup.git": "Git", "backup.nogit": "Git is not installed on the server.", "backup.auto": "Back up by itself", "backup.success": "Last backup",
   "backup.attempt": "Last try", "backup.commit": "Commit", "backup.pending": "Not backed up", "backup.credential": "Credential", "backup.remote": "Repository",
   "backup.branch": "Branch", "backup.author": "Author", "backup.email": "Email", "backup.enter": "Enter credential", "backup.open": "Open the private page",

@@ -76,6 +76,7 @@ export default {
   "note.unknown": "沒有這則筆記", "note.title": "標題", "note.body": "內文", "note.tags": "標籤", "note.path": "路徑", "note.move": "移動",
   "note.promote": "設為通用", "note.promote.ask": "要讓所有代理人看到這則筆記嗎？", "note.delete.ask": "要刪除 {name} 嗎？", "note.restore": "還原",
   "note.restore.ask": "要還原到版本 {rev} 嗎？", "note.writer": "撰寫者", "note.author": "建立者", "note.source": "同步自", "note.updated": "修改時間",
+  cloud: "雲端", "cloud.busy": "正在儲存", "cloud.stop": "中斷連線", "cloud.stop.ask": "要中斷 {name} 嗎？", "cloud.stop.text": "已儲存的筆記會留在那裡。", "cloud.signin": "請重新登入", "cloud.failed": "沒有全部儲存", "cloud.refused": "登入未成功，請再試一次。", "cloud.api": "啟用 Drive API", "cloud.client": "建立網頁用戶端", "cloud.redirect": "重新導向地址", "cloud.id": "用戶端 ID", "cloud.secret": "用戶端密鑰",
   backup: "備份", "backup.git": "Git", "backup.nogit": "伺服器上未安裝 Git。", "backup.auto": "自動備份", "backup.success": "上次備份",
   "backup.attempt": "上次嘗試", "backup.commit": "提交", "backup.pending": "尚未備份", "backup.credential": "憑證", "backup.remote": "儲存庫",
   "backup.branch": "分支", "backup.author": "作者", "backup.email": "電子郵件", "backup.enter": "輸入憑證", "backup.open": "開啟私人頁面",

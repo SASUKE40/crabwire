@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Notitie niet gevonden", "note.title": "Titel", "note.body": "Tekst", "note.tags": "Tags", "note.path": "Pad", "note.move": "Verplaatsen",
   "note.promote": "Algemeen maken", "note.promote.ask": "Deze notitie algemeen maken voor alle agents?", "note.delete.ask": "{name} verwijderen?", "note.restore": "Terugzetten",
   "note.restore.ask": "Versie {rev} terugzetten?", "note.writer": "Geschreven door", "note.author": "Gemaakt door", "note.source": "Gesynchroniseerd vanaf", "note.updated": "Gewijzigd",
+  cloud: "Cloud", "cloud.busy": "Opslaan", "cloud.stop": "Verbreken", "cloud.stop.ask": "{name} verbreken?", "cloud.stop.text": "De opgeslagen notities blijven daar.", "cloud.signin": "Log opnieuw in", "cloud.failed": "Niet alles is opgeslagen", "cloud.refused": "Inloggen is niet gelukt. Probeer het opnieuw.", "cloud.api": "Zet de Drive-API aan", "cloud.client": "Maak een webclient", "cloud.redirect": "Omleidingsadres", "cloud.id": "Client-ID", "cloud.secret": "Clientgeheim",
   backup: "Back-up", "backup.git": "Git", "backup.nogit": "Git is niet geïnstalleerd op de server.", "backup.auto": "Automatisch back-ups maken", "backup.success": "Laatste back-up",
   "backup.attempt": "Laatste poging", "backup.commit": "Commit", "backup.pending": "Nog geen back-up", "backup.credential": "Inloggegevens", "backup.remote": "Repository",
   "backup.branch": "Branch", "backup.author": "Auteur", "backup.email": "E-mail", "backup.enter": "Inloggegevens invoeren", "backup.open": "Privépagina openen",

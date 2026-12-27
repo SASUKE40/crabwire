@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Такої нотатки немає", "note.title": "Заголовок", "note.body": "Текст", "note.tags": "Теги", "note.path": "Шлях", "note.move": "Перемістити",
   "note.promote": "Зробити загальною", "note.promote.ask": "Показувати цю нотатку всім агентам?", "note.delete.ask": "Видалити {name}?", "note.restore": "Відновити",
   "note.restore.ask": "Відновити версію {rev}?", "note.writer": "Хто записав", "note.author": "Хто створив", "note.source": "Джерело", "note.updated": "Змінено",
+  cloud: "Хмара", "cloud.busy": "Збереження", "cloud.stop": "Відключити", "cloud.stop.ask": "Відключити {name}?", "cloud.stop.text": "Збережені нотатки залишаться там.", "cloud.signin": "Увійдіть знову", "cloud.failed": "Збережено не все", "cloud.refused": "Не вдалося увійти. Спробуйте ще раз.", "cloud.api": "Увімкніть Drive API", "cloud.client": "Створіть вебклієнт", "cloud.redirect": "Адреса переспрямування", "cloud.id": "ID клієнта", "cloud.secret": "Секрет клієнта",
   backup: "Резервна копія", "backup.git": "Git", "backup.nogit": "На сервері не встановлено Git.", "backup.auto": "Копіювати автоматично", "backup.success": "Остання копія",
   "backup.attempt": "Остання спроба", "backup.commit": "Коміт", "backup.pending": "Не скопійовано", "backup.credential": "Облікові дані", "backup.remote": "Репозиторій",
   "backup.branch": "Гілка", "backup.author": "Автор", "backup.email": "Ел. пошта", "backup.enter": "Ввести облікові дані", "backup.open": "Відкрити приватну сторінку",

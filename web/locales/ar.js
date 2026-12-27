@@ -76,6 +76,7 @@ export default {
   "note.unknown": "هذه الملاحظة غير موجودة", "note.title": "العنوان", "note.body": "النص", "note.tags": "الوسوم", "note.path": "المسار", "note.move": "نقل",
   "note.promote": "إتاحة للجميع", "note.promote.ask": "هل تريد إتاحة هذه الملاحظة لكل الوكلاء؟", "note.delete.ask": "هل تريد حذف {name}؟", "note.restore": "استعادة",
   "note.restore.ask": "هل تريد العودة إلى النسخة {rev}؟", "note.writer": "كتبها", "note.author": "أنشأها", "note.source": "مصدر المزامنة", "note.updated": "آخر تعديل",
+  cloud: "السحابة", "cloud.busy": "جارٍ الحفظ", "cloud.stop": "قطع الاتصال", "cloud.stop.ask": "هل تريد قطع الاتصال بـ {name}؟", "cloud.stop.text": "ستبقى الملاحظات المحفوظة هناك.", "cloud.signin": "سجّل الدخول مجددًا", "cloud.failed": "لم يُحفظ كل شيء", "cloud.refused": "لم ينجح تسجيل الدخول. حاول مجددًا.", "cloud.api": "فعّل Drive API", "cloud.client": "أنشئ عميل ويب", "cloud.redirect": "عنوان إعادة التوجيه", "cloud.id": "معرّف العميل", "cloud.secret": "سر العميل",
   backup: "النسخ الاحتياطي", "backup.git": "Git", "backup.nogit": "Git غير مثبّت على الخادم.", "backup.auto": "نسخ احتياطي تلقائي", "backup.success": "آخر نسخة احتياطية",
   "backup.attempt": "آخر محاولة", "backup.commit": "الإيداع", "backup.pending": "بانتظار النسخ", "backup.credential": "بيانات الاعتماد", "backup.remote": "المستودع",
   "backup.branch": "الفرع", "backup.author": "المؤلف", "backup.email": "البريد الإلكتروني", "backup.enter": "إدخال بيانات الاعتماد", "backup.open": "فتح الصفحة الخاصة",

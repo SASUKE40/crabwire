@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Esa nota no existe", "note.title": "Título", "note.body": "Texto", "note.tags": "Etiquetas", "note.path": "Ubicación", "note.move": "Mover",
   "note.promote": "Hacer general", "note.promote.ask": "¿Hacer general esta nota y mostrarla a todos los agentes?", "note.delete.ask": "¿Eliminar {name}?", "note.restore": "Restaurar",
   "note.restore.ask": "¿Restaurar la versión {rev}?", "note.writer": "Escrita por", "note.author": "Creada por", "note.source": "Sincronizada desde", "note.updated": "Modificada",
+  cloud: "Nube", "cloud.busy": "Guardando", "cloud.stop": "Desconectar", "cloud.stop.ask": "¿Desconectar {name}?", "cloud.stop.text": "Las notas guardadas se quedan allí.", "cloud.signin": "Vuelve a iniciar sesión", "cloud.failed": "No se guardó todo", "cloud.refused": "No se pudo iniciar sesión. Inténtalo de nuevo.", "cloud.api": "Activa la API de Drive", "cloud.client": "Crea un cliente web", "cloud.redirect": "Dirección de redirección", "cloud.id": "ID de cliente", "cloud.secret": "Secreto de cliente",
   backup: "Copia de seguridad", "backup.git": "Git", "backup.nogit": "Git no está instalado en el servidor.", "backup.auto": "Copia automática", "backup.success": "Última copia",
   "backup.attempt": "Último intento", "backup.commit": "Commit", "backup.pending": "Sin copia", "backup.credential": "Credencial", "backup.remote": "Repositorio",
   "backup.branch": "Rama", "backup.author": "Autor", "backup.email": "Correo", "backup.enter": "Introducir credencial", "backup.open": "Abrir la página privada",

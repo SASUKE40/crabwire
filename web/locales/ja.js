@@ -76,6 +76,7 @@ export default {
   "note.unknown": "ノートが見つかりません", "note.title": "タイトル", "note.body": "本文", "note.tags": "タグ", "note.path": "パス", "note.move": "移動",
   "note.promote": "共通にする", "note.promote.ask": "このノートを全エージェント共通にしますか？", "note.delete.ask": "{name} を削除しますか？", "note.restore": "復元",
   "note.restore.ask": "バージョン {rev} を復元しますか？", "note.writer": "更新者", "note.author": "作成者", "note.source": "同期元", "note.updated": "更新日時",
+  cloud: "クラウド", "cloud.busy": "保存中", "cloud.stop": "接続を解除", "cloud.stop.ask": "{name} との接続を解除しますか？", "cloud.stop.text": "保存済みのノートはそのまま残ります。", "cloud.signin": "もう一度サインイン", "cloud.failed": "一部を保存できませんでした", "cloud.refused": "サインインできませんでした。もう一度お試しください。", "cloud.api": "Drive API を有効にする", "cloud.client": "ウェブ クライアントを作成", "cloud.redirect": "リダイレクト先アドレス", "cloud.id": "クライアント ID", "cloud.secret": "クライアント シークレット",
   backup: "バックアップ", "backup.git": "Git", "backup.nogit": "サーバーに Git がインストールされていません。", "backup.auto": "自動バックアップ", "backup.success": "前回のバックアップ",
   "backup.attempt": "前回の試行", "backup.commit": "コミット", "backup.pending": "未バックアップ", "backup.credential": "認証情報", "backup.remote": "リポジトリ",
   "backup.branch": "ブランチ", "backup.author": "作成者", "backup.email": "メールアドレス", "backup.enter": "認証情報を入力", "backup.open": "非公開ページを開く",

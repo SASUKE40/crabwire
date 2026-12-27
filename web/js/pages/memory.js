@@ -2,6 +2,7 @@
 
 import { changed, del, path, post, query } from "../api.js";
 import { backup } from "../backup.js";
+import { cloud } from "../cloud.js";
 import { crab } from "../crab.js";
 import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
@@ -157,7 +158,7 @@ function theList(page, scope, id) {
 
 export default (page) => {
   const state = { editing: null };
-  const saveCopies = backup(page);
+  const [saveCopies, saveAway] = [backup(page), cloud(page)];
   return () => {
     const { params } = page;
     const scope = params.get("scope") ?? "general";
@@ -165,7 +166,7 @@ export default (page) => {
     const saving = params.get("view") === "backup";
     const top = heading(t("nav.memory"), null,
       tabs(t("nav.memory"), [["/memory", t("notes"), !saving], ["/memory?view=backup", t("backup"), saving]]));
-    if (saving) return [top, saveCopies()];
+    if (saving) return [top, saveAway(), saveCopies()];
     return h("div", { class: `split ${id ? "open" : ""}` },
       h("section", { class: "side", "aria-label": t("notes") }, top, theList(page, scope, id)),
       h("section", { class: "content", key: id ?? "none", "aria-label": t("note") }, id ? theNote(page, state, id)

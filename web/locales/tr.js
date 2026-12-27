@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Böyle bir not yok", "note.title": "Başlık", "note.body": "Metin", "note.tags": "Etiketler", "note.path": "Yol", "note.move": "Taşı",
   "note.promote": "Genel yap", "note.promote.ask": "Bu not tüm ajanlara gösterilsin mi?", "note.delete.ask": "{name} silinsin mi?", "note.restore": "Geri yükle",
   "note.restore.ask": "{rev} numaralı sürüm geri yüklensin mi?", "note.writer": "Yazan", "note.author": "Oluşturan", "note.source": "Eşitleme kaynağı", "note.updated": "Son değişiklik",
+  cloud: "Bulut", "cloud.busy": "Kaydediliyor", "cloud.stop": "Bağlantıyı kes", "cloud.stop.ask": "{name} bağlantısı kesilsin mi?", "cloud.stop.text": "Kaydedilen notlar orada kalır.", "cloud.signin": "Yeniden oturum aç", "cloud.failed": "Her şey kaydedilemedi", "cloud.refused": "Oturum açılamadı. Yeniden dene.", "cloud.api": "Drive API’yi aç", "cloud.client": "Web istemcisi oluştur", "cloud.redirect": "Yönlendirme adresi", "cloud.id": "İstemci kimliği", "cloud.secret": "İstemci gizli anahtarı",
   backup: "Yedekleme", "backup.git": "Git", "backup.nogit": "Sunucuda Git yüklü değil.", "backup.auto": "Otomatik yedekle", "backup.success": "Son yedekleme",
   "backup.attempt": "Son deneme", "backup.commit": "Commit", "backup.pending": "Yedeklenmemiş", "backup.credential": "Kimlik bilgisi", "backup.remote": "Depo",
   "backup.branch": "Dal", "backup.author": "Yazar", "backup.email": "E-posta", "backup.enter": "Kimlik bilgisini gir", "backup.open": "Özel sayfayı aç",

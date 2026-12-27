@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Note introuvable", "note.title": "Titre", "note.body": "Texte", "note.tags": "Étiquettes", "note.path": "Chemin", "note.move": "Déplacer",
   "note.promote": "Rendre générale", "note.promote.ask": "Rendre cette note visible par tous les agents ?", "note.delete.ask": "Supprimer {name} ?", "note.restore": "Restaurer",
   "note.restore.ask": "Restaurer la version {rev} ?", "note.writer": "Écrite par", "note.author": "Créée par", "note.source": "Synchronisée depuis", "note.updated": "Modifiée",
+  cloud: "Cloud", "cloud.busy": "Enregistrement", "cloud.stop": "Déconnecter", "cloud.stop.ask": "Déconnecter {name} ?", "cloud.stop.text": "Les notes enregistrées y restent.", "cloud.signin": "Reconnectez-vous", "cloud.failed": "Tout n’a pas été enregistré", "cloud.refused": "La connexion a échoué. Réessayez.", "cloud.api": "Activer l’API Drive", "cloud.client": "Créer un client web", "cloud.redirect": "Adresse de redirection", "cloud.id": "ID client", "cloud.secret": "Secret client",
   backup: "Sauvegarde", "backup.git": "Git", "backup.nogit": "Git n’est pas installé sur le serveur.", "backup.auto": "Sauvegarde automatique", "backup.success": "Dernière sauvegarde",
   "backup.attempt": "Dernier essai", "backup.commit": "Commit", "backup.pending": "Non sauvegardé", "backup.credential": "Identifiants", "backup.remote": "Dépôt",
   "backup.branch": "Branche", "backup.author": "Auteur", "backup.email": "E-mail", "backup.enter": "Saisir les identifiants", "backup.open": "Ouvrir la page privée",

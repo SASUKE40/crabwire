@@ -76,6 +76,11 @@ pub fn get(app: &SharedApp, slug: &str) -> Result<Option<Value>> {
     app.store.with(|c| read(c, &slug))
 }
 
+/// The display name of a project.
+pub(super) fn name(app: &SharedApp, slug: &str) -> Option<String> {
+    get(app, slug).ok()??["name"].as_str().map(str::to_string)
+}
+
 pub(super) fn exists(c: &Connection, slug: &str) -> Result<bool> {
     Ok(read(c, slug)?.is_some())
 }

@@ -1,21 +1,21 @@
-//! Console API: memory with its archive and Git backup (docs/spec/21-console-api.md section 8).
+//! Console API: memory with its archive and its copies elsewhere (docs/spec/21-console-api.md section 8).
 
 use super::system::kit::{Answer, Body, Failure, Params, bytes, essence};
 use crate::{
     Error,
     app::SharedApp,
-    core::memory::{self, ConsoleQuery, EntryRef},
-    http::login::Owner,
+    core::memory::{self, ConsoleQuery, EntryRef, cloud},
+    http::login::{Client, Owner},
 };
 use axum::{
     Json, Router,
     extract::{FromRequest, Multipart, Path, Request, State},
     http::header,
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::{delete, get, post},
 };
 use serde::{Deserialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const MAX_QUERY: usize = 500;
 
@@ -28,6 +28,11 @@ pub fn routes() -> Router<SharedApp> {
         .route("/api/memory/backup", get(backup).post(configure_backup))
         .route("/api/memory/backup/now", post(back_up))
         .route("/api/memory/backup/restore", post(restore_backup))
+        .route("/api/memory/cloud", get(cloud))
+        .route("/api/memory/cloud/callback", get(cloud_callback))
+        .route("/api/memory/cloud/{service}/connect", post(cloud_connect))
+        .route("/api/memory/cloud/{service}/copy", post(cloud_copy))
+        .route("/api/memory/cloud/{service}/disconnect", post(cloud_disconnect))
         .route("/api/memory/{id}", delete(remove))
         .route("/api/memory/{id}/{verb}", post(change))
 }
@@ -225,6 +230,64 @@ async fn restore_backup(State(app): State<SharedApp>, owner: Owner, req: Request
     let RestoreFrom { ref_, trust_owner, overwrite } = from;
     let args = memory::RestoreArgs { ref_, trust_owner, overwrite };
     memory::backup_restore(&app, &owner.caller(), args).await.map(Json).map_err(Failure::sentence)
+}
+
+// ---- Copies in Notion and Google Drive ----
+
+async fn cloud(State(app): State<SharedApp>, owner: Owner, at: Client) -> Answer {
+    cloud::status(&app, &owner.caller(), at.base.as_deref()).map(Json).map_err(Failure::sentence)
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct CloudClient {
+    client_id: String,
+    client_secret: String,
+}
+
+async fn cloud_connect(
+    State(app): State<SharedApp>,
+    owner: Owner,
+    at: Client,
+    Path(service): Path<String>,
+    Body(given): Body<CloudClient>,
+) -> Answer {
+    let service = cloud::Service::parse(&service).map_err(Failure::sentence)?;
+    let base = at.base.ok_or_else(|| Failure::new(400, "This server has no public address yet."))?;
+    let CloudClient { client_id, client_secret } = given;
+    let trim = |s: String| s.trim().to_string();
+    let client = (!client_id.trim().is_empty())
+        .then(|| cloud::Client { id: trim(client_id), secret: Some(trim(client_secret)) });
+    let url = cloud::begin(&app, &owner.caller(), service, &base, client).await.map_err(Failure::sentence)?;
+    Ok(Json(json!({"url": url})))
+}
+
+/// Notion and Google send the owner's browser here.
+async fn cloud_callback(State(app): State<SharedApp>, owner: Owner, q: Params) -> Response {
+    let text = |name: &str| q.text(name).unwrap_or_default();
+    let code = Some(text("code")).filter(|code| !code.is_empty());
+    let done = cloud::finish(&app, &owner.caller(), text("state"), code).await;
+    let result = match done {
+        Ok(service) => service.id(),
+        Err(e) => {
+            tracing::warn!("memory copy sign-in: {}", e.message);
+            "refused"
+        }
+    };
+    let headers = [(header::CACHE_CONTROL, "no-store"), (header::REFERRER_POLICY, "no-referrer")];
+    (headers, Redirect::to(&format!("/memory?view=backup&cloud={result}"))).into_response()
+}
+
+async fn cloud_copy(State(app): State<SharedApp>, owner: Owner, Path(service): Path<String>) -> Answer {
+    let service = cloud::Service::parse(&service).map_err(Failure::sentence)?;
+    cloud::copy_now(&app, &owner.caller(), service).map_err(Failure::sentence)?;
+    Ok(Json(json!({"started": true})))
+}
+
+async fn cloud_disconnect(State(app): State<SharedApp>, owner: Owner, Path(service): Path<String>) -> Answer {
+    let service = cloud::Service::parse(&service).map_err(Failure::sentence)?;
+    cloud::disconnect(&app, &owner.caller(), service).map_err(Failure::sentence)?;
+    Ok(Json(json!({"connected": false})))
 }
 
 #[cfg(test)]

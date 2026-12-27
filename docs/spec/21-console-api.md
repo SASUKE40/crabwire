@@ -457,6 +457,11 @@ Errors: `invalid_request`; 404 `memory_not_found`; 400 `memory_not_changed`; 404
 | `POST /memory/backup` | any of `remote, branch, author_name, author_email, enabled, credential, claim` → status; with `claim: true` also `link` and `link_expires_at` for entering the credential |
 | `POST /memory/backup/now` | status |
 | `POST /memory/backup/restore` | optional body `{ref?, trust_owner?, overwrite?}` → import counts |
+| `GET /memory/cloud` | `{services:[{service, connected, ready, busy, url, notes, last_success_at, last_error}], redirect_uri}`; `service` is `notion` or `drive`; `ready` is false while Google Drive has no client yet |
+| `POST /memory/cloud/{service}/connect` | `{client_id?, client_secret?}` (for Google Drive, kept after the first time) → `{url}` where the owner signs in |
+| `GET /memory/cloud/callback` | the service sends the browser here; goes on to `/memory?view=backup&cloud=<service>` or `&cloud=refused` |
+| `POST /memory/cloud/{service}/copy` | `{started:true}`; the copy goes on after the answer |
+| `POST /memory/cloud/{service}/disconnect` | `{connected:false}`; forgets the sign-in, the copies stay |
 
 `remote` is returned without credentials. Failures of these endpoints put a readable sentence in `error`. Without `trust_owner`, no imported entry gets owner trust.
 

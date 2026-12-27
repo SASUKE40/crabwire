@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Такой заметки нет", "note.title": "Заголовок", "note.body": "Текст", "note.tags": "Теги", "note.path": "Путь", "note.move": "Переместить",
   "note.promote": "Сделать общей", "note.promote.ask": "Показывать эту заметку всем агентам?", "note.delete.ask": "Удалить {name}?", "note.restore": "Восстановить",
   "note.restore.ask": "Восстановить версию {rev}?", "note.writer": "Кто записал", "note.author": "Кто создал", "note.source": "Источник", "note.updated": "Изменена",
+  cloud: "Облако", "cloud.busy": "Сохранение", "cloud.stop": "Отключить", "cloud.stop.ask": "Отключить {name}?", "cloud.stop.text": "Сохранённые заметки останутся там.", "cloud.signin": "Войдите снова", "cloud.failed": "Сохранилось не всё", "cloud.refused": "Не удалось войти. Попробуйте ещё раз.", "cloud.api": "Включите Drive API", "cloud.client": "Создайте веб-клиент", "cloud.redirect": "Адрес перенаправления", "cloud.id": "ID клиента", "cloud.secret": "Секрет клиента",
   backup: "Резервная копия", "backup.git": "Git", "backup.nogit": "На сервере не установлен Git.", "backup.auto": "Копировать автоматически", "backup.success": "Последняя копия",
   "backup.attempt": "Последняя попытка", "backup.commit": "Коммит", "backup.pending": "Не скопировано", "backup.credential": "Учётные данные", "backup.remote": "Репозиторий",
   "backup.branch": "Ветка", "backup.author": "Автор", "backup.email": "Эл. почта", "backup.enter": "Ввести учётные данные", "backup.open": "Открыть личную страницу",

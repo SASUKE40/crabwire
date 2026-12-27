@@ -76,6 +76,7 @@ export default {
   "note.unknown": "Không có ghi chú này", "note.title": "Tiêu đề", "note.body": "Nội dung", "note.tags": "Thẻ", "note.path": "Đường dẫn", "note.move": "Di chuyển",
   "note.promote": "Đặt làm ghi chú chung", "note.promote.ask": "Cho mọi agent xem ghi chú này?", "note.delete.ask": "Xóa {name}?", "note.restore": "Khôi phục",
   "note.restore.ask": "Khôi phục phiên bản {rev}?", "note.writer": "Người viết", "note.author": "Người tạo", "note.source": "Đồng bộ từ", "note.updated": "Đã sửa",
+  cloud: "Đám mây", "cloud.busy": "Đang lưu", "cloud.stop": "Ngắt kết nối", "cloud.stop.ask": "Ngắt kết nối {name}?", "cloud.stop.text": "Các ghi chú đã lưu vẫn ở đó.", "cloud.signin": "Đăng nhập lại", "cloud.failed": "Chưa lưu được hết", "cloud.refused": "Không đăng nhập được. Hãy thử lại.", "cloud.api": "Bật Drive API", "cloud.client": "Tạo ứng dụng web", "cloud.redirect": "Địa chỉ chuyển hướng", "cloud.id": "Client ID", "cloud.secret": "Client secret",
   backup: "Sao lưu", "backup.git": "Git", "backup.nogit": "Máy chủ chưa cài Git.", "backup.auto": "Tự động sao lưu", "backup.success": "Lần sao lưu cuối",
   "backup.attempt": "Lần thử cuối", "backup.commit": "Commit", "backup.pending": "Chưa sao lưu", "backup.credential": "Thông tin đăng nhập", "backup.remote": "Kho lưu trữ",
   "backup.branch": "Nhánh", "backup.author": "Tác giả", "backup.email": "Email", "backup.enter": "Nhập thông tin đăng nhập", "backup.open": "Mở trang riêng",

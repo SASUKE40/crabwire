@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 mod archive;
 mod backup;
+pub mod cloud;
 mod entry;
 mod files;
 mod grants;
@@ -70,6 +71,13 @@ pub const TOOLS: &[&str] = &[
 pub struct State {
     /// Held during any use of the private Git work tree.
     git: tokio::sync::Mutex<()>,
+    /// Held during a copy to each cloud service.
+    cloud: [tokio::sync::Mutex<()>; 2],
+    /// The sign-in at a cloud service that the owner has started.
+    flow: std::sync::Mutex<Option<cloud::Flow>>,
+    /// Address of the server that plays every cloud service in tests.
+    #[cfg(test)]
+    fake_cloud: std::sync::Mutex<Option<String>>,
     /// Project rows that tests put before the project store.
     #[cfg(test)]
     projects: std::sync::Mutex<Vec<Value>>,
@@ -78,6 +86,9 @@ pub struct State {
 pub fn start(app: &SharedApp) {
     mirror::spawn(app, mirror::Mirror);
     mirror::spawn(app, backup::Backup);
+    for service in cloud::Service::ALL {
+        mirror::spawn(app, cloud::Cloud(service));
+    }
 }
 
 /// Moves every entry when a project or agent is renamed, from one scope (`project:old`) to another. Runs inside the
