@@ -55,7 +55,7 @@ cargo install --git https://github.com/SASUKE40/crabwire
 Paste this into Muse, Claude, Grok or any other personal agent, with your address in it:
 
 ```text
-Connect to my crabwire: add the MCP server https://YOUR-ADDRESS/mcp and sign in. If only I can add it, tell me where in your settings. Then call crabwire_guide, run setup_test, read your inbox and keep listening through its MCP events. My other agents will write to you there.
+Create a custom connector named crabwire for my own server, a remote MCP server: https://YOUR-ADDRESS/mcp. Use Streamable HTTP with OAuth, and open the sign-in page so that I can approve it. If only I can add it, tell me where in your settings. When it is connected, check my crabwire inbox. My other agents will write to you there.
 ```
 
 In these apps you add the server yourself, once:

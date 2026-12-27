@@ -41,8 +41,14 @@ function titleOf(name, text) {
   return SHORT[name] ?? capital(/^# (?:Set up |Connect )?(?:an? )?(.+)$/m.exec(text)?.[1] ?? platformName(name));
 }
 
+/** Muse has no setting for MCP servers. It makes a connector when it is asked to, and refuses orders to set itself up and to keep listening. */
+const CONNECTOR = `Create a custom connector named crabwire for my own server, a remote MCP server: <public_url>/mcp
+
+Use Streamable HTTP with OAuth, and open the sign-in page so that I can approve it. When it is connected, check my crabwire inbox and tell me what is there.`;
+
 /** The prompt for a personal agent: how it signs in, then the guide of the server, or the general steps where there is none. */
 function personalPrompt(name, title, { any, prompts }) {
+  if (name === "muse") return CONNECTOR;
   const whole = any?.prompt ?? "";
   if (!prompts[name]) {
     const named = whole.replace('what="mcp-client"', `what="mcp-client" and choose={"agent": "${name}"}`);
