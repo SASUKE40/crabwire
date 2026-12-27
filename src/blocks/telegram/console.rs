@@ -93,7 +93,7 @@ fn details(block: &Telegram, app: &SharedApp) -> Result<Value> {
         let suffix = if status::has_env_token(block, app) { "Env" } else { "" };
         out["receiver_issue"] = issue.into();
         out["receiver_issue_key"] = format!("connections.telegram.receiverConflict{suffix}").into();
-        out["receiver_issue_args"] = json!({"tool": block.tool("provision")});
+        out["receiver_issue_args"] = json!({"tool": "connect"});
     }
     Ok(out)
 }

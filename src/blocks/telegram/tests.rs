@@ -264,8 +264,9 @@ async fn nothing_connects_without_a_token_or_when_told_not_to() {
     b.start().await;
     let status = b.status().await;
     let missing = status["missing"].as_array().unwrap();
-    assert_eq!(missing[0], "no bot token: open the link from telegram_provision");
-    let owner = "set blocks.telegram.spaces.default.owner_ids (DM the bot and look up your id in telegram_status)";
+    assert_eq!(missing[0], "no bot token: open the link from connect(what=\"telegram\")");
+    let owner =
+        "set blocks.telegram.spaces.default.owner_ids (DM the bot and look up your id with connect(what=\"telegram\"))";
     assert_eq!(missing[1], owner);
     let off = bench(home(json!({"connect": false}))).await;
     off.start().await;
@@ -338,7 +339,8 @@ async fn three_conflicts_stop_polling_until_there_is_a_new_token() {
     assert_eq!(b.api.of("getUpdates").len(), 5);
     assert_eq!(b.audits("receiver_conflict"), [("refused".to_string(), "polling".to_string())]);
     let status = b.status().await;
-    let text = format!("{} Open a new token link from telegram_provision and save the new token.", status::IN_USE);
+    let text =
+        format!("{} Open a new token link from connect(what=\"telegram\") and save the new token.", status::IN_USE);
     assert_eq!((&status["state"], &status["missing"]), (&json!("in_use_elsewhere"), &json!([text])));
 
     // The same token after a restart.

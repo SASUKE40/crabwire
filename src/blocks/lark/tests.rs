@@ -391,12 +391,6 @@ async fn without_credentials_or_connection_nothing_is_accepted() {
     let b = bench(json!({})).await;
     claims::delete_secret(&b.app, "LARK_CREDENTIALS").unwrap();
     assert_eq!(b.signed(seal(&event("e", text("om_1", GROUP, "hi"))), 0).await, 503);
-    let out = b.tool("lark_provision", json!({})).await.unwrap();
-    assert_eq!(out["link"], "https://crabwire.example.com/connections/lark");
-    assert_eq!(out["setup"]["credentials_saved"], false);
-    let agent = Caller { owner: false, ..Caller::system("test") };
-    let refused = b.block.call_tool(&b.app, &agent, "lark_provision", json!({})).await.unwrap_err();
-    assert_eq!((refused.status, refused.message.as_str()), (403, "provisioning is the owner's"));
 }
 
 #[test]

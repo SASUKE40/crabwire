@@ -304,9 +304,9 @@ Body must be exactly `{"current":"1.2.3","target":"1.2.4","outcome":"updated"}`.
 
 ### 9.3 Revocation
 
-Three routes: `POST /companion/revoke` from the device (empty body, `{"ok":true}`), the `companion_revoke` tool, and `POST /api/companions/{id}/revoke` (owner session, CSRF and Origin; `{"ok": bool}`).
+Two routes: `POST /companion/revoke` from the device (empty body, `{"ok":true}`), and `POST /api/companions/{id}/revoke` (owner session, CSRF and Origin; `{"ok": bool}`).
 
-Effect, all at once: key dead, in-flight jobs fail "Companion disconnected.", stream gets `revoked` and closes, session ownership and webhook routes released, health notices cleared. The row stays for audit but is not listed. A second revoke returns `ok:false` from the tool and API; the device's own second call gets 401.
+Effect, all at once: key dead, in-flight jobs fail "Companion disconnected.", stream gets `revoked` and closes, session ownership and webhook routes released, health notices cleared. The row stays for audit but is not listed. A second revoke returns `ok:false` from the API; the device's own second call gets 401.
 
 ### 9.4 Owner list
 
@@ -406,10 +406,8 @@ Returns `{"granted": ["drop", "mcp"]}`, sorted. Unknown device, or any id that i
 
 Open-world annotation. Failures from section 8.1 are tool errors. For `drop.get`, the text content leaves out the file and points to `result.content_b64` in the structured content, which is `{name, content_b64}`.
 
-### `companion_revoke(companion: string)`
-Returns `{"ok": true}`, or `{"ok": false}` if it was already gone. Destructive, idempotent.
-
-`switchboard_status` for the owner also has a `companions` array (section 9.4 rows) and the grant hint among its next steps. A server with no devices shows no extra output.
+### Removing a device
+The owner removes a device in the dashboard, or the device removes itself.
 
 ## 13. Untrusted text framing
 
@@ -547,15 +545,9 @@ Accepted only from the same device and capability that was prompted, for the sam
 
 A reply through the MCP reply tool settles the same record, so the later device reply is a duplicate.
 
-## 18. Muse hook polling (peripheral)
+## 18. Muse hook polling
 
-For a Muse automation that can poll a URL but hold no secret header.
-
-`GET /hooks/muse/{token}/state`, token `cwh_` + 43 URL-safe characters, returns `{"pending":n,"cursor":n}` with `ETag: "<cursor>.<pending>"`; `If-None-Match` gives 304. Unknown token: 404 `{"error":"not_found"}`. Limits: 300 requests per 600 s per agent, 10 failures per 600 s per IP, then 429 `{"error":"slow_down"}` for further unknown tokens. Headers: no-store, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Tools `muse_hook_setup` and `muse_hook_revoke` manage it. Poll interval 5 to 30 s, default 5.
-
----
-
-# Part C. Cloud agent integrations
+The original has a polling link for Muse (`/hooks/muse/{token}/state`). This server leaves it out: Muse listens like every other agent.
 
 ## 19. Shared rules
 
@@ -687,7 +679,6 @@ Only threads the caller delegated here, or that belong to a routed Captain, proj
 - `capy_captain_digest(captain?, project?)`: `{captain_id, file, updated_at, markdown (max 60 000), crew_needs_you, crew_working (max 15)}`.
 - `capy_captains()`: `{captains: [{id, name, title, description (max 200), project_id, status, crew, needs_you, routed}]}`.
 
-Legacy aliases, present only when aliases are enabled: `capy_delegate(task, project?, title?, target?, repos?, files?, new_thread?, wait_s=0)`, `capy_wait(handle?, timeout_s, project?)`, `capy_inbox(since_cursor?, handle?, limit 1..100 = 50, project?)`, `capy_status(thread_id, messages=5, include_tools=false)`, `capy_reply(thread_id, text, delivery="steer")`, `capy_result(thread_id, tail=0)`, `capy_cancel(handle)`.
 
 ### 20.9 Setup, mailbox wake, context
 

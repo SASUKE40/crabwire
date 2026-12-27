@@ -281,7 +281,6 @@ fn csrf_fields_belong_to_one_owner_session() {
 fn logs_hide_secret_paths() {
     assert_eq!(redact("/grant/abc"), "/grant/[redacted]");
     assert_eq!(redact("/routines/claim/owner/abc"), "/routines/claim/[redacted]");
-    assert_eq!(redact("/hooks/muse/cwh_x/state"), "/hooks/muse/[redacted]");
     assert_eq!(redact("/hooks/wh_1/s3cret"), "/hooks/wh_1/[redacted]");
     assert_eq!(redact("/hooks/wh_1"), "/hooks/wh_1");
     assert_eq!(redact("/mcp"), "/mcp");

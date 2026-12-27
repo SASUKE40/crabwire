@@ -21,8 +21,6 @@ CREATE TABLE IF NOT EXISTS route_seeds (
 ) WITHOUT ROWID;
 ";
 
-pub const TOOLS: &[&str] = &["routes_list", "routes_set", "routes_remove", "routes_resolve"];
-
 /// Destination name of mailbox routes.
 const MAILBOX: &str = "agent";
 
@@ -406,7 +404,7 @@ struct SetArgs {
     note: String,
 }
 
-/// Stores a route. `args` are those of `routes_set`; `target` must be a full address.
+/// Stores a route. `target` must be a full address.
 pub fn set(app: &SharedApp, who: &Caller, args: Value) -> Result<Value> {
     let a: SetArgs = crate::types::args(args)?;
     let agent = agent_arg(a.agent)?;
@@ -438,28 +436,21 @@ pub fn list(app: &SharedApp) -> Result<Vec<Value>> {
     Ok(app.store.with(|c| select(c, "ORDER BY id", []))?.iter().map(Route::json).collect())
 }
 
-#[derive(Deserialize)]
-struct SlotArgs {
-    project: Option<String>,
-    agent: Option<String>,
-    block: Option<String>,
-}
-
-impl SlotArgs {
-    fn block(&self) -> Option<String> {
-        self.block.as_deref().map(|b| b.trim().to_lowercase()).filter(|b| !b.is_empty())
-    }
-}
-
-fn remove(app: &SharedApp, who: &Caller, a: SlotArgs) -> Result<Value> {
-    let block = a.block();
-    let agent = agent_arg(a.agent)?;
-    let project = a.project.map(|p| projects::normalise(&p)).filter(|p| !p.is_empty());
+/// Removes the route of exactly this slot; `block` tells several apart.
+pub fn remove(
+    app: &SharedApp,
+    who: &Caller,
+    agent: Option<&str>,
+    project: Option<&str>,
+    block: Option<&str>,
+) -> Result<Value> {
+    let agent = agent_arg(agent.map(str::to_string))?;
+    let project = project.map(projects::normalise).filter(|p| !p.is_empty());
     check_slot(who, agent.as_deref(), project.as_deref()).map_err(refuse(app, who, "routes_remove"))?;
     let mut found = slot(app, agent.as_deref(), project.as_deref())?;
-    found.retain(|r| block.as_ref().is_none_or(|b| *b == r.destination));
+    found.retain(|r| block.is_none_or(|b| b == r.destination));
     let route = match found.as_slice() {
-        [] => return Err(Error::not_found("No route is stored for exactly this agent and project. See routes_list.")),
+        [] => return Err(Error::not_found("No route is stored for exactly this agent and project.")),
         [one] => one,
         many => {
             let names: Vec<&str> = many.iter().map(|r| r.destination.as_str()).collect();
@@ -470,57 +461,6 @@ fn remove(app: &SharedApp, who: &Caller, a: SlotArgs) -> Result<Value> {
     app.store.with(|c| Ok(c.execute("DELETE FROM routes WHERE id=?1", [route.id])?))?;
     announce(app, who, "route_remove", route);
     Ok(json!({"removed": route.json()}))
-}
-
-/// Non-owners see the routes that can apply to them.
-fn list_for(app: &SharedApp, who: &Caller) -> Result<Vec<Value>> {
-    let rows = list(app)?;
-    if who.owner {
-        return Ok(rows);
-    }
-    let mut kept = vec![];
-    for r in rows {
-        let project = r["project"].as_str();
-        let own = r["agent"].as_str().is_none_or(|a| a == who.agent);
-        if own && who.in_scope(project) && !project.map_or(Ok(false), |p| projects::hidden(app, who, p))? {
-            kept.push(r);
-        }
-    }
-    Ok(kept)
-}
-
-fn resolve_tool(app: &SharedApp, who: &Caller, a: SlotArgs) -> Result<Value> {
-    let block = a.block();
-    if let Some(b) = block.as_deref().filter(|b| *b != MAILBOX) {
-        app.block(b)?;
-    }
-    let agent = agent_arg(a.agent)?.unwrap_or_else(|| who.agent.clone());
-    if !who.owner && agent != who.agent {
-        let e = Error::forbidden("You can resolve routes only for your own agent.");
-        return Err(refuse(app, who, "routes_resolve")(e));
-    }
-    let project = project_arg(app, who, a.project)?;
-    let found = resolve(app, Some(&agent), project.as_deref(), block.as_deref())?;
-    Ok(json!({"agent": agent, "project": project, "checked": found.checked, "route": found.route, "to": found.to}))
-}
-
-pub async fn call(app: &SharedApp, who: &Caller, tool: &str, mut args: Value) -> Result<ToolOutput> {
-    Ok(match tool {
-        "routes_list" => json!({"routes": list_for(app, who)?}),
-        "routes_set" => {
-            let given = args["target"].as_str().unwrap_or_default().to_string();
-            let address = targets::resolve(app, who, &given).await?;
-            if let targets::Address::Agent { project: Some(_), .. } = address {
-                return Err(Error::invalid("Name the mailbox as agent:<name> and give the project in `project`."));
-            }
-            args["target"] = address.text().into();
-            set(app, who, args)?
-        }
-        "routes_remove" => remove(app, who, crate::types::args(args)?)?,
-        "routes_resolve" => resolve_tool(app, who, crate::types::args(args)?)?,
-        _ => return Err(Error::not_found(format!("Unknown tool: {tool}"))),
-    }
-    .into())
 }
 
 #[cfg(test)]
@@ -538,33 +478,29 @@ mod tests {
         app
     }
 
-    async fn tool(app: &SharedApp, who: &Caller, name: &str, args: Value) -> Result<Value> {
-        call(app, who, name, args).await.map(|o| o.structured)
+    fn removed(app: &SharedApp, who: &Caller, slot: Value) -> Result<Value> {
+        remove(app, who, slot["agent"].as_str(), slot["project"].as_str(), slot["block"].as_str())
     }
 
-    #[tokio::test]
-    async fn a_route_has_the_documented_shape() {
+    #[test]
+    fn a_route_has_the_documented_shape() {
         let app = setup(Value::Null);
         let args = json!({
             "target": "alpha:captain:Cap_1", "project": "project:WEB", "note": " x ",
             "defaults": {"delivery": "steer", "repos": ["Acme/App", "acme/app"], "mode": null, "other": 1},
         });
-        let route = tool(&app, &owner(), "routes_set", args).await.unwrap();
+        let route = set(&app, &owner(), args).unwrap();
         let want = json!({
             "id": 1, "destination": "alpha", "agent": null, "project": "web", "level": "project",
             "target": {"captain": "Cap_1"}, "defaults": {"repos": ["acme/app"], "delivery": "steer"},
             "allow_override": false, "note": "x", "updated_at": route["updated_at"], "updated_by": "owner",
         });
         assert_eq!(route.to_string(), want.to_string());
-        assert_eq!(tool(&app, &owner(), "routes_list", json!({})).await.unwrap(), json!({"routes": [route]}));
+        assert_eq!(json!(list(&app).unwrap()), json!([route]));
 
-        let args = json!({"project": "web", "agent": "claude"});
-        let found = tool(&app, &owner(), "routes_resolve", args).await.unwrap();
-        let want = json!({
-            "agent": "claude", "project": "web", "checked": ["agent+project", "project"], "route": route,
-            "to": "alpha:captain:Cap_1",
-        });
-        assert_eq!(found.to_string(), want.to_string());
+        let found = resolve(&app, Some("claude"), Some("web"), None).unwrap();
+        assert_eq!((found.checked.join(","), json!(found.route)), ("agent+project,project".into(), route));
+        assert_eq!(found.to.unwrap(), "alpha:captain:Cap_1");
     }
 
     #[test]
@@ -592,14 +528,14 @@ mod tests {
         assert_eq!(to(None, None, Some("beta")), is("", "global"));
     }
 
-    #[tokio::test]
-    async fn config_seeds_a_slot_once() {
+    #[test]
+    fn config_seeds_a_slot_once() {
         let app = setup(json!([{"match": {"project": "web"}, "to": "agent:codex", "defaults": {"model": "m"}}]));
         seed(&app);
         let row = &list(&app).unwrap()[0];
         assert_eq!(row["target"], json!({"agent": "codex", "name": "agent:codex"}));
         assert_eq!((&row["defaults"], &row["updated_by"]), (&json!({}), &json!("config")));
-        tool(&app, &owner(), "routes_remove", json!({"project": "web"})).await.unwrap();
+        removed(&app, &owner(), json!({"project": "web"})).unwrap();
         seed(&app);
         assert!(list(&app).unwrap().is_empty());
 
@@ -614,65 +550,59 @@ mod tests {
         assert!(list(&missing_block).unwrap().is_empty());
     }
 
-    #[tokio::test]
-    async fn seeds_do_not_replace_a_stored_route() {
+    #[test]
+    fn seeds_do_not_replace_a_stored_route() {
         let app = setup(json!([{"to": "alpha:captain:from-file"}]));
         set(&app, &owner(), json!({"target": "alpha:captain:mine"})).unwrap();
         seed(&app);
         assert_eq!(resolve(&app, None, None, None).unwrap().to.unwrap(), "alpha:captain:mine");
     }
 
-    #[tokio::test]
-    async fn removal_needs_a_block_when_two_hold_the_slot() {
+    #[test]
+    fn removal_needs_a_block_when_two_hold_the_slot() {
         let app = setup(Value::Null);
         for target in ["alpha:captain:a", "beta:captain:b"] {
             set(&app, &owner(), json!({"target": target, "project": "web"})).unwrap();
         }
-        let remove = async |args| tool(&app, &owner(), "routes_remove", args).await;
-        assert_eq!(remove(json!({})).await.unwrap_err().code, "not_found");
-        let e = remove(json!({"project": "web"})).await.unwrap_err();
+        let remove = |slot| removed(&app, &owner(), slot);
+        assert_eq!(remove(json!({})).unwrap_err().code, "not_found");
+        let e = remove(json!({"project": "web"})).unwrap_err();
         assert!(e.code == "conflict" && e.message.contains("alpha, beta"));
-        let gone = remove(json!({"project": "web", "block": "beta"})).await.unwrap();
+        let gone = remove(json!({"project": "web", "block": "beta"})).unwrap();
         assert_eq!(gone["removed"]["target"], json!({"captain": "b"}));
-        remove(json!({"project": "web"})).await.unwrap();
+        remove(json!({"project": "web"})).unwrap();
         assert!(list(&app).unwrap().is_empty());
     }
 
-    #[tokio::test]
-    async fn others_change_only_their_own_routes() {
+    #[test]
+    fn others_change_only_their_own_routes() {
         let app = setup(Value::Null);
         let mut who = agent("claude");
-        let set = async |who: &Caller, args: Value| tool(&app, who, "routes_set", args).await;
+        let set = |who: &Caller, args: Value| super::set(&app, who, args);
         let target = "alpha:captain:a";
-        assert_eq!(set(&who, json!({"target": target})).await.unwrap_err().code, "forbidden");
-        assert_eq!(set(&who, json!({"target": target, "agent": "codex"})).await.unwrap_err().code, "forbidden");
-        let own = set(&who, json!({"target": target, "agent": "Claude"})).await.unwrap();
+        assert_eq!(set(&who, json!({"target": target})).unwrap_err().code, "forbidden");
+        assert_eq!(set(&who, json!({"target": target, "agent": "codex"})).unwrap_err().code, "forbidden");
+        let own = set(&who, json!({"target": target, "agent": "Claude"})).unwrap();
         assert_eq!(own["updated_by"], "key:claude");
-        let private = set(&who, json!({"target": target, "agent": "claude", "project": "secret"})).await.unwrap_err();
+        let private = set(&who, json!({"target": target, "agent": "claude", "project": "secret"})).unwrap_err();
         assert_eq!(
             private.message,
             projects::require(&app, "secret2").unwrap_err().message.replace("secret2", "secret")
         );
 
         who.limits.scopes = Some(vec!["general".into()]);
-        assert!(set(&who, json!({"target": target, "agent": "claude", "project": "web"})).await.is_err());
+        assert!(set(&who, json!({"target": target, "agent": "claude", "project": "web"})).is_err());
         who.limits.targets = Some(vec!["alpha:captain:other".into()]);
-        assert!(set(&who, json!({"target": target, "agent": "claude"})).await.is_err());
-        assert!(tool(&app, &who, "routes_remove", json!({"agent": "claude"})).await.is_err());
-
-        super::set(&app, &owner(), json!({"target": target, "agent": "codex"})).unwrap();
-        super::set(&app, &owner(), json!({"target": target, "project": "secret"})).unwrap();
-        let seen = tool(&app, &agent("claude"), "routes_list", json!({})).await.unwrap();
-        assert_eq!(seen["routes"].as_array().unwrap().len(), 1);
-        assert!(tool(&app, &agent("claude"), "routes_resolve", json!({"agent": "codex"})).await.is_err());
+        assert!(set(&who, json!({"target": target, "agent": "claude"})).is_err());
+        assert!(removed(&app, &who, json!({"agent": "claude"})).is_err());
     }
 
-    #[tokio::test]
-    async fn unusable_targets_are_refused() {
+    #[test]
+    fn unusable_targets_are_refused() {
         let app = setup(Value::Null);
         for target in ["owner", "project:web", "closed:captain:x", "alpha:robot:x", "agent:nobody-here", "agent:slack"]
         {
-            assert!(tool(&app, &owner(), "routes_set", json!({"target": target})).await.is_err(), "{target}");
+            assert!(set(&app, &owner(), json!({"target": target})).is_err(), "{target}");
         }
         let bad = json!({"target": "alpha:captain:a", "defaults": {"mode": "sometimes"}});
         assert_eq!(set(&app, &owner(), bad).unwrap_err().code, "invalid_request");

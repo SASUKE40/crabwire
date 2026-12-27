@@ -5,17 +5,15 @@ use super::{
     config::{Identity, is_ts},
     events,
     gate::{self, Action, Queue, Write},
-    lock,
     persona::Wish,
     workspace::Live,
 };
 use crate::{
     Error, Result,
     app::SharedApp,
-    core::{access, audit, chat, inbox, modes, targets},
+    core::{access, audit, chat, modes},
     text::neutralise,
     types::*,
-    util,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -30,8 +28,6 @@ pub const TOOLS: &[&str] = &[
     "slack_watched",
     "slack_events",
     "slack_personas",
-    "slack_targets",
-    "slack_wait",
     "slack_post",
     "slack_react",
     "slack_request_write",
@@ -40,7 +36,6 @@ pub const TOOLS: &[&str] = &[
 ];
 
 const CHANNELS_FOR_S: f64 = 60.0;
-const USAGE: &str = "In Slack, start a message to the bot with one of these slugs to choose who answers.";
 
 #[derive(Deserialize)]
 struct Channels {
@@ -183,11 +178,6 @@ impl Slack {
             "slack_watched" => self.watched(app, who, args["workspace"].as_str().unwrap_or_default()).await?,
             "slack_events" => self.events(app, who, crate::types::args(args)?)?,
             "slack_personas" => self.list_personas(app, who).await?,
-            "slack_targets" => self.list_targets(app, who, args["refresh"] == true).await?,
-            "slack_wait" => {
-                let wait = json!({"timeout_s": args["timeout_s"], "project": args["project"], "block": self.cfg.name});
-                return inbox::call(app, who, "wait", wait).await;
-            }
             "slack_post" => self.write(app, who, crate::types::args(args)?, Queue::Allowed).await?,
             "slack_request_write" => self.write(app, who, crate::types::args(args)?, Queue::Always).await?,
             "slack_react" => self.react(app, who, crate::types::args(args)?).await?,
@@ -389,38 +379,6 @@ impl Slack {
             access::saw_third_party(app, &who.agent);
         }
         Ok(rows.into())
-    }
-
-    async fn list_targets(&self, app: &SharedApp, who: &Caller, refresh: bool) -> Result<Value> {
-        let granted = self.granted_live(who, "")?;
-        if refresh {
-            self.refresh_targets(app).await;
-        }
-        let dir = chat::Directory::load(app, &self.cfg).await?.shown_to(app, who)?;
-        // An alias or default that leads to something hidden would give it away.
-        let shown = |target: &str| is_owner(who) || dir.lookup(target).is_some();
-        let rows: Vec<Value> = (dir.rows.iter())
-            .map(|t| {
-                json!({"slug": chat::slug_of(t), "kind": t.kind, "id": t.id, "name": chat::display(t),
-                       "persona": t.persona, "address": t.address, "project": t.project})
-            })
-            .collect();
-        let of = |f: &dyn Fn(&Live) -> Value| -> Map<String, Value> {
-            granted.iter().map(|live| (live.label().to_string(), f(live))).collect()
-        };
-        let default = |live: &Live| json!(live.ws.space.default_target.as_deref().filter(|t| shown(t)));
-        let mut aliases: Map<String, Value> = self.cfg.raw["target_aliases"].as_object().cloned().unwrap_or_default();
-        for row in targets::aliases(app)? {
-            let name = row["alias"].as_str().unwrap_or_default().to_string();
-            aliases.entry(name).or_insert_with(|| row["target"].clone());
-        }
-        aliases.retain(|_, target| shown(target.as_str().unwrap_or_default()));
-        let (at, error) = lock(&self.refreshed).clone();
-        Ok(json!({
-            "targets": rows, "defaults": of(&default), "aliases": aliases,
-            "refreshed_at": at.map(util::iso), "error": error, "refresh_health": self.refresh.json(),
-            "poll_health": of(&|live| live.poll.json()), "usage": USAGE,
-        }))
     }
 
     // ---- Writes ----

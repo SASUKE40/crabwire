@@ -1,4 +1,4 @@
-//! Write-only copy of the live entries as Markdown files, and the timer shared with the Git backup.
+//! Write-only copy of the live entries as Markdown files, and the timer shared with the copies in the cloud.
 
 use super::archive::readable_files;
 use crate::{Error, Result, app::App, app::SharedApp, bus::Event, util};
@@ -15,7 +15,7 @@ use tokio::{
     time::Instant,
 };
 
-/// Folders this program manages below a mirror or backup folder. Files elsewhere are left alone.
+/// Folders this program manages below the mirror folder. Files elsewhere are left alone.
 pub const MANAGED: [&str; 3] = ["general", "projects", "agents"];
 
 /// Where the mirror goes, or `None` when it is switched off.

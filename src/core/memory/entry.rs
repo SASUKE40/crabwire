@@ -166,17 +166,6 @@ fn header(path: &str, content_by: &str, imported_by: Option<&str>, at: f64, leve
     format!("[crabwire memory {path}, {by}, updated {}, trust {}]", util::iso(at), content_trust(level))
 }
 
-/// Removes our own envelope from text an agent pasted back.
-pub fn strip_envelope(pasted: &str) -> &str {
-    let trimmed = pasted.trim_start();
-    match trimmed.split_once('\n') {
-        Some((head, rest)) if head.starts_with("[crabwire memory ") && head.trim_end().ends_with(']') => {
-            if rest.starts_with(text::OPEN) { text::unframe(trimmed) } else { rest }
-        }
-        _ => pasted,
-    }
-}
-
 impl Entry {
     pub fn new(who: &Caller, scope: &Scope, namespace: &str, key: Option<&str>, title: &str, body: &str) -> Self {
         let now = util::now();

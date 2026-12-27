@@ -26,20 +26,13 @@ const FORMAT: &str = "crabwire-memory";
 const VERSION: u64 = 1;
 pub const MANIFEST: &str = "manifest.json";
 
-/// Every live entry with its history, oldest revision first, and the newest revision number.
+/// Every live entry with its history, oldest revision first.
 pub struct Snapshot {
     pub entries: Vec<(Entry, Vec<Revision>)>,
-    pub rev: i64,
-    /// Time of that revision.
-    pub at: f64,
 }
 
 pub fn snapshot(app: &SharedApp) -> Result<Snapshot> {
     app.store.with(|c| {
-        let (rev, at) =
-            c.query_row("SELECT coalesce(max(rev), 0), coalesce(max(at), 0.0) FROM memory_history", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?;
         let mut history: HashMap<String, Vec<Revision>> = HashMap::new();
         let mut q = c.prepare("SELECT * FROM memory_history ORDER BY rev")?;
         let mut rows = q.query([])?;
@@ -56,7 +49,7 @@ pub fn snapshot(app: &SharedApp) -> Result<Snapshot> {
                 })
             })
             .collect::<rusqlite::Result<_>>()?;
-        Ok(Snapshot { entries, rev, at })
+        Ok(Snapshot { entries })
     })
 }
 

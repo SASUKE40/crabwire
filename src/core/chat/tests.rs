@@ -937,7 +937,6 @@ async fn status_depends_on_who_asks() {
     let out = status(&b.app, "chat", &grok, own).await.unwrap();
     assert_eq!((&out["spaces"], &out["you"]["spaces"]), (&json!({}), &json!([])));
     assert!(out.get("setup").is_none() && out.get("missing").is_none());
-    assert_eq!(provision(&b.app, "chat", &grok, vec![], json!({})).unwrap_err().message, "provisioning is the owner's");
 }
 
 #[tokio::test]

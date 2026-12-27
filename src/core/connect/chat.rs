@@ -155,7 +155,7 @@ impl Setup<'_> {
                 plan.next(Step::person(text));
             }
         }
-        self.finishing_touches(&mut plan, block, &status);
+        self.finishing_touches(&mut plan, &status);
         Ok(plan)
     }
 
@@ -300,17 +300,16 @@ impl Setup<'_> {
         Ok(())
     }
 
-    pub(super) fn finishing_touches(&self, plan: &mut Plan, block: &Arc<dyn Block>, status: &Value) {
+    pub(super) fn finishing_touches(&self, plan: &mut Plan, status: &Value) {
         let ready = plan.next.iter().all(Step::is_optional);
         let spaces = status["spaces"].as_object();
         let space = spaces.and_then(|s| s.iter().find(|(_, s)| s["default_target"].is_null())).map(|(label, _)| label);
         if let Some(space) = space
             && (self.what != "telegram" || ready)
         {
-            let arguments = json!({"block": block.cfg().name, "space": space, "chat": "", "target": "<chosen target>"});
             plan.next(
-                Step::you("Ask who should answer in this chat by default, and set it. targets lists the choices.")
-                    .call("chat_main_set", arguments)
+                Step::person(format!("Choose who answers in {space} by default on this page."))
+                    .link(format!("{}/connections/{}", self.base(), self.what))
                     .set("main", true)
                     .optional(),
             );

@@ -255,13 +255,12 @@ impl Telegram {
             return Err(Error::conflict(format!("{} has connect: false in its settings.", self.name())));
         }
         let token = self.token(app).ok_or_else(|| {
-            Error::conflict(format!("Telegram has no bot token. {} makes a link for it.", self.tool("provision")))
+            Error::conflict("Telegram has no bot token. connect(what=\"telegram\") gives a link for it.")
         })?;
         if chat::token_is_rejected(app, &self.cfg)? {
-            return Err(Error::conflict(format!(
-                "Telegram refused the bot token. {} makes a link for a new one.",
-                self.tool("provision")
-            )));
+            return Err(Error::conflict(
+                "Telegram refused the bot token. connect(what=\"telegram\") gives a link for a new one.",
+            ));
         }
         Ok(token)
     }
@@ -321,7 +320,9 @@ impl Telegram {
             claims::Then { owner: self.name().into(), data: json!({"block": self.name(), "secret": "bot_token"}) };
         let how = match claims::create_replacement_link(app, &title, vec![field], then) {
             Ok((link, _)) => format!("Get a new one from @BotFather and save it here within 30 minutes: {link}"),
-            Err(_) => format!("Get a new one from @BotFather and save it with a link from {}.", self.tool("provision")),
+            Err(_) => {
+                "Get a new one from @BotFather and save it with a link from connect(what=\"telegram\").".to_string()
+            }
         };
         let text = format!("Telegram refused the bot token of {}. {how}", self.name());
         notices::raise(app, &self.token_notice(), &text, json!({"block": self.name()}));
@@ -358,7 +359,7 @@ impl Block for Telegram {
             kind: "both",
             level: Level { out: Some("L1"), in_: Some("poll") },
             speaks: vec!["message", "status", "question", "result", "error"],
-            tools: ["post", "status", "provision"].map(|t| self.tool(t)).into(),
+            tools: vec![self.tool("post")],
             needs: json!({"secrets": [self.token_env()], "network": ["api.telegram.org"]}),
             ..Default::default()
         }
@@ -408,9 +409,6 @@ impl Block for Telegram {
                 chat::post(app, self.name(), who, args).await?
             }
             "status" => chat::status(app, self.name(), who, status::own(self, app)?).await?,
-            "provision" => {
-                chat::provision(app, self.name(), who, status::missing(self, app)?, status::setup(self, app)?)?
-            }
             "reply" => {
                 let a: ReplyArgs = crate::types::args(args)?;
                 chat::reply_ref(app, self.name(), who, &a.reference, &a.text, a.r#final).await?

@@ -174,8 +174,6 @@ async fn refused_input() {
     }
     let both = json!({"text": "x", "conversation": "h_1", "handle": "h_2"});
     assert!(run(&app, "claude", "reply", both).await.unwrap_err().message.contains("differ"));
-    let legacy = json!({"to": "codex", "text": "x", "in_reply_to": "h_1"});
-    assert!(run(&app, "claude", "agent_send", legacy).await.is_err());
     assert!(
         run(&app, "claude", "cancel", json!({"conversation": "nonsense"})).await.unwrap_err().message.contains("h_")
     );

@@ -64,7 +64,7 @@ struct Copy<'a> {
 pub fn sync(app: &SharedApp, who: &Caller, a: Value) -> Result<Value> {
     if !super::sync_enabled(app)? {
         return Err(Error::forbidden(
-            "Memory sync is off on this instance. The owner can turn it on with memory_settings(sync=true).",
+            "Memory sync is off on this instance. The owner can turn it on in the dashboard.",
         ));
     }
     let a: SyncArgs = args(a)?;

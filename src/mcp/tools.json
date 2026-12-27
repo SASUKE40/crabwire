@@ -41,6 +41,47 @@
     }
   },
   {
+    "name": "more_tools",
+    "title": "Find and run other tools",
+    "description": "Everything crabwire can do beyond the tools in your list, for example webhooks, chat services, memory history and moves, file links, and paired computers. Without arguments it lists those tools; with `tool` it explains one; with `tool` and `arguments` it runs it. Use it also for a tool that a guide or a result names and you do not have.",
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the tool. Leave it out for the list."
+        },
+        "arguments": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Arguments of the tool, {} for none. Leave it out to see what the tool takes."
+        }
+      }
+    }
+  },
+  {
     "name": "crabwire_guide",
     "title": "How to work with crabwire",
     "description": "Return the working instructions for your role. Call it once at the start of a session or wake, and follow it.",
@@ -83,65 +124,6 @@
         "action": {"default": "status", "enum": ["status", "rotate"], "type": "string", "description": "status or rotate."},
         "overlap_s": {"default": 604800, "type": "integer", "description": "Seconds the old key stays valid, up to 30 days."}
       }
-    }
-  },
-  {
-    "name": "modes_status",
-    "title": "Show channel modes",
-    "description": "Show how crabwire behaves in each connected chat channel and repository, and which agent handles it.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "space_mode",
-    "title": "Set a channel mode",
-    "description": "Owner only. Set how crabwire behaves in a chat space, channel or repository.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "block": {"type": "string", "description": "Integration, for example \"slack\" or \"github\"."},
-        "space": {"type": "string", "description": "Space label from modes_status."},
-        "mode": {"type": "string", "description": "off ignores it, watch collects digests, assist answers questions, triage allows only the listed actions, work accepts tasks; inherit removes the setting. Direct messages: off or watch."},
-        "channel": {"default": "", "type": "string", "description": "Channel id or name; empty for the whole space."},
-        "actions": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "For triage: any of reply, label, comment, open_issue, link_duplicate, notify_owner."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project the channel belongs to."},
-        "target": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Agent or address that handles it. Empty removes the binding; omit to keep it."}
-      },
-      "required": ["block", "space", "mode"]
-    }
-  },
-  {
-    "name": "chat_main",
-    "title": "Show main chat targets",
-    "description": "Show which agent answers by default in each connected chat space, optionally for one integration, space or chat.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "block": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Integration, for example \"telegram\"."},
-        "space": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Space label."},
-        "chat": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Chat or channel id."}
-      }
-    }
-  },
-  {
-    "name": "chat_main_set",
-    "title": "Set the main chat target",
-    "description": "Owner only. Choose the agent or address that answers when a message in this space names nobody.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "block": {"type": "string", "description": "Integration, for example \"telegram\"."},
-        "space": {"type": "string", "description": "Space label."},
-        "target": {"type": "string", "description": "Agent name or address from targets; empty restores the default."},
-        "chat": {"default": "", "type": "string", "description": "One chat or channel; empty for the whole space."}
-      },
-      "required": ["block", "space", "target"]
     }
   },
   {
@@ -234,7 +216,7 @@
   {
     "name": "memory_move",
     "title": "Move a memory",
-    "description": "Move an entry you wrote to another project or agent scope. Moving into the general scope is done with memory_promote.",
+    "description": "Move an entry you wrote to another project or agent scope. Only the owner moves entries into the general scope, in the dashboard.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -243,94 +225,6 @@
         "to_scope": {"type": "string", "description": "New scope: \"project:<slug>\" or \"agent:<name>\"."}
       },
       "required": ["id", "to_scope"]
-    }
-  },
-  {
-    "name": "memory_promote",
-    "title": "Promote a memory to general",
-    "description": "Owner only. Move an entry into the general scope, so that every agent sees it in every project.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {"type": "string", "description": "Memory entry id (mem_...)."},
-        "to": {"const": "general", "default": "general", "type": "string", "description": "Always \"general\"."}
-      },
-      "required": ["id"]
-    }
-  },
-  {
-    "name": "memory_view",
-    "title": "View a memory file or folder",
-    "description": "Show memory as files: a folder lists what is in it two levels deep, a file shows its text with line numbers.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": {"default": "/memories", "type": "string", "description": "A folder or file below /memories."},
-        "view_range": {"anyOf": [{"items": {"type": "integer"}, "type": "array"}, {"type": "null"}], "default": null, "description": "First and last line to show, for example [1, 40]; -1 as the last line means the end."}
-      }
-    }
-  },
-  {
-    "name": "memory_create",
-    "title": "Create a memory file",
-    "description": "Write a memory entry by path. The title comes from its first heading or line. An existing file is kept unless overwrite is true.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": {"type": "string", "description": "New file, for example /memories/projects/atlas/decisions/retry.md."},
-        "file_text": {"type": "string", "description": "Full text in markdown."},
-        "tags": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Short labels that help search; stored in lower case."},
-        "confirm_general": {"default": false, "type": "boolean", "description": "Must be true to write to the general scope, which every agent reads."},
-        "overwrite": {"default": false, "type": "boolean", "description": "true to replace an existing file."}
-      },
-      "required": ["path", "file_text"]
-    }
-  },
-  {
-    "name": "memory_str_replace",
-    "title": "Edit a memory file",
-    "description": "Replace a piece of text in a memory file. The old text must occur exactly once, so include enough around it.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": {"type": "string", "description": "Memory path, for example /memories/projects/atlas/decisions/retry.md."},
-        "old_str": {"type": "string", "description": "Exact text to replace, without the line numbers of memory_view."},
-        "new_str": {"default": "", "type": "string", "description": "Replacement; empty removes the text."}
-      },
-      "required": ["path", "old_str"]
-    }
-  },
-  {
-    "name": "memory_insert",
-    "title": "Insert into a memory file",
-    "description": "Insert text into a memory file after a given line.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": {"type": "string", "description": "Memory path, for example /memories/projects/atlas/decisions/retry.md."},
-        "insert_line": {"type": "integer", "description": "Line after which to insert; 0 is the beginning."},
-        "insert_text": {"type": "string", "description": "Text to insert."}
-      },
-      "required": ["path", "insert_line", "insert_text"]
-    }
-  },
-  {
-    "name": "memory_rename",
-    "title": "Rename a memory file or folder",
-    "description": "Move a memory file or a whole topic folder to a new path. Fails without changes when a target name is taken.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "old_path": {"type": "string", "description": "Current path."},
-        "new_path": {"type": "string", "description": "New path."}
-      },
-      "required": ["old_path", "new_path"]
     }
   },
   {
@@ -363,20 +257,6 @@
     }
   },
   {
-    "name": "memory_summary",
-    "title": "Summarise memory",
-    "description": "Return a compact index of the memory you may read: one line per entry with path, title, date and author.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit for work outside any project."},
-        "scopes": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Memory scopes to read: \"general\", \"project:<slug>\" or \"agent:<name>\". Scopes you may not read are skipped and noted."},
-        "limit_chars": {"default": 6000, "minimum": 1, "type": "integer", "description": "Longest text to return, in characters."}
-      }
-    }
-  },
-  {
     "name": "memory_sync",
     "title": "Copy native memory in",
     "description": "Copy entries of your client's own memory into shared memory, at most 50 per call. Repeat with the same source_key to update. An entry changed here since the last copy is reported as a conflict and left alone.",
@@ -392,93 +272,6 @@
       "required": ["source", "items"],
       "$defs": {
         "MemorySyncItem": {"properties": {"source_key": {"type": "string", "description": "Stable id of the entry in its source."}, "title": {"default": "", "type": "string", "description": "Title."}, "body": {"default": "", "type": "string", "description": "Content in markdown."}, "scope": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Scope of this item."}, "namespace": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Topic folder; synced/<source> when omitted."}, "tags": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Labels."}, "deleted": {"default": false, "type": "boolean", "description": "true when the entry was removed at the source."}}, "required": ["source_key"], "title": "MemorySyncItem", "type": "object"}
-      }
-    }
-  },
-  {
-    "name": "memory_settings",
-    "title": "Memory sync switch",
-    "description": "Owner only. Show or change whether agents copy their own native memory into shared memory.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "sync": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true or false to change it; omit to only read."}
-      }
-    }
-  },
-  {
-    "name": "memory_export",
-    "title": "Export memory",
-    "description": "Owner only. Return all memory as a zip archive with markdown files and a manifest that memory_import accepts.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "memory_import",
-    "title": "Import memory",
-    "description": "Owner only. Load a zip archive made by memory_export and report what was created, unchanged or in conflict.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "zip_base64": {"type": "string", "description": "The archive, base64 encoded. A request may have at most 16 MiB, so the archive at most about 11 MiB; the owner can import a larger one, up to 50 MiB, in the console."},
-        "trust_owner": {"default": false, "type": "boolean", "description": "true to keep owner-level trust of the entries; otherwise they count as agent-written."},
-        "overwrite": {"default": false, "type": "boolean", "description": "true to replace entries that differ."}
-      },
-      "required": ["zip_base64"]
-    }
-  },
-  {
-    "name": "memory_backup_status",
-    "title": "Memory backup status",
-    "description": "Owner only. Show whether the Git backup of memory is on, when it last worked and what is waiting.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "memory_backup_configure",
-    "title": "Configure memory backup",
-    "description": "Owner only. Set the Git repository for memory backups. The result has a private link where the owner enters the credential; never put it in the URL.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "remote": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "https:// or git@host:path address without a password."},
-        "branch": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Branch to push to; \"main\" at first."},
-        "author_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Commit author name."},
-        "author_email": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Commit author email."},
-        "enabled": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true to turn backups on, false to pause them."}
-      }
-    }
-  },
-  {
-    "name": "memory_backup_now",
-    "title": "Back up memory now",
-    "description": "Owner only. Push memory to the configured Git repository without waiting for the schedule.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "memory_backup_restore",
-    "title": "Restore memory from backup",
-    "description": "Owner only. Import memory from the backup repository and report the counts.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "ref": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Commit, tag or branch; the newest backup when omitted."},
-        "trust_owner": {"default": false, "type": "boolean", "description": "true to keep owner-level trust of the entries."},
-        "overwrite": {"default": false, "type": "boolean", "description": "true to replace entries that differ."}
       }
     }
   },
@@ -549,20 +342,6 @@
     }
   },
   {
-    "name": "files_bundle",
-    "title": "Bundle attached files",
-    "description": "Pack all files of a conversation into one archive and return it as a file.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "conversation": {"type": "string", "description": "Conversation handle (h_...) from an inbox item or a send result."},
-        "format": {"default": "zip", "enum": ["zip", "tar"], "type": "string", "description": "zip or tar."}
-      },
-      "required": ["conversation"]
-    }
-  },
-  {
     "name": "file_url",
     "title": "Get a download link",
     "description": "Get a link that downloads one file once and expires within minutes.",
@@ -586,22 +365,6 @@
         "file": {"type": "string", "description": "File id (f_...)."}
       },
       "required": ["file"]
-    }
-  },
-  {
-    "name": "files_settings",
-    "title": "File limits",
-    "description": "Show the limits for files. The owner can change them by passing values.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "max_bundle_bytes": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Largest total size of one message or bundle."},
-        "max_file_bytes": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Largest single file."},
-        "max_files": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Most files per message or archive."},
-        "retention_days": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Days to keep attached files."},
-        "url_ttl_seconds": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Lifetime of file links."}
-      }
     }
   },
   {
@@ -633,7 +396,7 @@
   {
     "name": "project_create",
     "title": "Create a project",
-    "description": "Owner only. Create a project: the shared scope for messages, memory, routes and files of one piece of work.",
+    "description": "Owner only. Create a project: a place for the memory of one piece of work. Agents reach each other without one.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -662,86 +425,14 @@
         "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "New display name."},
         "description": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "New description."},
         "links": {"anyOf": [{"$ref": "#/$defs/Links"}, {"type": "null"}], "default": null, "description": "Links to add, change or (with an empty value) remove."},
-        "new_slug": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Rename the slug; memory, routes and conversations move along."},
+        "new_slug": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Rename the slug; memory and conversations move along."},
         "archived": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true archives it: memory becomes read-only."},
         "private": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true hides it from agents without an explicit grant."},
-        "force": {"default": false, "type": "boolean", "description": "true to match it again with connected services, replacing links and route."}
+        "force": {"default": false, "type": "boolean", "description": "true to match it again with connected services, replacing links."}
       },
       "required": ["slug"],
       "$defs": {
         "Links": {"additionalProperties": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "properties": {"repos": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Repositories as owner/repo."}, "claude_project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Title of the Claude Project."}, "chatgpt_project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "ChatGPT project."}, "capy_project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Capy project id."}}, "title": "Links", "type": "object"}
-      }
-    }
-  },
-  {
-    "name": "project_sync",
-    "title": "Match projects with services",
-    "description": "Owner only. Link projects to their counterparts in connected services and set the suggested routes. Existing links stay; unclear matches come back as candidates.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "slug": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "One project; all active ones when omitted."},
-        "force": {"default": false, "type": "boolean", "description": "true to replace existing links and routes."}
-      }
-    }
-  },
-  {
-    "name": "routes_list",
-    "title": "List routes",
-    "description": "List the routes that decide where a send without `to` goes.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "routes_set",
-    "title": "Set a route",
-    "description": "Choose where a send without `to` goes for a project, an agent, both, or (with neither) everyone. A route in the same slot is replaced. Agents that are not the owner can set only their own.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "target": {"type": "string", "description": "Destination: \"agent:<name>\" or an address from targets."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Applies to this project only."},
-        "agent": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Applies to sends by this agent only."},
-        "defaults": {"anyOf": [{"$ref": "#/$defs/RouteDefaults"}, {"type": "null"}], "default": null, "description": "Defaults for the work started there: model, repos, mode and delivery."},
-        "allow_override": {"default": false, "type": "boolean", "description": "true lets senders name another target on the same service."},
-        "note": {"default": "", "type": "string", "description": "Why this route exists."}
-      },
-      "required": ["target"],
-      "$defs": {
-        "RouteDefaults": {"properties": {"model": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Model to use."}, "repos": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Repositories as owner/repo."}, "mode": {"anyOf": [{"enum": ["captain_thread", "new_thread"], "type": "string"}, {"type": "null"}], "default": null, "description": "Use the Captain's own thread or a new one."}, "delivery": {"anyOf": [{"enum": ["queue", "steer", "interrupt"], "type": "string"}, {"type": "null"}], "default": null, "description": "How messages reach a running thread."}}, "title": "RouteDefaults", "type": "object"}
-      }
-    }
-  },
-  {
-    "name": "routes_remove",
-    "title": "Remove a route",
-    "description": "Remove the route of exactly this slot. With neither project nor agent, that is the global route.",
-    "annotations": {"destructiveHint": true, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project of the slot."},
-        "agent": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Agent of the slot."},
-        "block": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Service of the route, needed when several hold the slot."}
-      }
-    }
-  },
-  {
-    "name": "routes_resolve",
-    "title": "Test a route",
-    "description": "Show where a send would go for a project and agent, and which levels were checked, without sending anything.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project to test."},
-        "agent": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Agent to test; you when omitted."},
-        "block": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Look at this service only."}
       }
     }
   },
@@ -780,13 +471,13 @@
   {
     "name": "send",
     "title": "Send a task or message",
-    "description": "Start a new conversation: hand a task or message to another agent, a chat or cloud target, or the owner. Call targets first when you do not know an address. Without `to`, the route of the project (or yours) decides. Returns a `handle`; keep it and use wait, status or result with it. delivered:true means stored for the recipient, not read. To answer something you received, use reply instead.",
+    "description": "Start a new conversation: hand a task or message to another agent, a chat or cloud target, or the owner. Call targets first when you do not know an address. Always name the recipient in `to`. Returns a `handle`; keep it and use wait, status or result with it. delivered:true means stored for the recipient, not read. To answer something you received, use reply instead.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
       "properties": {
         "task": {"type": "string", "description": "What you want done or want to say. Self-contained: the recipient sees nothing else of your session. At most 20,000 characters are kept."},
-        "to": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Recipient: an agent name or \"agent:<name>\", \"owner\", \"project:<slug>\", a full address from targets, or a slug listed there. Omit to use the configured route."},
+        "to": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Recipient: an agent name or \"agent:<name>\", \"owner\", \"project:<slug>\", a full address from targets, or a slug listed there."},
         "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit for work outside any project."},
         "title": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Short subject line. One is made from the task when omitted."},
         "repos": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Repositories the work concerns, as \"owner/repo\". They must be linked to the project."},
@@ -824,20 +515,6 @@
       "required": ["text", "conversation"],
       "$defs": {
         "FileIn": {"properties": {"id": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Id of an uploaded file (f_...)."}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "File name for inline content."}, "path": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Relative path."}, "text": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Content as text."}, "base64": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Content, base64 encoded."}, "media_type": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "MIME type."}}, "title": "FileIn", "type": "object"}
-      }
-    }
-  },
-  {
-    "name": "memory_level",
-    "title": "Set memory habits",
-    "description": "Show or change how eagerly an agent uses shared memory. Only the owner may name another agent.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "agent": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Agent to look at; you when omitted."},
-        "recall": {"anyOf": [{"enum": ["always", "proactive", "lazy"], "type": "string"}, {"type": "null"}], "default": null, "description": "When to read: always, proactive (when useful) or lazy (only when asked)."},
-        "save": {"anyOf": [{"enum": ["proactive", "on-request", "off"], "type": "string"}, {"type": "null"}], "default": null, "description": "When to write: proactive, on-request or off."}
       }
     }
   },
@@ -888,48 +565,6 @@
     }
   },
   {
-    "name": "muse_hook_setup",
-    "title": "Set up the wake hook",
-    "description": "For apps that can run a small script on a timer but cannot hold a connection. Returns a script and a private link to poll. A new link replaces the old one.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "poll_interval_secs": {"default": 5, "maximum": 30, "minimum": 5, "type": "integer", "description": "Seconds between checks, 5 to 30."}
-      }
-    }
-  },
-  {
-    "name": "muse_hook_test",
-    "title": "Test the wake hook",
-    "description": "Leave a test message in your own mailbox, to see whether the hook wakes you.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "muse_hook_status",
-    "title": "Wake hook status",
-    "description": "Show whether your wake hook is set up, when it last checked and how many messages wait.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "muse_hook_revoke",
-    "title": "Remove the wake hook",
-    "description": "Make the private link of your wake hook useless.",
-    "annotations": {"destructiveHint": true, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
     "name": "status",
     "title": "Check a conversation",
     "description": "Show where a conversation stands: its status, who is on the other side and, for threads outside the mailbox, the latest messages. For the finished answer use result.",
@@ -974,7 +609,7 @@
   {
     "name": "targets",
     "title": "List recipients",
-    "description": "List everything you can send to: agents, projects, threads, routines, sessions and webhooks. Use an `address` or one of the `slugs` as `to` in send.",
+    "description": "List everything you can send to: agents, threads, sessions and webhooks. Use an `address` or one of the `slugs` as `to` in send.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": true, "readOnlyHint": true},
     "inputSchema": {
       "type": "object",
@@ -1054,29 +689,6 @@
     }
   },
   {
-    "name": "companion_revoke",
-    "title": "Unpair a computer",
-    "description": "Owner only. Remove a paired computer. Its key stops working at once.",
-    "annotations": {"destructiveHint": true, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "companion": {"type": "string", "description": "Device id (cmp_...) from companion_list."}
-      },
-      "required": ["companion"]
-    }
-  },
-  {
-    "name": "visibility_list",
-    "title": "List visibility rules",
-    "description": "Owner only. Show what people other than the owner can reach from chats and webhooks: targets, channels, memory and routes.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
     "name": "visibility_set",
     "title": "Set visibility",
     "description": "Owner only. Decide who besides the owner may reach a resource from a chat or webhook.",
@@ -1084,28 +696,16 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "resource": {"type": "string", "description": "For example \"target:codex\" or \"channel:github/acme/atlas\"; visibility_list shows the known ones."},
+        "resource": {"type": "string", "description": "For example \"target:codex\" or \"channel:github/acme/atlas\"; the step of connect that asks for this names it."},
         "visibility": {"anyOf": [{"type": "string"}, {"items": {"type": "string"}, "type": "array"}], "description": "\"private\", \"shared\", or a list of allowed senders such as [\"github:1234\", \"workspace:acme\"]."}
       },
       "required": ["resource", "visibility"]
     }
   },
   {
-    "name": "connect_list",
-    "title": "List paired keys",
-    "description": "Owner only. List the keys made by pairing and when each was last used. Keys themselves are never shown.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "include_revoked": {"default": false, "type": "boolean", "description": "Also list revoked keys."}
-      }
-    }
-  },
-  {
     "name": "agent_rename",
     "title": "Rename an agent",
-    "description": "Owner only. Rename a paired agent together with its messages, memory, routes and keys.",
+    "description": "Owner only. Rename a paired agent together with its messages, memory and keys.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -1119,7 +719,7 @@
   {
     "name": "message_trace",
     "title": "Trace a message",
-    "description": "Owner only. Explain what happened to one message: which route was chosen, how it was delivered, wake attempts, refusals and the audit trail.",
+    "description": "Owner only. Explain what happened to one message: where it went, how it was delivered, wake attempts, refusals and the audit trail.",
     "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
     "inputSchema": {
       "type": "object",
@@ -1127,37 +727,6 @@
         "conversation": {"type": "string", "description": "Conversation handle (h_...) from an inbox item or a send result."}
       },
       "required": ["conversation"]
-    }
-  },
-  {
-    "name": "connect_revoke",
-    "title": "Revoke paired keys",
-    "description": "Owner only. Revoke one key, or all keys of an agent. It stops working at once; messages and memory stay.",
-    "annotations": {"destructiveHint": true, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "key_id": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Key id (ak_...) from connect_list."},
-        "agent": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Revoke every key of this agent."}
-      }
-    }
-  },
-  {
-    "name": "agent_send",
-    "title": "Message an agent (old name)",
-    "description": "Older name for a send to another agent's mailbox. Use send for new work.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "to": {"type": "string", "description": "Name of the agent."},
-        "text": {"type": "string", "description": "The message."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Project slug, for example \"atlas\". Omit for work outside any project."},
-        "in_reply_to": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Not accepted here. Use reply."},
-        "forward": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Not accepted here. Use send."},
-        "conversation": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Not needed."}
-      },
-      "required": ["to", "text"]
     }
   },
   {
@@ -1415,16 +984,6 @@
     }
   },
   {
-    "name": "routine_list",
-    "title": "List Claude routines",
-    "description": "List the Claude routines crabwire can start, with their project, status and any registration that waits for the owner.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
     "name": "routine_pickup",
     "title": "Pick up a waiting message",
     "description": "For a routine that was woken without text: fetch the oldest message that waits for it. Each message is handed out once.",
@@ -1436,57 +995,6 @@
         "claude_project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Title of the Claude Project you run in."},
         "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
       }
-    }
-  },
-  {
-    "name": "routine_register",
-    "title": "Register this routine",
-    "description": "Called by a Claude session to register its own routine. Returns a private link where the owner enters the routine's token, plus the prompt the routine needs. When the project is unclear it returns candidates: ask the person, then call again with `project`.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "fire_url": {"type": "string", "description": "The routine's API trigger address or its trig_ id."},
-        "claude_project": {"type": "string", "description": "Title of the Claude Project the routine belongs to."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
-        "project_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Display name for a new project."},
-        "description": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Description for a new project."},
-        "create_new": {"default": false, "type": "boolean", "description": "true to create a new project although similar ones exist."},
-        "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Name for the routine; one is made when omitted."},
-        "primary": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true to make it the project's main routine."}
-      },
-      "required": ["fire_url", "claude_project"]
-    }
-  },
-  {
-    "name": "routine_add",
-    "title": "Add a Claude routine",
-    "description": "Owner only. Store a routine with its token. Prefer routine_register or connect(what=\"claude-project\"), which keep the token out of the conversation.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "fire_url": {"type": "string", "description": "The routine's API trigger address or its trig_ id."},
-        "token": {"type": "string", "description": "The routine's token. Only the owner's own client should pass it."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug; none for a general routine."},
-        "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Name for the routine."},
-        "primary": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true to make it the main routine for this project."},
-        "replace": {"default": false, "type": "boolean", "description": "true to give an existing name to another routine."}
-      },
-      "required": ["fire_url", "token"]
-    }
-  },
-  {
-    "name": "routine_remove",
-    "title": "Remove a Claude routine",
-    "description": "Owner only. Forget a stored routine and its token. The routine itself stays in Claude.",
-    "annotations": {"destructiveHint": true, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "name": {"type": "string", "description": "Name of the routine."}
-      },
-      "required": ["name"]
     }
   },
   {
@@ -1525,58 +1033,6 @@
     "inputSchema": {
       "type": "object",
       "properties": {}
-    }
-  },
-  {
-    "name": "capy_delegate",
-    "title": "Delegate to Capy (old name)",
-    "description": "Older name for a send to a Capy target. Use send for new work.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "task": {"type": "string", "description": "What to do, complete in itself."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."},
-        "title": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Short title."},
-        "target": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Captain, project or thread; the route decides when omitted."},
-        "repos": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Repositories as \"owner/repo\"."},
-        "files": {"anyOf": [{"items": {"$ref": "#/$defs/FileIn"}, "type": "array"}, {"type": "null"}], "default": null, "description": "Files to attach: {\"id\": \"f_...\"} for an uploaded file, or {\"name\", \"text\" or \"base64\", \"path\"?, \"media_type\"?} for small inline content."},
-        "new_thread": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": null, "description": "true to start a new thread."},
-        "wait_s": {"default": 0, "minimum": 0, "type": "number", "description": "Seconds to wait for a first answer."}
-      },
-      "required": ["task"],
-      "$defs": {
-        "FileIn": {"properties": {"id": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Id of an uploaded file (f_...)."}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "File name for inline content."}, "path": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Relative path."}, "text": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Content as text."}, "base64": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Content, base64 encoded."}, "media_type": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "MIME type."}}, "title": "FileIn", "type": "object"}
-      }
-    }
-  },
-  {
-    "name": "capy_wait",
-    "title": "Wait for Capy (old name)",
-    "description": "Older name for wait, limited to Capy conversations.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "handle": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Conversation handle (h_...) from an inbox item or a send result."},
-        "timeout_s": {"anyOf": [{"minimum": 0, "type": "number"}, {"type": "null"}], "default": null, "description": "Longest time to wait in seconds."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
-      }
-    }
-  },
-  {
-    "name": "capy_inbox",
-    "title": "Read Capy items (old name)",
-    "description": "Older name for inbox, limited to Capy conversations.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "since_cursor": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Return items after this cursor."},
-        "handle": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Conversation handle (h_...) from an inbox item or a send result."},
-        "limit": {"default": 50, "maximum": 100, "minimum": 1, "type": "integer", "description": "Most items, 1 to 100."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "crabwire project slug."}
-      }
     }
   },
   {
@@ -1624,19 +1080,6 @@
     }
   },
   {
-    "name": "capy_cancel",
-    "title": "Stop following Capy (old name)",
-    "description": "Older name for cancel on a Capy conversation. The thread itself keeps running.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "handle": {"type": "string", "description": "Conversation handle (h_...) from an inbox item or a send result."}
-      },
-      "required": ["handle"]
-    }
-  },
-  {
     "name": "discord_post",
     "title": "Post to Discord",
     "description": "Start a message in a Discord chat under your own name. You need a grant for the space. To answer a message you received, use reply with its handle instead.",
@@ -1644,33 +1087,13 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "space": {"type": "string", "description": "Server label from discord_status."},
+        "space": {"type": "string", "description": "Server label; connect(what=\"discord\") shows them."},
         "channel": {"type": "string", "description": "Channel id."},
         "text": {"type": "string", "description": "The message, in markdown."},
         "thread": {"default": "", "type": "string", "description": "Id of the thread or first message to answer in."},
         "persona": {"default": "", "type": "string", "description": "Target slug to post as; your own name when empty."}
       },
       "required": ["space", "channel", "text"]
-    }
-  },
-  {
-    "name": "discord_status",
-    "title": "Discord status",
-    "description": "Show whether Discord is connected, which spaces you may use and what is left to set up.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "discord_provision",
-    "title": "Set up Discord credentials",
-    "description": "Owner only. Return a private link where the owner enters the Discord credentials, and the remaining setup steps. Never ask for a token in chat.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
     }
   },
   {
@@ -1681,33 +1104,13 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "space": {"type": "string", "description": "Space label from telegram_status."},
+        "space": {"type": "string", "description": "Space label; connect(what=\"telegram\") shows them."},
         "channel": {"type": "string", "description": "Chat id; groups are negative numbers."},
         "text": {"type": "string", "description": "The message, in markdown."},
         "thread": {"default": "", "type": "string", "description": "Id of the message to answer."},
         "persona": {"default": "", "type": "string", "description": "Target slug to post as; your own name when empty."}
       },
       "required": ["space", "channel", "text"]
-    }
-  },
-  {
-    "name": "telegram_status",
-    "title": "Telegram status",
-    "description": "Show whether Telegram is connected, which spaces you may use and what is left to set up.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "telegram_provision",
-    "title": "Set up Telegram credentials",
-    "description": "Owner only. Return a private link where the owner enters the Telegram credentials, and the remaining setup steps. Never ask for a token in chat.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
     }
   },
   {
@@ -1718,33 +1121,13 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "space": {"type": "string", "description": "Space label from matrix_status."},
+        "space": {"type": "string", "description": "Space label; connect(what=\"matrix\") shows them."},
         "channel": {"type": "string", "description": "Room id, for example !abc:example.org."},
         "text": {"type": "string", "description": "The message, in markdown."},
         "thread": {"default": "", "type": "string", "description": "Event id of the thread's first message."},
         "persona": {"default": "", "type": "string", "description": "Target slug to post as; your own name when empty."}
       },
       "required": ["space", "channel", "text"]
-    }
-  },
-  {
-    "name": "matrix_status",
-    "title": "Matrix status",
-    "description": "Show whether Matrix is connected, which spaces you may use and what is left to set up.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "matrix_provision",
-    "title": "Set up Matrix credentials",
-    "description": "Owner only. Return a private link where the owner enters the Matrix credentials, and the remaining setup steps. Never ask for a token in chat.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
     }
   },
   {
@@ -1762,16 +1145,6 @@
     }
   },
   {
-    "name": "wechat_status",
-    "title": "WeChat status",
-    "description": "Show whether WeChat is connected and what is left to set up.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
     "name": "imessage_reply",
     "title": "Answer on iMessage",
     "description": "Answer the owner in the iMessage conversation an inbox item came from. The general reply tool works too.",
@@ -1786,16 +1159,6 @@
     }
   },
   {
-    "name": "imessage_status",
-    "title": "iMessage status",
-    "description": "Show whether the Mac that relays iMessage is connected and what is left to set up.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
     "name": "lark_post",
     "title": "Post to Lark",
     "description": "Start a message in a Lark chat under your own name. You need a grant for the space. To answer a message you received, use reply with its handle instead.",
@@ -1803,33 +1166,13 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "space": {"type": "string", "description": "Space label from lark_status."},
+        "space": {"type": "string", "description": "Space label; connect(what=\"lark\") shows them."},
         "channel": {"type": "string", "description": "Chat id (oc_...)."},
         "text": {"type": "string", "description": "The message, in markdown."},
         "thread": {"default": "", "type": "string", "description": "Id of the message or thread to answer."},
         "persona": {"default": "", "type": "string", "description": "Target slug to post as; your own name when empty."}
       },
       "required": ["space", "channel", "text"]
-    }
-  },
-  {
-    "name": "lark_status",
-    "title": "Lark status",
-    "description": "Show whether Lark is connected, which spaces you may use and what is left to set up.",
-    "annotations": {"destructiveHint": false, "idempotentHint": true, "openWorldHint": false, "readOnlyHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    }
-  },
-  {
-    "name": "lark_provision",
-    "title": "Set up Lark credentials",
-    "description": "Owner only. Return a private link where the owner enters the Lark credentials, and the remaining setup steps. Never ask for a token in chat.",
-    "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": false, "readOnlyHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
     }
   },
   {
@@ -1945,31 +1288,6 @@
     "inputSchema": {
       "type": "object",
       "properties": {}
-    }
-  },
-  {
-    "name": "slack_targets",
-    "title": "List Slack targets",
-    "description": "List the names people can use in Slack to reach an agent or other target.",
-    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "refresh": {"type": "boolean", "default": false, "description": "true to read the list again first."}
-      }
-    }
-  },
-  {
-    "name": "slack_wait",
-    "title": "Wait for Slack items",
-    "description": "Wait for something new from Slack in your inbox. Works like wait, limited to Slack.",
-    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "timeout_s": {"anyOf": [{"type": "number", "minimum": 0}, {"type": "null"}], "default": null, "description": "Longest time to wait in seconds."},
-        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Only items of this project."}
-      }
     }
   },
   {

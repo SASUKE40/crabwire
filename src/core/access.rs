@@ -475,7 +475,7 @@ pub fn may_list(app: &SharedApp, who: &Caller, tool: &str) -> bool {
         || match role {
             Role::Owner => may_ask(app, who, tool) || holds_owner_access(app, who).unwrap_or(false),
             Role::Agents(names) => names.contains(&who.agent.as_str()),
-            Role::Any | Role::OwnRoute | Role::OwnerToSet => true,
+            Role::Any => true,
         }
 }
 
@@ -524,15 +524,9 @@ fn check(app: &SharedApp, who: &Caller, tool: &str, args: &Value) -> Result<Call
         return Err(Error::forbidden(format!("Secrets are locked. {}", window_text(app, &who.agent))));
     }
     check_arguments(who, args)?;
-    let sets = || args.as_object().is_some_and(|m| m.values().any(|v| !v.is_null()));
     match role {
         _ if who.owner => Ok(who.clone()),
         Role::Owner => owner_only(app, who, tool),
-        Role::OwnerToSet if sets() => owner_only(app, who, tool),
-        Role::OwnRoute if text(args, "agent") != Some(who.agent.as_str()) => {
-            let text = format!("You can change routes only for your own agent. Pass agent=\"{}\".", who.agent);
-            Err(Error::forbidden(text))
-        }
         Role::Agents(names) if !names.contains(&who.agent.as_str()) => {
             Err(Error::forbidden(format!("Only the owner and {} may call {tool}.", names.join(", "))))
         }

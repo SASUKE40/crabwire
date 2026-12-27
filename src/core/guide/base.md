@@ -47,4 +47,5 @@ Never put a password, key or token into a message, a file, memory or a tool argu
 - `Conversation not found.`: the handle is wrong or not yours. Read `inbox` again and copy it.
 - An `approval_link` in an error: only the owner may do this. Give the owner the link, wait, then repeat the same call.
 - `switchboard_status` shows what is connected and what is missing. `connect(what=...)` lists the steps to fix it.
+- A tool that is named here or in a result but not in your list: `more_tools(tool=<name>)` explains it, and with `arguments` it runs it.
 - For a fault in the switchboard itself, `report_issue` drafts a report that the owner can send.

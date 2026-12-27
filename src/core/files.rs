@@ -1,4 +1,4 @@
-//! File handoff: encrypted storage, limits, paths, bundles, signed links (docs/spec/10-core.md section 10).
+//! File handoff: encrypted storage, limits, paths, signed links (docs/spec/10-core.md section 10).
 //!
 //! A file belongs to its uploader until a message carries it; from then on it belongs to that conversation.
 
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::HashSet,
     io::{self, ErrorKind, Read, Seek, SeekFrom, Write},
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -28,7 +28,7 @@ use sealed::SealedFile;
 pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS files (
     id TEXT PRIMARY KEY,
-    kind TEXT NOT NULL,             -- upload, inline, bundle
+    kind TEXT NOT NULL,             -- upload, inline
     status TEXT NOT NULL,           -- receiving, waiting (for a PUT), ready, attached
     uploader TEXT NOT NULL,
     name TEXT NOT NULL, path TEXT NOT NULL,
@@ -46,21 +46,11 @@ CREATE INDEX IF NOT EXISTS files_expiry ON files(expires_at);
 CREATE TABLE IF NOT EXISTS file_links (nonce TEXT PRIMARY KEY, caller TEXT NOT NULL, expires_at REAL NOT NULL);
 ";
 
-pub const TOOLS: &[&str] = &[
-    "file_upload",
-    "file_upload_url",
-    "files_list",
-    "file_read",
-    "files_bundle",
-    "file_url",
-    "file_delete",
-    "files_settings",
-];
+pub const TOOLS: &[&str] = &["file_upload", "file_upload_url", "files_list", "file_read", "file_url", "file_delete"];
 
 const MIB: u64 = 1 << 20;
 const INLINE_MAX: usize = 8 << 20;
 const UPLOAD_TTL: f64 = 86_400.0;
-const BUNDLE_TTL: f64 = 3_600.0;
 /// Bytes written between two looks at the quota.
 const BLOCK: u64 = 8 * MIB;
 /// How long a send may hold files before another send can take them.
@@ -136,7 +126,6 @@ pub struct FileRef {
 #[derive(Debug, Clone)]
 struct Row {
     id: String,
-    kind: String,
     status: String,
     uploader: String,
     name: String,
@@ -148,14 +137,14 @@ struct Row {
     want_sha256: Option<String>,
     sealed_key: Vec<u8>,
     conversation: Option<String>,
-    /// `{from, trust, requester, chain}` of the message that carried it; bundles have only `trust`.
+    /// `{from, trust, requester, chain}` of the message that carried it.
     provenance: Value,
     created_at: f64,
     expires_at: f64,
 }
 
 const COLUMNS: &str = "id, status, uploader, name, path, size, sha256, media_type, want_size, want_sha256, \
-                       sealed_key, conversation, provenance, created_at, expires_at, kind";
+                       sealed_key, conversation, provenance, created_at, expires_at";
 
 impl Row {
     fn read(r: &rusqlite::Row) -> rusqlite::Result<Self> {
@@ -178,7 +167,6 @@ impl Row {
                 .unwrap_or(Value::Null),
             created_at: r.get(13)?,
             expires_at: r.get(14)?,
-            kind: r.get(15)?,
         })
     }
 
@@ -374,7 +362,6 @@ impl<'a> New<'a> {
     fn insert(self, app: &SharedApp) -> Result<Row> {
         let id = format!("f_{}", hex::encode(util::random_bytes::<12>()));
         let sealed = app.file_sealer.seal(&key_context(&id), &util::random_bytes::<32>());
-        let ttl = if self.kind == "bundle" { BUNDLE_TTL } else { UPLOAD_TTL };
         let limits = settings(app)?;
         app.store.tx(|c| {
             check_quota(c, &limits, self.uploader, 1, self.want_size.unwrap_or(0))?;
@@ -395,7 +382,7 @@ impl<'a> New<'a> {
                     self.want_sha256,
                     sealed,
                     now,
-                    now + ttl
+                    now + UPLOAD_TTL
                 ],
             )?;
             Row::select(c, &id)?.ok_or_else(|| Error::internal("a new file record is missing"))
@@ -778,16 +765,6 @@ fn upload_url(app: &SharedApp, who: &Caller, a: UploadUrl) -> Result<Value> {
 #[derive(Deserialize)]
 struct OfConversation {
     conversation: String,
-    #[serde(default)]
-    format: Format,
-}
-
-#[derive(Deserialize, Clone, Copy, Default, PartialEq)]
-#[serde(rename_all = "lowercase")]
-enum Format {
-    #[default]
-    Zip,
-    Tar,
 }
 
 fn list(app: &SharedApp, who: &Caller, a: OfConversation) -> Result<Value> {
@@ -862,61 +839,6 @@ fn text_end(bytes: &[u8], wanted: usize) -> Result<usize> {
     let end = (1..=wanted).rev().find(starts_character);
     // One character may be longer than `wanted`.
     Ok(end.or_else(|| (wanted + 1..=valid).find(starts_character)).filter(|_| wanted > 0).unwrap_or(0))
-}
-
-fn bundle(app: &SharedApp, who: &Caller, handle: &str, rows: &[Row], format: Format) -> Result<Value> {
-    if rows.is_empty() {
-        return Err(Error::not_found("This conversation has no files."));
-    }
-    let limits = settings(app)?;
-    if rows.iter().map(|r| r.size).sum::<u64>() > limits.max_bundle_bytes {
-        return Err(too_large(limits.max_bundle_bytes));
-    }
-    let files = bundle_paths(rows)
-        .into_iter()
-        .zip(rows)
-        .map(|(path, row)| {
-            row.verify(app)?;
-            Ok((path, row.open(app)?))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let (extension, media_type) =
-        if format == Format::Zip { ("zip", "application/zip") } else { ("tar", "application/x-tar") };
-    let name = format!("{handle}.{extension}");
-    let row = New::receiving("bundle", &who.agent, (name.clone(), name), Some(media_type.into())).insert(app)?;
-    let packed = row.create(app).and_then(|out| {
-        let mut out = if format == Format::Zip { archive::pack_zip(files, out) } else { archive::pack_tar(files, out) }
-            .map_err(broken)?;
-        finish(app, &row, &mut out)
-    });
-    let row = packed.inspect_err(|_| discard(app, &row.id))?;
-    let foreign = rows.iter().filter(|r| r.foreign()).filter_map(|r| r.provenance["trust"].as_str());
-    if let Some(lowest) = foreign.map(Trust::parse).max_by_key(|t| *t as u8) {
-        let trust = json!({"trust": lowest}).to_string();
-        app.store.with(|c| Ok(c.execute("UPDATE files SET provenance=?2 WHERE id=?1", params![row.id, trust])?))?;
-    }
-    audited(app, who, "download", &row);
-    Ok(json!({
-        "file": row.record(), "format": extension, "count": rows.len(),
-        "next": "Read the archive with file_read or file_url.",
-    }))
-}
-
-/// Paths inside the archive: clashing ones go into a folder named after their conversation.
-fn bundle_paths(rows: &[Row]) -> Vec<String> {
-    fn clashes(paths: &[String]) -> Vec<bool> {
-        let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
-        paths.iter().for_each(|p| *seen.entry(p).or_default() += 1);
-        paths.iter().map(|p| seen[p.as_str()] > 1).collect()
-    }
-    let mut paths: Vec<String> = rows.iter().map(|r| r.path.clone()).collect();
-    for (i, _) in clashes(&paths).into_iter().enumerate().filter(|(_, c)| *c) {
-        paths[i] = format!("{}/{}", rows[i].conversation.as_deref().unwrap_or("files"), rows[i].path);
-    }
-    for (i, _) in clashes(&paths).into_iter().enumerate().filter(|(_, c)| *c) {
-        paths[i] = format!("{}/{}", rows[i].id, rows[i].path);
-    }
-    paths
 }
 
 #[derive(Deserialize)]
@@ -1017,9 +939,6 @@ fn reserve(app: &SharedApp, who: &Caller, id: &str) -> Result<FileRef> {
             return Err(Error::conflict("This upload is not finished yet."));
         }
         // It mixes what several people wrote; as part of a message it would count as the sender's own words.
-        if row.kind == "bundle" {
-            return Err(Error::invalid("A bundle cannot be sent. Forward its conversation, or upload the files."));
-        }
         let now = util::now();
         let held = c.execute(
             "UPDATE files SET reserved_until=?2 WHERE id=?1 AND status='ready' AND reserved_until<?3",
@@ -1255,21 +1174,11 @@ fn dispatch(app: &SharedApp, who: &Caller, tool: &str, raw: Value) -> Result<Val
         "file_upload_url" => upload_url(app, who, args(raw)?),
         "files_list" => list(app, who, args(raw)?),
         "file_read" => read(app, who, args(raw)?),
-        "files_bundle" => {
-            let a: OfConversation = args(raw)?;
-            let rows = attached(app, &family(app, who, &a.conversation)?)?;
-            bundle(app, who, &a.conversation, &rows, a.format)
-        }
         "file_url" => url(app, who, &args::<OneFile>(raw)?.file),
         "file_delete" => {
             let id = args::<OneFile>(raw)?.file;
             delete(app, who, &id)?;
             Ok(json!({"deleted": id}))
-        }
-        "files_settings" => {
-            let changes = raw.as_object().filter(|m| m.values().any(|v| !v.is_null()));
-            let now = changes.map_or_else(|| settings(app), |m| set_settings(app, who, m))?;
-            Ok(serde_json::to_value(now)?)
         }
         _ => Err(Error::not_found(format!("Unknown tool: {tool}"))),
     }

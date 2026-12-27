@@ -167,23 +167,31 @@ Text, joined by blank lines:
 
 One page; no `nextCursor`. It contains only tools this caller could use (10-core, 3.5). Each entry has `name`, `title`,
 `description`, `inputSchema`, `annotations`, and `outputSchema: {"type":"object","additionalProperties":true}`.
-`memory_export` has no `outputSchema`. Blocks add tools named `<block>_<action>`; enabling a block while running adds its tools
+Blocks add tools named `<block>_<action>`; enabling a block while running adds its tools
 at once.
 
-As a reference point, an instance with only the MCP and webhook blocks lists 86 tools to the owner and 55 to a paired key
-**(observed)**.
+The original lists 86 tools to the owner and 55 to a paired key with only the MCP and webhook blocks **(observed)**. That is
+more than an agent can use well, so this server deviates twice. It has no tools for what the owner does in the dashboard:
+routes, channel modes, chat mains, memory settings, archives and levels, file settings, keys and devices. Nor does it have two
+names for one thing, such as the file-style memory tools or `agent_send`. And the list holds only everyday tools (`EVERYDAY` in
+`src/mcp/registry.rs`, about 20) and `more_tools`. A key limited to some tools gets exactly those instead. Every tool can still be
+called by its name.
+
+`more_tools(tool?, arguments?)`: without `tool`, `{tools: [{name, description}]}` of what the list leaves out; with `tool` alone, its
+`{name, description, inputSchema}`; with both it is a call of that tool, with the same validation, policy, limits and audit.
+`arguments` may be a JSON object written as text.
 
 Annotations always state all four hints:
 
 | Class | readOnly | destructive | idempotent | Tools |
 |---|---|---|---|---|
-| Read | true | false | true | `get_message`, `event_verify`, `event_get`, `crabwire_guide`, `modes_status`, `memory_search`, `memory_read`, `memory_list`, `memory_view`, `memory_history`, `memory_summary`, `memory_export`, `memory_backup_status`, `files_list`, `file_read`, `context_pack`, `project_list`, `routes_list`, `routes_resolve`, `switchboard_status`, `wait`, `inbox`, `muse_hook_status`, `status`, `result`, `targets`, `companion_list`, `visibility_list`, `connect_list`, `message_trace` |
-| Delete | false | true | true | `memory_delete`, `file_delete`, `routes_remove`, `muse_hook_revoke`, `companion_revoke`, `connect_revoke`, `webhook_revoke` |
-| Idempotent write | false | false | true | `memory_move`, `memory_promote`, `memory_rename`, `memory_restore`, `memory_settings`, `memory_level`, `files_settings`, `project_update`, `project_sync`, `routes_set`, `secrets_get`, `inbox_ack`, `cancel`, `visibility_set` |
+| Read | true | false | true | `get_message`, `event_verify`, `event_get`, `crabwire_guide`, `memory_search`, `memory_read`, `memory_list`, `memory_history`, `files_list`, `file_read`, `context_pack`, `project_list`, `switchboard_status`, `wait`, `inbox`, `status`, `result`, `targets`, `companion_list`, `message_trace` |
+| Delete | false | true | true | `memory_delete`, `file_delete`, `webhook_revoke` |
+| Idempotent write | false | false | true | `memory_move`, `memory_restore`, `project_update`, `secrets_get`, `inbox_ack`, `cancel`, `visibility_set` |
 | Write | false | false | false | all others |
 
 `openWorldHint` is true for `send`, `reply`, `status`, `result`, `targets`, `context_pack`, `setup_test`, `connect`,
-`companion_invoke`, `agent_send`, `cloud_session_register`, `webhook_test`; false for the rest.
+`companion_invoke`, `cloud_session_register`, `webhook_test`; false for the rest.
 
 Note that `wait` and `inbox` are marked read-only although they move the caller's read position.
 
@@ -209,57 +217,36 @@ Note that `wait` and `inbox` are marked read-only although they move the caller'
 | `memory_list` | `project`?, `include_general`=true, `namespace`?, `limit` 1..200 =50, `offset` ≥0 =0, `scopes` string[]?, `since`? |
 | `memory_read` | `id`?, `scope`?, `namespace`?, `key`?, `path`? |
 | `memory_delete` | `id`?, `path`? |
-| `memory_move` / `memory_promote` | `id` REQ, `to_scope` REQ / `id` REQ, `to`="general" |
-| `memory_view` | `path`="/memories", `view_range` int[]? |
-| `memory_create` | `path` REQ, `file_text` REQ, `tags` string[]?, `confirm_general`=false, `overwrite`=false |
-| `memory_str_replace` | `path` REQ, `old_str` REQ, `new_str`="" |
-| `memory_insert` | `path` REQ, `insert_line` int REQ, `insert_text` REQ |
-| `memory_rename` | `old_path` REQ, `new_path` REQ |
+| `memory_move` | `id` REQ, `to_scope` REQ |
 | `memory_history` / `memory_restore` | `id`?, `path`?, `limit`=20 / `rev` int REQ, `id`?, `path`? |
-| `memory_summary` | `project`?, `scopes` string[]?, `limit_chars` ≥1 =6000 |
 | `memory_sync` | `source` REQ, `items` object[] REQ, `project`?, `scope`? |
-| `memory_level` | `agent`?, `recall` always\|proactive\|lazy?, `save` proactive\|on-request\|off? |
-| `memory_settings` | `sync` bool? |
-| `memory_import` | `zip_base64` REQ, `trust_owner`=false, `overwrite`=false |
-| `memory_backup_configure` | `remote`?, `branch`?, `author_name`?, `author_email`?, `enabled` bool? |
-| `memory_backup_restore` | `ref`?, `trust_owner`=false, `overwrite`=false |
 | `project_list` | `include_archived`=false, `hint`? |
 | `project_create` | `slug` REQ, `name` REQ, `description`="", `links` object?, `private`=false |
 | `project_update` | `slug` REQ, `name`?, `description`?, `links` object?, `new_slug`?, `archived` bool?, `private` bool?, `force`=false |
-| `project_sync` | `slug`?, `force`=false |
-| `routes_set` | `target` REQ, `project`?, `agent`?, `defaults` object?, `allow_override`=false, `note`="" |
-| `routes_remove`, `routes_resolve` | `project`?, `agent`?, `block`? |
 | `file_upload` | `data_base64` REQ, `name`?, `path`?, `upload`?, `final`=true, `sha256`?, `media_type`?, `unpack`=false |
 | `file_upload_url` | `name` REQ, `path`?, `size` ≥0?, `sha256`?, `media_type`? |
-| `files_list` / `files_bundle` | `conversation` REQ / `conversation` REQ, `format` zip\|tar =zip |
+| `files_list` | `conversation` REQ |
 | `file_read` | `file` REQ, `offset` ≥0 =0, `length` 1..4194304 =1048576, `encoding` base64\|text =base64 |
 | `file_url`, `file_delete` | `file` REQ |
-| `files_settings` | `max_bundle_bytes`?, `max_file_bytes`?, `max_files`?, `retention_days`?, `url_ttl_seconds`? (ints) |
 | `visibility_set` | `resource` REQ, `visibility` string\|string[] REQ |
-| `space_mode` | `block` REQ, `space` REQ, `mode` REQ, `channel`="", `actions` string[]?, `project`?, `target`? |
 | `connect` | `what` REQ, `project`?, `choose` object? |
 | `connect_code` | `agent` REQ, `project`?, `client`?, `deliver`=false |
-| `connect_list` / `connect_revoke` | `include_revoked`=false / `key_id`?, `agent`? |
 | `agent_rename` | `old` REQ, `new` REQ |
 | `secrets_get` | `name`? |
 | `event_get` / `event_verify` | `webhook_id` REQ / `webhook_id` REQ, `body_sha256`?, `body`? |
 | `webhook_keys` | `action` status\|rotate =status, `overlap_s`=604800 |
 | `crabwire_guide` | `trigger` wake\|message\|handoff\|setup =wake, `include_docs`=false |
 | `report_issue` | `title` REQ, `what_happened` REQ, `expected` REQ, `steps`="", `summary`="", `notes`="", `notice`? |
-| `muse_hook_setup` | `poll_interval_secs` 5..30 =5 |
-| `agent_send` | `to` REQ, `text` REQ, `project`?, `in_reply_to`?, `forward`?, `conversation`? |
-| no parameters | `switchboard_status`, `modes_status`, `routes_list`, `visibility_list`, `setup_test`, `login_link`, `memory_export`, `memory_backup_status`, `memory_backup_now`, `muse_hook_test`, `muse_hook_status`, `muse_hook_revoke` |
+| no parameters | `switchboard_status`, `setup_test`, `login_link`, `companion_code`, `companion_list` |
 
-`agent_send` is a deprecated alias for a mailbox `send`. It exists while config `mcp.legacy_aliases` is true (default). Its `to` in the
-result has no `agent:` prefix, and it refuses `in_reply_to` and `forward`. The same bare `to` appears in `setup_test`.
+The `to` in the result of `setup_test` has no `agent:` prefix.
 
 `event_verify.body` must reach the check as the exact string sent, even when it looks like JSON.
 
 ### 4.3 `tools/call` results
 
 - Object results: `structuredContent` is the object, and `content` is one text block with the same object as compact JSON.
-- String results (`context_pack`, `memory_view`, `memory_create`, `memory_str_replace`, `memory_insert`, `memory_rename`,
-  `memory_summary`): `content` has the plain text and `structuredContent` is `{"result":"<text>"}`.
+- String results (`context_pack`): `content` has the plain text and `structuredContent` is `{"result":"<text>"}`.
 - Errors: `isError:true`, one text block, no `structuredContent` except the owner approval (10-core, 3.4). HTTP 200.
 - An unknown tool is a tool error, not a protocol error **(observed)**:
 

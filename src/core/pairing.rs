@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS pair_requests (
 ) WITHOUT ROWID;
 ";
 
-pub const TOOLS: &[&str] = &["connect_code", "connect_list", "connect_revoke", "agent_rename"];
+pub const TOOLS: &[&str] = &["connect_code", "agent_rename"];
 
 const CODE_LETTERS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LIFE: f64 = 600.0;
@@ -569,8 +569,6 @@ async fn code_form(State(app): State<SharedApp>, form: OwnerForm) -> Response {
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<ToolOutput> {
     let out = match tool {
         "connect_code" => connect_code(app, who, crate::types::args(args)?).await?,
-        "connect_list" => list(app, args["include_revoked"] == true)?,
-        "connect_revoke" => revoke(app, who, args["key_id"].as_str(), args["agent"].as_str())?,
         "agent_rename" => {
             rename(app, who, args["old"].as_str().unwrap_or_default(), args["new"].as_str().unwrap_or_default())?
         }
@@ -634,23 +632,12 @@ fn has_oauth(app: &SharedApp, agent: &str) -> Result<bool> {
     Ok(oauth::clients(app)?.iter().any(|c| c["agent"] == agent))
 }
 
-fn list(app: &SharedApp, include_revoked: bool) -> Result<Value> {
-    let rows = keys(app, include_revoked)?.into_iter().map(|k| {
-        json!({
-            "id": k.key.id, "agent": k.key.agent, "project": k.key.project, "client": k.key.client,
-            "created_by": k.created_by, "created_at": util::iso(k.created_at),
-            "last_used_at": k.last_used_at.map(util::iso), "revoked_at": k.revoked_at.map(util::iso),
-        })
-    });
-    Ok(json!({"keys": rows.collect::<Vec<_>>()}))
-}
-
 /// Revokes one key, or all keys of an agent. A key that was revoked before counts as 0.
-fn revoke(app: &SharedApp, who: &Caller, key_id: Option<&str>, agent: Option<&str>) -> Result<Value> {
+pub fn revoke(app: &SharedApp, who: &Caller, key_id: Option<&str>, agent: Option<&str>) -> Result<Value> {
     let (key_id, agent) = (key_id.map(str::trim), agent.map(|a| a.trim().to_lowercase()));
     let (key_id, agent) = (key_id.filter(|s| !s.is_empty()), agent.filter(|s| !s.is_empty()));
     if key_id.is_none() && agent.is_none() {
-        return Err(Error::invalid("Give key_id or agent; connect_list shows both."));
+        return Err(Error::invalid("Give key_id or agent."));
     }
     let revoked: Vec<(String, String)> = app.store.tx(|tx| {
         let matches = "(?1 IS NULL OR id=?1) AND (?2 IS NULL OR agent=?2)";
@@ -660,7 +647,7 @@ fn revoke(app: &SharedApp, who: &Caller, key_id: Option<&str>, agent: Option<&st
             |r| r.get(0),
         )?;
         if !known {
-            return Err(Error::not_found("No key matches; connect_list shows the keys."));
+            return Err(Error::not_found("No key matches."));
         }
         let sql =
             format!("UPDATE pair_keys SET revoked_at=?3 WHERE revoked_at IS NULL AND {matches} RETURNING id, agent");
@@ -699,7 +686,7 @@ pub fn remove(app: &SharedApp, who: &Caller, agent: &str) -> Result<()> {
         if keys == 0 && !signed_in {
             return Err(Error::new(404, "agent_not_found", format!("There is no agent named {agent}.")));
         }
-        for table in ["pair_codes", "pair_requests", "claim_delivered", "muse_hooks"] {
+        for table in ["pair_codes", "pair_requests", "claim_delivered"] {
             tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
         }
         grok_routine::remove_agent(tx, agent)?;

@@ -30,8 +30,7 @@ impl Discord {
         let mut out = vec![];
         let token = chat::bot_token(app, &self.cfg).is_some();
         if !token {
-            let tool = format!("{}_provision", name.replace('-', "_"));
-            out.push(format!("Save the bot token: the owner opens the link that {tool} returns."));
+            out.push("Save the bot token: connect(what=\"discord\") gives the owner a link for it.".into());
         } else if chat::token_is_rejected(app, &self.cfg)? {
             out.push(format!("Replace the {env} credential for {name}."));
         }

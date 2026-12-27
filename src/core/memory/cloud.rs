@@ -468,7 +468,11 @@ pub struct Cloud(pub Service);
 
 impl Job for Cloud {
     fn delays(&self, app: &SharedApp) -> (Duration, Duration) {
-        super::backup::Backup.delays(app)
+        let seconds = |key: &str, default| app.cfg.f64(key, default).clamp(0.0, 86_400.0);
+        (
+            Duration::from_secs_f64(seconds("memory.backup.debounce_s", 30.0)),
+            Duration::from_secs_f64(seconds("memory.backup.max_delay_s", 300.0)),
+        )
     }
 
     async fn run(&self, app: SharedApp) -> Option<Duration> {

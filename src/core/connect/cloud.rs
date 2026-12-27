@@ -75,8 +75,13 @@ impl Setup<'_> {
                         if let Some(p) = &project {
                             arguments["project"] = json!(p);
                         }
-                        let text = format!("Send the work for {place} to {}.", captain.name);
-                        plan.next(Step::you(text).call("routes_set", arguments));
+                        if self.who.owner {
+                            routes::set(self.app, self.who, arguments)?;
+                            plan.done(format!("Work for {place} goes to {}.", captain.name));
+                        } else {
+                            let to = &arguments["target"];
+                            plan.next(Step::you(format!("Send work for {place} to {} with to={to}.", captain.name)));
+                        }
                     }
                 }
             }

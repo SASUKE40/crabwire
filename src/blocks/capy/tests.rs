@@ -410,8 +410,8 @@ async fn names_are_resolved() {
     w.keys_entered().await;
     let e = to("capy:captain:ada").await.unwrap_err();
     assert!(e.message.contains("jam_Twin") && e.message.contains(CAPTAIN), "{}", e.message);
-    let e = w.tool(&agent("claude"), "capy_delegate", json!({"task": "x"})).await.unwrap_err();
-    assert!(e.message.contains("No route"), "{}", e.message);
+    let e = w.send("claude", json!({"task": "x"})).await.unwrap_err();
+    assert!(e.message.contains("Name a Captain with to"), "{}", e.message);
 }
 
 // ---- The stream ----
@@ -536,7 +536,7 @@ async fn a_restart_resumes_and_old_handles_expire() {
 async fn cancel_stops_following_only() {
     let w = world().await;
     let handle = w.task("claude", "x").await;
-    w.tool(&agent("claude"), "capy_cancel", json!({"handle": handle})).await.unwrap();
+    messaging::call(&w.app, &agent("claude"), "cancel", json!({"conversation": handle})).await.unwrap();
     until("no reader", || w.health()["following"] == 0).await;
     w.fake.says(CAPTAIN, "too late");
     settle().await;
@@ -664,9 +664,7 @@ async fn status_result_and_who_may_read() {
 #[tokio::test]
 async fn a_target_limit_holds_for_raw_threads() {
     let w = world().await;
-    routes::call(&w.app, &owner(), "routes_set", json!({"target": "capy:project:project_one", "agent": "codex"}))
-        .await
-        .unwrap();
+    routes::set(&w.app, &owner(), json!({"target": "capy:project:project_one", "agent": "codex"})).unwrap();
     let crew = json!({"title": "Crew", "status": "working", "captain": {"jamId": CAPTAIN, "name": "Ada"}});
     w.fake.thread("jam_Crew1", crew);
     w.fake.thread("jam_Work1", json!({"title": "Work", "status": "working", "projectId": "project_one"}));
@@ -749,23 +747,6 @@ async fn lists_and_digests() {
     w.project("shop", "Shop", json!({"capy_project": "project_one"}));
     w.tool(&me, "capy_list", json!({"scope": "project", "project": "shop"})).await.unwrap();
     assert_eq!(w.fake.seen("GET /threads")[0].query, "projectId=project_one&limit=10");
-
-    // The older names lead to the same conversation.
-    let sent = w.tool(&me, "capy_delegate", json!({"task": "y"})).await.unwrap();
-    assert_eq!((&sent["thread_id"], &sent["route"]), (&json!(CAPTAIN), &json!("explicit")));
-    let got = w.tool(&me, "capy_inbox", json!({"handle": sent["handle"], "limit": 100})).await.unwrap();
-    assert!(got["items"].is_array() && got["cursor"].is_i64(), "{got}");
-    let waited = w.tool(&me, "capy_wait", json!({"handle": sent["handle"], "timeout_s": 1})).await.unwrap();
-    assert!(waited.is_object());
-}
-
-#[tokio::test]
-async fn older_names_can_be_turned_off() {
-    let app = App::for_tests(test_config(json!({"mcp": {"legacy_aliases": false}, "blocks": {"capy": {}}})));
-    let block = app.block("capy").unwrap();
-    assert_eq!(block.manifest().tools, ["capy_list", "capy_captain_digest", "capy_captains"]);
-    let e = block.call_tool(&app, &agent("claude"), "capy_wait", json!({})).await.unwrap_err();
-    assert_eq!(e.message, "Unknown tool: capy_wait");
 }
 
 #[tokio::test]

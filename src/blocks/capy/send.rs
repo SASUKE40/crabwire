@@ -109,8 +109,7 @@ impl Hub {
             (true, Some((place, _))) => place.clone(),
             (true, None) => {
                 return Err(Error::invalid(format!(
-                    "No route leads to a Captain. Name one with to, or set a route: \
-                     routes_set(target=\"{}:captain:<name>\").",
+                    "Name a Captain with to, for example {}:captain:<name>.",
                     self.name()
                 )));
             }

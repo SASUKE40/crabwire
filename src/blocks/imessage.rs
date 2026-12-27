@@ -324,7 +324,7 @@ impl Block for Imessage {
             kind: "both",
             level: Level { out: Some("L1"), in_: Some("poll") },
             speaks: vec!["message", "status", "question", "result", "error"],
-            tools: ["reply", "status"].map(|t| format!("{}_{t}", self.cfg.name)).into(),
+            tools: vec![format!("{}_reply", self.cfg.name)],
             needs: json!({"companion": [CAPABILITY]}),
             config_schema: json!({"type": "object", "properties": {
                 "connect": {"type": "boolean", "default": true},

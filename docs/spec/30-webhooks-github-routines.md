@@ -895,6 +895,8 @@ returned `from` and `trust`, not the text.
 
 ### E.5 Tools
 
+Only `routine_pickup` is a tool. The others below are steps that `connect(what="claude-project")` and the dashboard run.
+
 ```
 routine_list()
 routine_add(fire_url, token, project?, name?, primary?, replace=false)

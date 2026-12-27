@@ -73,12 +73,7 @@ fn success(tool: &str, out: ToolOutput) -> Value {
     };
     let mut content = vec![json!({"type": "text", "text": text})];
     content.extend(out.content);
-    let mut result = json!({"content": content, "isError": false});
-    // The archive travels as an embedded resource; the tool declares no output schema.
-    if tool != "memory_export" {
-        result["structuredContent"] = structured;
-    }
-    result
+    json!({"content": content, "isError": false, "structuredContent": structured})
 }
 
 /// The object as compact JSON. A file fetched from a device is named rather than repeated.
@@ -147,16 +142,6 @@ mod tests {
     }
 
     #[test]
-    fn exports_carry_an_embedded_file_and_no_structured_content() {
-        let resource =
-            json!({"type": "resource", "resource": {"uri": "crabwire://memory/export/20260105.zip", "blob": "UEs="}});
-        let out =
-            success("memory_export", ToolOutput { structured: json!("1 entry"), content: vec![resource.clone()] });
-        assert_eq!(out["content"], json!([{"type": "text", "text": "1 entry"}, resource]));
-        assert!(out.get("structuredContent").is_none());
-    }
-
-    #[test]
     fn device_files_are_only_in_structured_content() {
         let out = success("companion_invoke", json!({"result": {"name": "a", "content_b64": "QUJD"}}).into());
         assert!(!text(&out).contains("QUJD"));
@@ -168,7 +153,7 @@ mod tests {
         let msg = |tool: &str, e: Error, ran| text(&failure(tool, &e, ran)).to_string();
         assert_eq!(msg("send", Error::invalid("text is empty"), true), "Error executing tool send: text is empty");
         assert_eq!(msg("send", Error::invalid("Check task."), false), "Check task.");
-        assert_eq!(msg("routes_set", Error::forbidden("not yours"), true), "not yours");
+        assert_eq!(msg("project_update", Error::forbidden("not yours"), true), "not yours");
         assert_eq!(msg("status", Error::not_found("Conversation not found."), true), "Conversation not found.");
         assert_eq!(msg("memory_write", Error::invalid("bad namespace"), true), "bad namespace");
         assert!(!msg("send", Error::internal("no such table: x"), true).contains("table"));

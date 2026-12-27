@@ -92,20 +92,20 @@ async fn keys_are_listed_and_revoked() {
     let (first, token) = issue(&app, "helper", None, None, "claude").unwrap();
     let (second, _) = issue(&app, "helper", None, Some("cli"), "owner").unwrap();
     lookup(&app, &token).unwrap().unwrap();
-    let keys = tool(&app, "connect_list", json!({})).await.unwrap()["keys"].clone();
-    assert_eq!((&keys[0]["id"], &keys[1]["id"]), (&json!(second), &json!(first)));
-    assert_eq!((&keys[1]["created_by"], &keys[1]["revoked_at"]), (&json!("claude"), &Value::Null));
-    assert!(keys[1]["last_used_at"].is_string() && keys[0]["last_used_at"].is_null());
+    let listed = keys(&app, false).unwrap();
+    assert_eq!((&listed[0].key.id, &listed[1].key.id), (&second, &first));
+    assert_eq!((listed[1].created_by.as_str(), listed[1].revoked_at), ("claude", None));
+    assert!(listed[1].last_used_at.is_some() && listed[0].last_used_at.is_none());
 
-    assert!(tool(&app, "connect_revoke", json!({})).await.is_err());
-    assert_eq!(tool(&app, "connect_revoke", json!({"key_id": "ak_no"})).await.unwrap_err().status, 404);
-    assert_eq!(tool(&app, "connect_revoke", json!({"key_id": first})).await.unwrap(), json!({"revoked": 1}));
+    let revoke = |key: Option<&str>, agent: Option<&str>| revoke(&app, &owner(), key, agent);
+    assert_eq!(revoke(None, None).unwrap_err().status, 400);
+    assert_eq!(revoke(Some("ak_no"), None).unwrap_err().status, 404);
+    assert_eq!(revoke(Some(&first), None).unwrap(), json!({"revoked": 1}));
     assert!(lookup(&app, &token).unwrap().is_none());
-    assert_eq!(tool(&app, "connect_revoke", json!({"key_id": first})).await.unwrap(), json!({"revoked": 0}));
-    assert_eq!(tool(&app, "connect_revoke", json!({"agent": "Helper"})).await.unwrap(), json!({"revoked": 1}));
-    assert_eq!(tool(&app, "connect_list", json!({})).await.unwrap(), json!({"keys": []}));
-    let all = tool(&app, "connect_list", json!({"include_revoked": true})).await.unwrap();
-    assert_eq!(all["keys"].as_array().unwrap().len(), 2);
+    assert_eq!(revoke(Some(&first), None).unwrap(), json!({"revoked": 0}));
+    assert_eq!(revoke(None, Some("Helper")).unwrap(), json!({"revoked": 1}));
+    assert!(keys(&app, false).unwrap().is_empty());
+    assert_eq!(keys(&app, true).unwrap().len(), 2);
 }
 
 #[tokio::test]
@@ -117,7 +117,7 @@ async fn delivery_to_an_agent_that_can_sign_in() {
     assert_eq!((&made["next"]["by"], &made["next"]["secret"]), (&json!("you"), &made["secret"]));
     assert!(made.get("code").is_none() && !made.to_string().contains("crabwire_"));
     assert_eq!(claims::waiting_for(&app, "codex").unwrap(), [format!("pairing:{id}")]);
-    tool(&app, "connect_revoke", json!({"key_id": id})).await.unwrap();
+    revoke(&app, &owner(), Some(id), None).unwrap();
     assert!(claims::waiting_for(&app, "codex").unwrap().is_empty(), "revoked keys are not handed out");
     let made = tool(&app, "connect_code", json!({"agent": "stranger", "deliver": true})).await.unwrap();
     assert!(made["code"].is_string());
@@ -278,7 +278,7 @@ async fn renames_move_rights_and_what_the_agent_left() {
 
     limit("aide", json!({"tools": null}));
     assert!(access::current(&app, &before).unwrap().unwrap().limits.tools.is_none(), "rights as they are now");
-    tool(&app, "connect_revoke", json!({"key_id": id})).await.unwrap();
+    revoke(&app, &owner(), Some(&id), None).unwrap();
     issue(&app, "aide", None, None, "owner").unwrap();
     assert!(access::current(&app, &before).unwrap().is_none(), "another key of the same agent does not count");
 }

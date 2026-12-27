@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS visibility (
 ) WITHOUT ROWID;
 ";
 
-pub const TOOLS: &[&str] = &["visibility_list", "visibility_set"];
+pub const TOOLS: &[&str] = &["visibility_set"];
 
 const KINDS: [&str; 5] = ["target", "channel", "memory", "route", "tool"];
 
@@ -268,7 +268,7 @@ async fn set(app: &SharedApp, who: &Caller, a: SetArgs) -> Result<Value> {
     }
     let ruled = stored(app, &name)?.is_some() || configured(app).contains_key(&name);
     if !ruled && !known(app, who).await?.contains(&name) {
-        return Err(Error::not_found(format!("There is no resource '{name}'. See visibility_list.")));
+        return Err(Error::not_found(format!("There is no resource '{name}'.")));
     }
     let entry = audit::Entry::by(who, "visibility", "visibility_set").target(&name).outcome("ok", value.to_string());
     put(app, &name, Some(value))?;

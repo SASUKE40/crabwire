@@ -308,7 +308,6 @@ Response: `{pending_writes[], turn_cap|null, pauses[], conversations[], next_cur
 
 **Backup view** (`view=backup`):
 
-- `GET` / `POST /api/memory/backup` with `{remote, branch, author_name, author_email, enabled, credential_saved, credential_claimed_at, last_attempt_at, last_success_at, last_commit, last_error, git_available}`.
 - `POST` with `"claim":true` adds `link` and `link_expires_at`: a private page where the owner stores the Git credential. The client opens it only if it is HTTPS (or HTTP on loopback) and its path starts with `/claim/` or `/routines/claim/`; it shows a countdown.
 - `POST /api/memory/backup/now` starts a backup. `POST /api/memory/backup/restore` restores from the remote after confirmation and reports counts.
 - `last_error` is shown as one of four hints: credential problem, remote branch changed, repository not found, connection problem.

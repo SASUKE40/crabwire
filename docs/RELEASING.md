@@ -78,7 +78,7 @@ The second command prints a one-time link that works for five minutes. Run it ag
 - Before a new version first opens the data, it saves a copy of the database and the keys in `/data/backups/auto`. `backup.keep` and `backup.max_age_days` limit these copies. `crabwire restore FILE --force`, run with the earlier version while the server is stopped, brings one back.
 - The owner key is created in `/data` on first start, so the volume holds secrets.
 - Put a configuration file at `/data/config/crabwire.yaml` or mount it at `/config/crabwire.yaml`.
-- The image has no shell and no Git, so memory backup to a Git repository does not work in it.
+- The image has no shell.
 - The health check runs `crabwire status`.
 
 Build the image from local source, on x86-64 Linux with `musl-tools` installed:

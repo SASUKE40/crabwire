@@ -202,8 +202,8 @@ async fn remove_route(State(app): App, owner: Owner, Path(id): Path<String>) -> 
     let missing = || Failure::new(404, "route_not_found");
     let id = digits(&id).ok_or_else(missing)?;
     let row = table::list(&app)?.into_iter().find(|r| r["id"] == id).ok_or_else(missing)?;
-    let args = json!({"agent": row["agent"], "project": row["project"], "block": row["destination"]});
-    table::call(&app, &owner.caller(), "routes_remove", args).await?;
+    let text = |key: &str| row[key].as_str();
+    table::remove(&app, &owner.caller(), text("agent"), text("project"), text("destination"))?;
     Ok(Json(json!({"id": id, "removed": true})))
 }
 

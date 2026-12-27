@@ -3,7 +3,7 @@
 //!
 //! A platform block parses its config with [`parse_spaces`], registers a [`Transport`] in `build` or `start`, passes
 //! each incoming message to [`handle`] and implements `Block::relay` with [`relay`]. [`post`], [`reply_ref`],
-//! [`status`] and [`provision`] are the bodies of its tools; [`Health`] and [`bot_token`] cover its connection.
+//! [`status`] is what it reports; [`Health`] and [`bot_token`] cover its connection.
 
 use crate::{Result, app::SharedApp, config::BlockCfg, types::*};
 use async_trait::async_trait;
@@ -39,7 +39,7 @@ pub use ledger::{
 };
 pub use listing::{MainFilter, has_direct_messages, mains, places};
 pub use relay::{post, relay, reply_ref};
-pub use status::{Health, provision, status};
+pub use status::{Health, status};
 pub use token::{BotToken, bot_token, reject_token, token_accepted, token_env, token_is_rejected};
 
 use super::notices;
@@ -237,7 +237,7 @@ pub trait Transport: Send + Sync {
     fn caps(&self) -> Value {
         Value::Null
     }
-    /// Channels the block knows of, for `modes_status`.
+    /// Channels the block knows of, for the list of modes.
     fn places(&self, _app: &SharedApp) -> Vec<super::modes::Place> {
         vec![]
     }

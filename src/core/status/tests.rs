@@ -166,7 +166,7 @@ async fn the_tool_answers_owner_and_limited_agents() {
     who.owner = true;
     let out = call(&app, &who, "switchboard_status", json!({})).await.unwrap().structured;
     let keys: Vec<&str> = out.as_object().unwrap().keys().map(String::as_str).collect();
-    assert_eq!(keys[..3], ["you", "wait", "capy_wait"]);
+    assert_eq!(keys[..2], ["you", "wait"]);
     let place = |k: &str| keys.iter().position(|x| *x == k).unwrap();
     assert_eq!(place("companions"), place("static_keys") + 1);
     assert_eq!(keys[keys.len() - 2..], ["agents", "connected"]);

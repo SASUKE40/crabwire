@@ -296,7 +296,10 @@ async fn agents_pair_by_code_or_by_asking() {
 
     let mut stream = site.events(&asker, "").await;
     assert_eq!(stream.next().await.unwrap().0, "ready");
-    site.tool(OWNER, "connect_revoke", json!({"key_id": made["key_id"]})).await;
+    let csrf = site.get("/auth/session", &[("cookie", &cookie)]).await.json()["csrf"].clone();
+    let headers = [("cookie", cookie.as_str()), ("origin", BASE), ("x-csrf-token", csrf.as_str().unwrap())];
+    let revoke = format!("/api/pairing/keys/{}/revoke", made["key_id"].as_str().unwrap());
+    assert_eq!(site.send("POST", &revoke, &headers, String::new()).await.status, 200);
     assert!(stream.next().await.is_none(), "a revoked key hears nothing more");
     assert_eq!(site.call(&asker, "inbox", json!({})).await.unwrap_err().status, 401);
 }

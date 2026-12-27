@@ -1,4 +1,4 @@
-//! What `chat_main` and `modes_status` list about chats.
+//! What the dashboard lists about chats: main targets and modes.
 
 use super::{Directory, Space, Transport, display, ledger, route, slug_of};
 use crate::{
@@ -24,7 +24,7 @@ pub fn has_direct_messages(app: &SharedApp, block: &str) -> bool {
     super::platform(app, block).is_some_and(|p| p.dm && !p.owner_only)
 }
 
-/// Answer of `chat_main`: who answers in each space and chat.
+/// Who answers in each space and chat.
 pub async fn mains(app: &SharedApp, who: &Caller, filter: &MainFilter) -> Result<Value> {
     let wanted = |asked: &Option<String>, name: &str| {
         asked.as_deref().map(str::trim).filter(|a| !a.is_empty()).is_none_or(|a| a == name)
@@ -113,7 +113,7 @@ fn space_mains(
     Ok(json!({"space": space.label, "main": main("", space.project.as_deref())?, "chats": rows}))
 }
 
-/// Places of a chat block for `modes_status`: each space and every channel that is configured, was changed or was
+/// Places of a chat block for the list of modes: each space and every channel that is configured, was changed or was
 /// active lately.
 pub fn places(app: &SharedApp, block: &str) -> Result<Vec<Place>> {
     let transport = super::transport(app, block);

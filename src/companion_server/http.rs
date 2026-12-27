@@ -1,6 +1,6 @@
-//! `/companion/*`, `/pairing/companion` and the Muse hook route.
+//! `/companion/*`, and `/pairing/companion`.
 
-use super::{apps, device_caller, devices, devices::Row, events, frame, hub, hub::Failure, muse, pairing};
+use super::{apps, device_caller, devices, devices::Row, events, frame, hub, hub::Failure, pairing};
 use crate::{
     Error, Result,
     app::SharedApp,
@@ -39,7 +39,6 @@ pub fn routes() -> Router<SharedApp> {
         .route("/companion/update-status", post(update_status))
         .route("/companion/revoke", post(revoke))
         .route("/companion/{*rest}", any(unknown))
-        .route("/hooks/muse/{token}/state", get(muse::poll))
 }
 
 pub fn json(status: u16, body: &Value) -> Response {

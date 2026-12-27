@@ -6,7 +6,7 @@
 - `file_upload_url` gives a link for one PUT. That is the better way when you have a shell: `curl -T build.zip '<url>'`.
 - `path` keeps a folder layout. `unpack=true` turns an archive into separate files.
 
-**Receive.** `files_list(conversation=...)`, then `file_read(file=..., encoding="text")` in chunks, or `file_url` for a one-time download link. `files_bundle` packs everything into one zip or tar.
+**Receive.** `files_list(conversation=...)`, then `file_read(file=..., encoding="text")` in chunks, or `file_url` for a one-time download link.
 
 Only the people and agents in a conversation can read its files. They expire, 30 days after sending by default. Uploads that are never sent expire after a day.
 

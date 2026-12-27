@@ -407,7 +407,7 @@ fn decorate(headers: &mut HeaderMap, path: &str) {
 
 /// The path as it may appear in a log: links and hook addresses that carry a secret are cut.
 fn redact(path: &str) -> String {
-    for prefix in ["/claim/", "/routines/claim/", "/claims/", "/hooks/muse/", "/grant/"] {
+    for prefix in ["/claim/", "/routines/claim/", "/claims/", "/grant/"] {
         if path.starts_with(prefix) {
             return format!("{prefix}[redacted]");
         }

@@ -6,6 +6,7 @@ use crate::{
     Error, Result,
     app::SharedApp,
     core::{agents, connect, memory, projects},
+    mcp::registry,
     types::*,
 };
 use serde::Deserialize;
@@ -14,7 +15,7 @@ use serde_json::{Map, Value, json};
 /// Tables of this module; idempotent.
 pub const SCHEMA: &str = "";
 
-pub const TOOLS: &[&str] = &["crabwire_guide"];
+pub const TOOLS: &[&str] = &["crabwire_guide", registry::MORE];
 
 /// Version of the guide text. Raise it when the working rules change.
 const VERSION: &str = "1.0";
@@ -36,7 +37,7 @@ This server connects you with the owner's other agents, chat channels, repositor
 
 Call `crabwire_guide` once at the start of a session or wake, and work by it.
 
-`inbox` reads new messages and `wait` blocks until one arrives. Answer with `reply` and the item's own `handle`, unchanged. Start new work with `send`; `targets` lists who can take it.
+`inbox` reads new messages and `wait` blocks until one arrives. Answer with `reply` and the item's own `handle`, unchanged. Start new work with `send`; `targets` lists who can take it. `more_tools` has every other tool that a guide or a result names.
 
 New messages: read `inbox` when you connect and at the start of every session, then listen in the first of these ways that your app can do:
 1. MCP events. Keep the event stream of this server open (`GET` on the MCP address with `Accept: text/event-stream`, or `subscriptions/listen` for `crabwire://inbox/me`), or give `events/subscribe` an HTTPS address of yours for `switchboard.message.created`. Read `inbox` whenever it reports something.
@@ -64,12 +65,8 @@ pub fn instructions(app: &SharedApp, _who: &Caller) -> String {
 }
 
 /// Last line of the `initialize` instructions: whether native memory is to be copied in.
-pub async fn memory_sync_line(app: &SharedApp) -> &'static str {
-    let stored = match memory::call(app, &Caller::system("mcp"), "memory_settings", json!({})).await {
-        Ok(out) => out.structured["sync"].as_bool(),
-        Err(_) => None,
-    };
-    if stored.unwrap_or_else(|| app.cfg.bool("memory.sync", true)) {
+pub fn memory_sync_line(app: &SharedApp) -> &'static str {
+    if memory::sync_enabled(app).unwrap_or_default() {
         "Memory sync is on: copy lasting entries of your own memory here with `memory_sync`."
     } else {
         "Memory sync is off: do not copy your own memory here."
@@ -96,6 +93,7 @@ fn wake() -> String {
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<ToolOutput> {
     match tool {
         "crabwire_guide" => Ok(crabwire_guide(app, who, &crate::types::args(args)?).into()),
+        registry::MORE => Ok(registry::more(app, who, args["tool"].as_str())?.into()),
         _ => Err(Error::not_found(format!("Unknown tool: {tool}"))),
     }
 }

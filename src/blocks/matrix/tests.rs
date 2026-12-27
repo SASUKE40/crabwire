@@ -419,13 +419,3 @@ async fn a_disabled_connection_makes_no_calls() {
     assert_eq!(b.post(ROOM_A, "").await.unwrap_err().status, 409);
     assert!(b.home.log.lock().unwrap().is_empty());
 }
-
-#[tokio::test]
-async fn provisioning_gives_the_owner_a_link() {
-    let b = bench(json!({})).await;
-    let out = b.tool("matrix_provision", json!({})).await.unwrap();
-    assert!(out["link"].as_str().unwrap().starts_with("https://crabwire.example.com/"));
-    assert_eq!(out["setup"]["claim_pending"], true);
-    let agent = Caller { owner: false, ..Caller::system("test") };
-    assert_eq!(b.block.call_tool(&b.app, &agent, "matrix_provision", json!({})).await.unwrap_err().status, 403);
-}

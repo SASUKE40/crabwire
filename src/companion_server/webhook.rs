@@ -110,11 +110,9 @@ pub fn holder(app: &SharedApp, agent: &str) -> Result<Option<String>> {
 }
 
 /// Drops the route when the key that proved it was revoked or now belongs to another name.
-pub async fn recheck(app: &SharedApp, agent: &str) -> Result<()> {
+pub fn recheck(app: &SharedApp, agent: &str) -> Result<()> {
     let Some((_, key_id)) = app.store.with(|c| route(c, agent))? else { return Ok(()) };
-    let listed = pairing::call(app, &Caller::system("companion"), "connect_list", json!({})).await?.structured;
-    let keys = listed["keys"].as_array().ok_or_else(|| Error::internal("connect_list returned no keys"))?;
-    if !keys.iter().any(|k| k["id"] == *key_id && k["agent"] == *agent && k["revoked_at"].is_null()) {
+    if !pairing::keys(app, false)?.iter().any(|k| k.key.id == key_id && k.key.agent == agent) {
         app.store.with(|c| {
             let sql = "DELETE FROM companion_webhook_routes WHERE agent=?1 AND key_id=?2";
             Ok(c.execute(sql, [agent, &key_id])?)
@@ -139,7 +137,7 @@ pub async fn wake(app: &SharedApp, agent: &str, item: &Value) -> Result<()> {
     if holder(app, agent)?.is_none() || !may_read(&reader(app, agent)?, item["project"].as_str()) {
         return Ok(());
     }
-    recheck(app, agent).await?;
+    recheck(app, agent)?;
     let Some(device) = holder(app, agent)? else { return Ok(()) };
     let handle = item["handle"].as_str().unwrap_or_default();
     if prompts::is_delivering(app, handle, &device)? {

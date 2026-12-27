@@ -8,7 +8,7 @@ use crate::{
 use serde_json::Map;
 
 /// Tools that hold the request open. They end with it, so that nothing is marked read for a client that has left.
-const LONG_POLLS: &[&str] = &["wait", "slack_wait", "capy_wait"];
+const LONG_POLLS: &[&str] = &["wait"];
 
 impl Call {
     pub(super) async fn dispatch(&self, method: &str, params: &Value) -> Result<Reply, RpcError> {
@@ -17,7 +17,7 @@ impl Call {
             "initialize" if !modern => self.initialize(params).await?,
             "ping" if !modern => json!({}),
             "server/discover" if modern => self.discover(),
-            "tools/list" => json!({"tools": crate::mcp::registry::list(&self.app, &self.who)}),
+            "tools/list" => json!({"tools": crate::mcp::registry::shown(&self.app, &self.who)}),
             "tools/call" => return self.tools_call(params).await,
             "prompts/list" => self.prompts_list(),
             "prompts/get" => self.prompts_get(params)?,
@@ -61,7 +61,7 @@ impl Call {
             return Err(RpcError::params());
         }
         let version = if LEGACY.contains(&asked) { asked } else { LATEST_LEGACY };
-        let sync = guide::memory_sync_line(&self.app).await;
+        let sync = guide::memory_sync_line(&self.app);
         Ok(json!({
             "protocolVersion": version,
             "capabilities": self.capabilities(),
@@ -97,11 +97,12 @@ impl Call {
 
     async fn tools_call(&self, params: &Value) -> Result<Reply, RpcError> {
         let Some(name) = params["name"].as_str().map(str::to_string) else { return Err(RpcError::params()) };
-        let mut args = match &params["arguments"] {
+        let args = match &params["arguments"] {
             Value::Null => json!({}),
             Value::Object(m) => Value::Object(m.clone()),
             _ => return Err(RpcError::params()),
         };
+        let (name, mut args) = crate::mcp::registry::meant(name, args);
         if LONG_POLLS.contains(&name.as_str()) {
             return Ok(tokio::select! {
                 result = call_result(&self.app, &self.who, &name, args) => Reply::Result(result),

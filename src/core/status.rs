@@ -249,8 +249,8 @@ fn instance_problems(app: &SharedApp, totals: &messaging::Totals) -> Result<Vec<
     };
     out.extend(counted(
         totals.owner_pending,
-        "message for you waits for an agent that can take it. Set a route for the owner.",
-        "messages for you wait for an agent that can take them. Set a route for the owner.",
+        "message for you waits for an agent that can take it. Connect one.",
+        "messages for you wait for an agent that can take them. Connect one.",
     ));
     out.extend(counted(
         totals.stuck,
@@ -393,7 +393,7 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
         you["scopes"] = json!(scopes);
     }
     let wait = json!({"default_s": 60.0, "max_s": 90.0});
-    let mut out = Map::from_iter([("you".into(), you), ("wait".into(), wait.clone()), ("capy_wait".into(), wait)]);
+    let mut out = Map::from_iter([("you".into(), you), ("wait".into(), wait)]);
     let Value::Object(mut status) = full(app, who.owner)? else {
         return Err(Error::internal("the status is not an object"));
     };

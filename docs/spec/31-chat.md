@@ -111,9 +111,10 @@ Every resource is **private** (owner only) unless made shared.
 
 A non-owner reaches a target only if **both** the channel and the target allow them.
 
-Tools:
+The dashboard lists them as `{defaults, resources: [{resource, visibility, source, fixed}]}`; `source` is `override`, `config` or `default`; `fixed` marks tools.
 
-- `visibility_list()` → `{defaults, resources: [{resource, visibility, source, fixed}]}`; `source` is `override`, `config` or `default`; `fixed` marks tools.
+Tool:
+
 - `visibility_set(resource, visibility)` → `{resource, visibility}`. `visibility` is a string or list. Owner only. Unknown resources are refused. Audited. The override survives restarts and beats the config file.
 
 ## A6. Targets and slugs
@@ -290,14 +291,16 @@ Exact strings, shown in status and the audit log:
 - Digest trust is `external` and each excerpt is framed. A digest never wakes an agent.
 - DMs, and groups with no usable target, go to the owner. Delivered rows are deleted after 14 days.
 
-### A10.7 Mode and main-target tools
+### A10.7 Modes and main targets
 
-- `modes_status()` → `{schema: {modes, dm_modes, actions, default}, spaces: [...], dm: [{block, mode, source}], github: {...}}`, where a space row is `{block, space, channel, name, kind, mode, source, project, target, actions, triage_actions, digest, problems, override_channel}`; `digest` is `{pending, next_at}` or null; `problems` lists why the mode cannot work now.
-- `space_mode(block, space, mode, channel="", actions=null, project=null, target=null)` owner only. `mode` may also be `inherit`, which removes the override. Omitting `target` keeps it, `""` clears it, and a new target must be currently known. Returns the resulting row. Slack requires the workspace to be connected.
-- `chat_main(block?, space?, chat?)` → `{blocks: [{block, title, caps, spaces: [{space, main: {target, name, level} | null, chats: [{chat, name, dm, use, main}]}]}], targets: [{slug, name, kind}]}`. `targets` is present for the owner only.
-- `chat_main_set(block, space, target, chat="")` owner only. An empty target restores the default. `chat` is at most 256 characters and may not contain whitespace.
+These belong to the owner console: `GET`/`POST /api/modes` and `GET`/`PUT /api/chat-routing`. There are no tools for them.
+
+- Modes: `{schema: {modes, dm_modes, actions, default}, spaces: [...], dm: [{block, mode, source}], github: {...}}`, where a space row is `{block, space, channel, name, kind, mode, source, project, target, actions, triage_actions, digest, problems, override_channel}`; `digest` is `{pending, next_at}` or null; `problems` lists why the mode cannot work now.
+- Changing a mode: `{block, space, mode, channel, actions, project, target}`. `mode` may also be `inherit`, which removes the override. Omitting `target` keeps it, `""` clears it, and a new target must be currently known. Returns the resulting row. Slack requires the workspace to be connected.
+- Main targets: `{blocks: [{block, title, caps, spaces: [{space, main: {target, name, level} | null, chats: [{chat, name, dm, use, main}]}]}], targets: [{slug, name, kind}]}`. 
+- Changing one: `{block, space, target, chat}`. An empty target restores the default. `chat` is at most 256 characters and may not contain whitespace.
 - Listed chats are those active in the last 14 days and those with a saved main target.
-- The owner console has the same operations at `GET`/`POST /api/modes` and `GET`/`PUT /api/chat-routing`; a refused save is `{"error": "chat_main_not_saved"}`.
+- A refused save is `{"error": "chat_main_not_saved"}`.
 
 ## A11. Context items
 
@@ -529,10 +532,6 @@ Message object: `{ts, user, user_name, text}` plus, when present, `thread_ts`, `
 
 **`slack_personas()`** → `{default_for_agent, may_choose, personas: [{id, name, icon_url, emoji, avatar}], note}`.
 
-**`slack_targets(refresh=false)`** → `{targets: [{slug, kind, id, name, persona, address, project}], defaults, aliases, refreshed_at, error, refresh_health, poll_health, usage}`. `refresh=true` re-reads first.
-
-**`slack_wait(timeout_s=null, project=null)`** waits on the caller's inbox for Slack items. Same result as the generic wait (`items`, cursor), with `timed_out: true` and a `next` hint when empty.
-
 ## B6. Slack write tools
 
 **`slack_post(workspace, channel, text, identity="", thread_ts="", persona="", reply_broadcast=false)`** and
@@ -721,7 +720,7 @@ Modes
 26. An agent woken by assist cannot use `slack_post` without the handle.
 27. Changing the mode to off between the wake and the reply withholds the reply.
 28. YAML `mode: off` is read as off, not as a missing value.
-29. `space_mode` with `target` omitted, `""`, and unknown behaves in three different ways.
+29. Changing a mode with `target` omitted, `""`, and unknown behaves in three different ways.
 30. Digest merge: `count` rises above 200 while `items` stays at 200.
 
 Delivery

@@ -4,7 +4,7 @@ use super::{config::Identity, workspace::Live, *};
 use crate::{
     app::App,
     config::test_config,
-    core::{audit, claims, inbox, messaging, notices, projects},
+    core::{audit, claims, inbox, messaging, notices},
 };
 use axum::{
     Form,
@@ -660,41 +660,20 @@ async fn reads_have_the_documented_shape() {
     assert_eq!(b.claude("slack_thread", args).await.unwrap()["messages"][0], row);
     let found = b.claude("slack_search", json!({"workspace": "acme", "query": "it"})).await.unwrap();
     assert_eq!((&found[0]["text"], &found[0]["channel_name"]), (&json!("found it"), &json!("dev")));
-    let targets = b.claude("slack_targets", json!({})).await.unwrap();
-    assert_eq!(targets["defaults"], json!({"acme": "claude"}));
 }
 
 #[tokio::test]
-async fn targets_are_shown_only_to_those_who_may_know_them() {
+async fn personas_are_shown_only_to_those_who_may_know_them() {
     let b = bench(json!({
         "target_aliases": {"merger": "project:secret-merger", "helper": "agent:claude"},
         "agents": {"codex": {"workspaces": {"acme": ["bot"]}}},
-        "workspaces": {"acme": {"default_target": "secret-merger"}},
     }))
     .await;
-    let owner = Caller::system("test");
-    projects::create(&b.app, &owner, "secret-merger", "Secret Merger", "", Value::Null, true).unwrap();
-    for tool in ["slack_targets", "slack_personas"] {
-        let e = b.call(&agent("nogrant"), tool, json!({})).await.unwrap_err();
-        assert!(e.message.contains("no Slack access"), "{tool}: {e}");
-    }
+    let e = b.call(&agent("nogrant"), "slack_personas", json!({})).await.unwrap_err();
+    assert!(e.message.contains("no Slack access"), "{e}");
 
-    let shown = b.call(&owner, "slack_targets", json!({})).await.unwrap();
-    assert!(shown["targets"].as_array().unwrap().iter().any(|t| t["address"] == "project:secret-merger"));
-    assert_eq!(
-        (&shown["defaults"]["acme"], &shown["aliases"]["merger"]),
-        (&json!("secret-merger"), &json!("project:secret-merger"))
-    );
-    let codex = Caller { trust: Trust::Agent, ..agent("codex") };
-    let shown = b.call(&codex, "slack_targets", json!({})).await.unwrap();
-    assert!(!shown.to_string().to_lowercase().contains("merger"), "{shown}");
-    assert_eq!(shown["aliases"], json!({"helper": "agent:claude"}));
-
-    let mut limited = codex;
+    let mut limited = Caller { trust: Trust::Agent, ..agent("codex") };
     limited.limits.targets = Some(vec!["agent:claude".into()]);
-    let shown = b.call(&limited, "slack_targets", json!({})).await.unwrap();
-    let rows: Vec<&Value> = shown["targets"].as_array().unwrap().iter().map(|t| &t["address"]).collect();
-    assert_eq!(rows, ["agent:claude"]);
     let shown = b.call(&limited, "slack_personas", json!({})).await.unwrap();
     let ids: Vec<&Value> = shown["personas"].as_array().unwrap().iter().map(|p| &p["id"]).collect();
     assert_eq!((ids, &shown["default_for_agent"]), (vec![&json!("claude"), &json!("codex")], &json!("codex")));
@@ -858,7 +837,7 @@ async fn send_names_the_tools_that_write() {
     }
     let tools = b.slack.manifest().tools;
     let defined: Value = serde_json::from_str(include_str!("../../mcp/tools.json")).unwrap();
-    assert!(tools.len() == 15 && tools.iter().all(|t| defined.to_string().contains(&format!("\"{t}\""))));
+    assert!(tools.len() == 13 && tools.iter().all(|t| defined.to_string().contains(&format!("\"{t}\""))));
 }
 
 // ---- Pages ----

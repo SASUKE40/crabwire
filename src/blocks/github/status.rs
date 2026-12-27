@@ -1,4 +1,4 @@
-//! What the block reports about itself: `github_status`, health, the places of `modes_status`, project matching.
+//! What the block reports about itself: `github_status`, health, the places with a mode, project matching.
 
 use super::{Hub, dispatch, ledger};
 use crate::{
@@ -152,7 +152,7 @@ impl Hub {
     }
 }
 
-/// Repositories for `modes_status`.
+/// Repositories for the list of modes.
 pub struct Repositories(pub std::sync::Arc<Hub>);
 
 impl Places for Repositories {

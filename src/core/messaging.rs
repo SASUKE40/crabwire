@@ -41,8 +41,7 @@ CREATE TABLE IF NOT EXISTS stuck_messages (
 );
 ";
 
-pub const TOOLS: &[&str] =
-    &["send", "agent_send", "reply", "status", "result", "cancel", "message_trace", "setup_test"];
+pub const TOOLS: &[&str] = &["send", "reply", "status", "result", "cancel", "message_trace", "setup_test"];
 
 const HOUSEKEEPING: Duration = Duration::from_secs(30);
 
@@ -231,7 +230,6 @@ pub async fn flush_owner_queue(app: &SharedApp) {
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, input: Value) -> Result<ToolOutput> {
     let out = match tool {
         "send" => send(app, who, input).await?,
-        "agent_send" => sending::agent_send(app, who, args(input)?).await?,
         "reply" => reply(app, who, input).await?,
         "status" => answers::status(app, who, args(one_name(input)?)?).await?,
         "result" => answers::result(app, who, args(one_name(input)?)?).await?,

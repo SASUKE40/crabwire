@@ -160,7 +160,7 @@ impl Block for Discord {
             level: Level { out: Some("L3"), in_: Some("events") },
             speaks: vec!["message", "status", "question", "result", "error"],
             verbs: vec!["reply"],
-            tools: ["post", "status", "provision"].map(|t| format!("{prefix}_{t}")).into(),
+            tools: vec![format!("{prefix}_post")],
             needs: json!({"secrets": [chat::token_env(&self.cfg)], "network": ["discord.com", "gateway.discord.gg"]}),
             ..Default::default()
         }
@@ -190,7 +190,6 @@ impl Block for Discord {
         let out = match action.ok_or_else(unknown)? {
             "post" => chat::post(app, name, who, args).await?,
             "status" => chat::status(app, name, who, self.own_status(app)?).await?,
-            "provision" => chat::provision(app, name, who, self.missing(app)?, self.setup(app)?)?,
             _ => return Err(unknown()),
         };
         Ok(out.into())

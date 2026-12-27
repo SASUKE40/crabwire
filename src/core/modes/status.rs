@@ -94,11 +94,11 @@ fn configured(app: &SharedApp, block: &str) -> Result<Vec<Place>> {
 /// The place an override is set for. The whole space of a single repository is that repository.
 pub(super) fn find(app: &SharedApp, block: &str, space: &str, channel: &str) -> Result<Place> {
     if !app.cfg.blocks().iter().any(|b| b.name == block) {
-        return Err(Error::not_found(format!("no block '{block}'; see modes_status")));
+        return Err(Error::not_found(format!("no block '{block}'")));
     }
     let known: Vec<Place> = places(app, block)?.into_iter().filter(|p| p.space == space).collect();
     if known.is_empty() {
-        return Err(Error::not_found(format!("no space '{space}' in {block}; see modes_status")));
+        return Err(Error::not_found(format!("no space '{space}' in {block}")));
     }
     let named = channel.trim_start_matches('#');
     let hit = known.iter().find(|p| p.channel == channel);

@@ -1,20 +1,15 @@
-//! File-style tools. Their wording follows Anthropic's memory tool, which models know by heart.
+//! Entries by path: a folder listing for errors, and renaming.
 
 use super::{
-    entry::{self, Entry, MAX_TITLE, strip_envelope},
+    entry::{self, Entry, MAX_TITLE},
     grants::{self, check_change, check_write},
     place::{Place, Scope, check_key, check_namespace, is_id},
     read::{EntryRef, find},
-    write::{change, check_general, done, duplicate},
+    write::done,
 };
 use crate::{Error, Result, app::SharedApp, types::*, util};
-use rusqlite::Connection;
-use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
-
-const MAX_VIEW: usize = 16_000;
-const CONTEXT_LINES: usize = 4;
 
 fn entry_at(app: &SharedApp, who: &Caller, path: &str) -> Result<Entry> {
     let place = Place::parse(path)?;
@@ -25,59 +20,6 @@ fn entry_at(app: &SharedApp, who: &Caller, path: &str) -> Result<Entry> {
         });
     }
     find(app, who, &EntryRef::path(path), false).map_err(|e| if e.status == 404 { place.missing() } else { e })
-}
-
-fn numbered<'a>(lines: impl Iterator<Item = (usize, &'a str)>) -> String {
-    lines.map(|(n, line)| format!("{n:>6}\t{line}")).collect::<Vec<_>>().join("\n")
-}
-
-/// Cuts at a line end where possible and says so.
-fn cut(text: String, limit: usize) -> String {
-    const MARK: &str = "\n[output cut; use view_range or a deeper path to see the rest]";
-    if text.chars().count() <= limit {
-        return text;
-    }
-    let room = limit.saturating_sub(MARK.len());
-    let kept: String = text.chars().take(room).collect();
-    let end = kept.rfind('\n').filter(|end| *end > kept.len() / 2).unwrap_or(kept.len());
-    format!("{}{MARK}", &kept[..end])
-}
-
-pub fn view(app: &SharedApp, who: &Caller, path: &str, range: Option<&[i64]>) -> Result<String> {
-    let place = Place::parse(path)?;
-    if !matches!(place, Place::File { .. }) {
-        if range.is_some() {
-            return Err(Error::invalid("Error: Invalid `view_range` parameter: it applies to files, not to folders."));
-        }
-        return Ok(cut(view_folder(app, who, &place)?, MAX_VIEW));
-    }
-    let e = entry_at(app, who, path)?;
-    let lines: Vec<&str> = e.body.split('\n').collect();
-    let (start, end) = view_bounds(range, lines.len())?;
-    let shown = lines.iter().enumerate().map(|(i, l)| (i + 1, *l)).skip(start - 1).take(end + 1 - start);
-    let text = format!("Here's the content of {} with line numbers:\n{}", e.path(), numbered(shown));
-    grants::audit_cross_read(app, who, None, std::slice::from_ref(&e.scope));
-    grants::note_levels(app, who, [e.level]);
-    if e.level == Trust::Owner {
-        return Ok(cut(text, MAX_VIEW));
-    }
-    let overhead = e.framed("").chars().count();
-    Ok(e.framed(&cut(text, MAX_VIEW.saturating_sub(overhead))))
-}
-
-fn view_bounds(range: Option<&[i64]>, count: usize) -> Result<(usize, usize)> {
-    let Some(range) = range else { return Ok((1, count)) };
-    let last = count as i64;
-    match *range {
-        [start, end] if (1..=last).contains(&start) && (end == -1 || end >= start) => {
-            let end = if end == -1 { last } else { end.min(last) };
-            Ok((start as usize, end as usize))
-        }
-        _ => Err(Error::invalid(format!(
-            "Error: Invalid `view_range` parameter: {range:?}. Use [start, end] with start from 1 to {last}; end -1 is \
-             the last line."
-        ))),
-    }
 }
 
 /// Folders and files up to two levels below `base`, in tree order.
@@ -142,134 +84,6 @@ pub fn title_of(body: &str) -> Option<String> {
     };
     let title = lines().find_map(heading).filter(|t| !t.is_empty()).or_else(|| lines().next().map(str::to_string))?;
     Some(util::clip(&title, MAX_TITLE))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CreateArgs {
-    pub path: String,
-    pub file_text: String,
-    pub tags: Option<Vec<String>>,
-    #[serde(default)]
-    pub confirm_general: bool,
-    #[serde(default)]
-    pub overwrite: bool,
-}
-
-pub fn create(app: &SharedApp, who: &Caller, a: CreateArgs) -> Result<Value> {
-    let place = Place::parse(&a.path)?;
-    let Place::File { scope, namespace, name } = &place else {
-        return Err(Error::invalid(format!("Error: {place} is a folder. Give the file a name that ends in .md.")));
-    };
-    let body = strip_envelope(&a.file_text);
-    entry::check_body(body)?;
-    check_general(scope, a.confirm_general)?;
-    check_write(app, who, scope)?;
-    let title = title_of(body).unwrap_or_else(|| name.clone());
-    let tags = a.tags.as_deref().map(entry::clean_tags);
-    let duplicate = app.store.tx(|tx| {
-        if let Some(mut e) = entry::by_name(tx, &scope.to_string(), namespace, name, false)? {
-            if !a.overwrite {
-                return Err(Error::conflict(format!("Error: File {place} already exists")));
-            }
-            check_change(who, &e)?;
-            e.set_body(who, body.into(), false);
-            e.title = title;
-            e.tags = tags.unwrap_or(e.tags);
-            e.updated_at = util::now();
-            e.save(tx, "replace", &who.agent)?;
-            return Ok(None);
-        }
-        check_key(name)?;
-        if !body.trim().is_empty()
-            && let Some(found) = entry::by_content(tx, &scope.to_string(), body)?
-        {
-            return Ok(Some(duplicate(&found)));
-        }
-        let mut e = Entry::new(who, scope, namespace, Some(name), &title, body);
-        e.tags = tags.unwrap_or_default();
-        e.save(tx, "create", &who.agent)?;
-        Ok(None)
-    })?;
-    if let Some(found) = duplicate {
-        return Ok(found);
-    }
-    done(app, who, "memory_write", place.to_string());
-    Ok(format!("File created successfully at: {place}").into())
-}
-
-/// Byte offsets of every occurrence, overlapping ones included.
-fn occurrences(text: &str, wanted: &str) -> Vec<usize> {
-    text.char_indices().map(|(at, _)| at).filter(|at| text[*at..].starts_with(wanted)).collect()
-}
-
-pub fn str_replace(app: &SharedApp, who: &Caller, path: &str, old: &str, new: &str) -> Result<String> {
-    let found = entry_at(app, who, path)?;
-    let (old, new) = (strip_envelope(old), strip_envelope(new));
-    if old.is_empty() {
-        return Err(Error::invalid("No replacement was performed, because old_str is empty."));
-    }
-    let (e, line) = change(app, who, &found, |tx, mut e| {
-        let line_of = |at: usize| e.body[..at].matches('\n').count() + 1;
-        let at = match occurrences(&e.body, old).as_slice() {
-            [] => {
-                return Err(Error::invalid(format!(
-                    "No replacement was performed, old_str `{old}` did not appear verbatim in {}.",
-                    e.path()
-                )));
-            }
-            [at] => *at,
-            many => {
-                let mut lines: Vec<usize> = many.iter().map(|at| line_of(*at)).collect();
-                lines.dedup();
-                let lines = lines.iter().map(usize::to_string).collect::<Vec<_>>().join(", ");
-                return Err(Error::invalid(format!(
-                    "No replacement was performed. Multiple occurrences of old_str `{old}` in lines: {lines}. Please \
-                     ensure it is unique"
-                )));
-            }
-        };
-        let line = line_of(at);
-        let body = format!("{}{new}{}", &e.body[..at], &e.body[at + old.len()..]);
-        save_edit(tx, who, &mut e, body, "edit")?;
-        Ok((e, line))
-    })?;
-    done(app, who, "memory_edit", e.path());
-    let first = line.saturating_sub(CONTEXT_LINES + 1);
-    let last = line + new.matches('\n').count() + CONTEXT_LINES;
-    let lines = e.body.split('\n').enumerate().take(last).skip(first).map(|(i, l)| (i + 1, l));
-    let text = numbered(lines);
-    let shown = if e.level == Trust::Owner { text } else { e.framed(&text) };
-    Ok(format!("The memory file has been edited.\n{shown}"))
-}
-
-fn save_edit(tx: &Connection, who: &Caller, e: &mut Entry, body: String, action: &str) -> Result<()> {
-    entry::check_body(&body)?;
-    e.set_body(who, body, true);
-    e.updated_at = util::now();
-    e.save(tx, action, &who.agent)?;
-    Ok(())
-}
-
-pub fn insert(app: &SharedApp, who: &Caller, path: &str, line: i64, text: &str) -> Result<String> {
-    let found = entry_at(app, who, path)?;
-    let text = strip_envelope(text);
-    let text = text.strip_suffix('\n').unwrap_or(text);
-    let path = change(app, who, &found, |tx, mut e| {
-        let mut lines: Vec<&str> = e.body.split('\n').collect();
-        let at = usize::try_from(line).ok().filter(|at| *at <= lines.len()).ok_or_else(|| {
-            Error::invalid(format!(
-                "Error: Invalid `insert_line` parameter: {line}. It should be within the range of lines of the file: \
-                 [0, {}]",
-                lines.len()
-            ))
-        })?;
-        lines.insert(at, text);
-        let body = lines.join("\n");
-        save_edit(tx, who, &mut e, body, "insert")?;
-        Ok(e.path())
-    })?;
-    done(app, who, "memory_edit", path.clone());
-    Ok(format!("The file {path} has been edited."))
 }
 
 /// Renames a file or a topic folder with everything in it, or changes nothing.
@@ -342,7 +156,7 @@ fn rename_all(
     check_write(app, who, &Scope::parse(&source)?)?;
     if source != to.to_string() {
         if *to == Scope::General {
-            return Err(Error::invalid("Error: Entries reach general only with memory_promote."));
+            return Err(Error::invalid("Error: Entries reach general only when the owner moves them there."));
         }
         check_write(app, who, to)?;
     }
@@ -384,13 +198,6 @@ pub fn rename_id(app: &SharedApp, who: &Caller, id: &str, path: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn overlapping_matches_count() {
-        assert_eq!(occurrences("aaa", "aa"), [0, 1]);
-        assert_eq!(occurrences("é é", "é"), [0, 3]);
-        assert!(occurrences("abc", "x").is_empty());
-    }
 
     #[test]
     fn titles() {

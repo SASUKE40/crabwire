@@ -115,13 +115,10 @@ in `structuredContent`, and a text block that contains the link. Rules:
 
 `tools/list` uses the same check as dispatch, so a tool that would always be refused is not listed.
 
-- **Owner only:** `webhook_keys`, `space_mode`, `project_create`, `project_update`, `project_sync`, `memory_promote`,
-  `memory_settings`, `memory_export`, `memory_import`, `memory_backup_status|configure|now|restore`, `login_link`,
-  `visibility_list`, `visibility_set`, `connect_code`, `connect_list`, `connect_revoke`, `agent_rename`,
-  `companion_code|list|grant|invoke|revoke`, `message_trace`.
-- **Own agent only for non-owners:** `routes_set`, `routes_remove`.
-- **Entry writer or owner:** `memory_delete`, `memory_move`, `memory_rename`, `memory_restore`.
-- **Grant checked:** `memory_write`, `memory_create`, `memory_str_replace`, `memory_insert`, `memory_sync`, `send`.
+- **Owner only:** `webhook_keys`, `project_create`, `project_update`, `login_link`, `visibility_set`, `connect_code`,
+  `agent_rename`, `companion_code|list|grant|invoke`, `message_trace`.
+- **Entry writer or owner:** `memory_delete`, `memory_move`, `memory_restore`.
+- **Grant checked:** `memory_write`, `memory_sync`, `send`.
 - **Participant checked:** `reply`, `cancel`, `status`, `result`, `wait`/`inbox` with `conversation`, `get_message`,
   `files_list`, `file_read`.
 - Everything else: any signed-in caller, limited to its own data.
@@ -569,21 +566,6 @@ receiving third-party content. Missing, malformed, or unreadable ids: `message n
 - Optional `stuck:{handle,agent,project,age,reason}`. Push transports: `sse`, `poll`, `mcp_events`.
 - Reason text outside the fixed safe set is replaced by a generic reason, so message content never leaks into a trace.
 
-### 6.7 Muse hook
-
-A private polling link for hosts that can run a hook but not hold a stream.
-
-- `muse_hook_setup(poll_interval_secs 5..30 = 5)`: creates a link and invalidates the previous one. Returns
-  `{"hook":{"id":"crabwire-wake","script_path","prompt","poll_interval_secs":5,"script_timeout_secs":15,"delivery":"main"},"script":"…","next":["…"],"note":"…"}`.
-- `muse_hook_test()`: leaves a test message in the caller's own mailbox: `{"sent":true,"conversation":"h_…"}`. Error
-  before setup.
-- `muse_hook_status()`: `{"configured":false}` or
-  `{"configured":true,"created_at","last_check","last_check_age_s":4,"pending":2,"cursor":4182,"problem"?}`.
-- `muse_hook_revoke()`: `{"revoked":true}`.
-- `GET /hooks/muse/<token>/state`, token `cwh_[A-Za-z0-9_-]{43}`: `{"pending":2,"cursor":4182}`, ETag `"4182.2"`, 304 on a
-  matching `If-None-Match`, 404 `{"error":"not_found"}`, 429 `{"error":"slow_down"}`. Limits: 300 calls per 600 s per
-  agent; 10 failures per 600 s per IP.
-
 ---
 
 ## 7. Targets
@@ -646,21 +628,17 @@ Route shape:
  "allow_override":false,"note":"","updated_at":"2026-01-05T09:00:00+00:00","updated_by":"oauth:claude"}
 ```
 
-- `routes_list()`: `{"routes":[route,…]}`.
-- `routes_set(target REQ, project, agent, defaults, allow_override=false, note="")`: returns the route. `defaults` keys:
+No tool changes routes: agents name a recipient. The owner sees and changes them in the dashboard (21-console-api).
+
+- Set `(target, project, agent, defaults, allow_override=false, note="")`: returns the route. `defaults` keys:
   `model`, `repos`, `mode` (`captain_thread`|`new_thread`), `delivery` (`queue`|`steer`|`interrupt`).
   - `target` is `agent:<name>` (the agent must be known; `defaults` are dropped; stored target
     `{"agent":"codex","name":"agent:codex"}`), a block address, or `captain`. An unsupported kind is a refusal.
   - Setting an existing slot replaces it.
-- `routes_remove(project, agent, block)`: exact slot, both omitted = the global route. `{"removed":route}`, or an error
+- Remove `(project, agent, block)`: exact slot, both omitted = the global route. `{"removed":route}`, or an error
   when there is no such route. When several destinations hold that slot, `block` is needed.
-- `routes_resolve(project, agent=<caller>, block)`:
-
-```json
-{"agent":"claude","project":"atlas","checked":["agent+project","project"],"route":{"id":7},"to":"capy:captain:cap_12"}
-```
-
-  `route` and `to` are null when nothing matches.
+- Resolving `(project, agent, block)` gives the slots that were checked, the route and its address; both are null when
+  nothing matches.
 
 Non-owners may set or remove routes only with `agent` equal to their own name, inside their scopes, and (for a
 target-limited key) to an allowed target. `allow_override:false` on a block route makes that block reject a different explicit
@@ -687,7 +665,7 @@ are lowercased, deduplicated and sorted.
 - `project_update(slug REQ, name, description, links, new_slug, archived, private, force=false)`: links merge; an empty value
   clears that key. `new_slug` moves memory, grants, pending pairing codes, routes and conversations. `auto` appears when a
   sync ran: `force`, or a non-repo link was set, or some block link is still empty, and the project is not archived.
-- `project_sync(slug=null, force=false)`: links each project to its counterpart in each block (exact repository match
+- A sync links the project to its counterpart in each block (exact repository match
   beats a name match) and sets the route the block suggests. Existing links and routes stay as they are unless
   `force` is set. Ambiguous matches are returned as candidates.
 
@@ -710,10 +688,9 @@ Fields: `id, scope, namespace, key, title, tags, source, path, created_by, conte
 deleted_by, deleted_at, created_at, updated_at`, plus `body` and `history` (up to 5 of `{rev,at,source,action}`) on a
 single read.
 
-Writes through `memory_create`, `memory_str_replace` and `memory_insert` first strip crabwire's own memory envelope when the agent pasted
-back framed text, so envelopes never nest.
+A write first strips crabwire's own memory envelope when the agent pasted back framed text, so envelopes never nest.
 
-Limits: body 20,000 characters; title 200; `memory_view` output 16,000; sync batch 50. Tags are lowercased, commas become
+Limits: body 20,000 characters; title 200; sync batch 50. Tags are lowercased, commas become
 spaces, then deduplicated and sorted.
 
 Paths:
@@ -749,7 +726,7 @@ confirm_general=false)`
 
 ### 9.4 Reading
 
-Scope selection for `memory_search`, `memory_list`, `memory_summary` and `context_pack`:
+Scope selection for `memory_search`, `memory_list` and `context_pack`:
 
 - `scopes` given: the granted ones among them. Some skipped: a `note` in the result. None granted: `memory not found`.
 - `project` given: that project, plus `general` when `include_general` and granted.
@@ -777,8 +754,6 @@ Tools:
  "history":[{"rev":1,"at":"2026-01-05T10:00:00+00:00","source":"claude","action":"create"}]}
 ```
 
-- `memory_summary(project, scopes, limit_chars ≥ 1 = 6000)`: text, one line per entry
-  `- <path> | <title> | <date> | by <who>` under a heading per scope, then totals and the sync state.
 - `memory_history(id | path, limit = 20, max 200)`, deleted entries included:
 
 ```json
@@ -789,31 +764,18 @@ Tools:
   Excerpts are at most 500 characters, framed. Newest first. `rev` comes from one instance-wide counter, so an entry's
   revisions are not 1, 2, 3. Actions include `create`, `replace`, `append`, `edit`, `insert`, `rename`.
 
-### 9.5 File-style tools
+### 9.5 Paths
 
-These follow the wording of Anthropic's memory tool, because models match on it.
-
-- `memory_view(path="/memories", view_range=null)`: a file starts `Here's the content of <path> with line numbers:`, then each
-  line as a 6-wide right-aligned number, a tab, and the text. `view_range` is `[start, end]`, end `-1` meaning the last line. A folder starts with a sentence naming the path and the
-  two-level depth, then lines `<size>\t<path>`, size in bytes, folders shown as `4.0K`. Entries whose name starts with a dot are left
-  out. A file below owner trust has the memory envelope of 4.3 around all of this.
-- `memory_create(path REQ, file_text REQ, tags, confirm_general=false, overwrite=false)`: text
-  `File created successfully at: <path>`, or the duplicate object. The title is the first markdown heading, else the
-  first line, else the key.
-- `memory_str_replace(path REQ, old_str REQ, new_str="")`: exactly one occurrence (overlaps count), otherwise an
-  error starting `No replacement was performed` (the multiple case gives line numbers). Success starts `The memory file has been edited.` and shows 4 lines of context on each side.
-- `memory_insert(path REQ, insert_line REQ, insert_text REQ)`: `insert_line` 0..line count. Success:
-  `The file <path> has been edited.`
-- `memory_rename(old_path REQ, new_path REQ)`: `Successfully renamed <old> to <new>`. Works on topic folders; all or nothing.
-- A missing path starts `Error: The path `.
-
-These return strings, so structured content is `{"result":"<text>"}`.
+An entry has the path `/memories/<scope folder>/<namespace>/<key|id>.md`, which every tool with `path` takes. The original also has
+tools that treat entries as files (`memory_view`, `memory_create` and others); this server leaves them out, because they do what
+the other tools do. The dashboard renames by path: `Successfully renamed <old> to <new>`, all or nothing for a topic folder.
+A missing path starts `Error: The path `.
 
 ### 9.6 Delete, move, restore
 
 - `memory_delete(id | path)`: soft delete, `{"deleted":"mem_…"}`. Folders are refused.
 - `memory_move(id REQ, to_scope REQ)`: `{"moved":"mem_…","from":"project:atlas","to":"agent:codex"}`. Moving to `general` is refused;
-  the owner uses `memory_promote(id REQ, to="general")`, same shape.
+  the owner does that in the dashboard, same shape.
 - `memory_restore(rev REQ, id | path)`: `{"id":"mem_…","path":"…","restored":2}`. Restores content, undeletes, keeps the current
   scope. Trust from an import is never raised.
 - Move, rename and restore fail with a conflict when the scope+namespace+key slot is taken.
@@ -833,15 +795,14 @@ Sources: `claude-memory`, `chatgpt-memory`, `grok-memory`, `gemini-memory`, `mus
 ```
 
 Actions: `created`, `updated`, `unchanged`, `deleted`, `duplicate`, `conflict`, `skipped`. An entry edited in crabwire since the
-last sync gives `conflict`, not an overwrite. `memory_settings(sync=null)`: `{"sync":true}`; the owner may turn sync off,
+last sync gives `conflict`, not an overwrite. The owner may turn sync off in the dashboard,
 after which the tool reports that it is off.
 
 ### 9.8 Memory levels and the `memory` field
 
-`memory_level(agent=<caller>, recall, save)`: `{"agent":"codex","recall":"proactive","save":"proactive"}`.
+Each agent has levels, which the owner sets on its page in the dashboard: `{"agent":"codex","recall":"proactive","save":"proactive"}`.
 
 - `recall`: `always`, `proactive`, `lazy`. `save`: `proactive`, `on-request`, `off`. Both default `proactive`.
-- Only the owner may name another agent.
 
 `wait`, `inbox` and similar results carry `memory:{recall, save, next, digest?}`. `next` is a fixed hint: read project
 memory first, save lasting facts, pass `memory` on send/reply, copy saves from the client's own memory into crabwire.
@@ -852,30 +813,25 @@ Handoff save on `send`/`reply`: only with a project and `save` not `off`. The bo
 `save=proactive`, the first 600 characters of the task or final reply. Stored in namespace `handoffs`, key = handle, tag
 `handoff`. The result then has `memory_saved:{id,scope}`.
 
-### 9.9 Export, import, backup, mirror
+### 9.9 Export, import, copies, mirror
 
-- `memory_export()`: a text block plus an embedded zip resource `crabwire://memory/export/<YYYYMMDD>.zip`. No output schema.
+All of this belongs to the owner, in the dashboard.
+
 - Zip layout: `manifest.json`, `INDEX.md`, and `general/<ns>/<key|id>.md`, `projects/<slug>/…`, `agents/<name>/…`.
 - Manifest: `{"format":"crabwire-memory","version":1,"exported_at","instance","entries":[…]}`; each entry has
   `id,scope,namespace,key,title,body,tags,created_at,updated_at (epoch numbers),created_by,content_by,content_trust,
   content_hash,sync_source,sync_key,path,history[{rev,at,source,action,title,body,scope,namespace,key,tags,trust}]`.
-- `memory_import(zip_base64 REQ, trust_owner=false, overwrite=false)`:
+- Import `(archive, trust_owner=false, overwrite=false)`:
   `{"created":3,"updated":0,"unchanged":1,"conflict":1,"skipped":0,"problems":[{"id":"mem_…","action":"conflict","reason":"…"}]}`.
   Only the manifest is read. At most 50 MiB and 10,000 entries; paths must be safe and unique. Trust is capped at `agent`
   unless `trust_owner`; content marked as imported; sync fields dropped; `overwrite` is needed to replace.
 - Copies in Notion and Google Drive (crabwire's own addition, console only): one page or file per note under `crabwire`,
-  one page or folder per scope. One way: changes made there never come back. A copy follows a change after the same delay
-  as a Git backup, sends only what changed, and tries again after 1, 5, 15 and then every 60 minutes. A deleted note
+  one page or folder per scope. One way: changes made there never come back. A copy follows a change after `memory.backup.debounce_s`
+  (30, at most `max_delay_s` 600), sends only what changed, and tries again after 1, 5, 15 and then every 60 minutes. A deleted note
   becomes an emptied page in Notion and goes into the bin of Google Drive. Places thrown away there are made anew. Google
-  Drive also gets `crabwire-memory.zip`, a complete archive for `memory_import`. Notion is reached through its public MCP
+  Drive also gets `crabwire-memory.zip`, a complete archive to import. Notion is reached through its public MCP
   server, where crabwire registers itself; Google Drive needs the owner's own OAuth client and gets only the scope
   `drive.file`. Tokens are sealed like every stored credential.
-- `memory_backup_status()`: `{"enabled","remote","branch","author_name","author_email","last_success_at","last_attempt_at",
-  "last_commit","last_error","pending_changes","next_retry_at","git_available","credential_saved","credential_claimed_at"}`.
-- `memory_backup_configure(remote, branch, author_name, author_email, enabled)`: status + `link`, `link_expires_at` (a
-  claim link for the credential). Defaults: branch `main`, author `crabwire` / `crabwire@localhost`. Remotes: HTTPS or `git@host:path`,
-  no embedded credentials. `memory_backup_now()`: status. `memory_backup_restore(ref, trust_owner=false,
-  overwrite=false)`: import counts. Retries after 60, 300, 900, 3600 s; each Git command times out at 30 s.
 - Mirror: config `memory.mirror_dir`, `memory.mirror` (true), `memory.mirror_debounce_s` (2.0; under constant writes the
   delay grows to at most ten times that). Writes one markdown file per entry with YAML front matter (`id, scope,
   namespace, key, source, updated, tags`), a `# title` and the body, plus `INDEX.md`. Stale `.md` files are removed. The mirror is
@@ -902,11 +858,11 @@ blocks (for the owner: what the Captain on the global route is doing). A skipped
 | `retention_days` | 30 | 1 to 3650 |
 | `url_ttl_seconds` | 300 | 30 to 3600 |
 
-Uploads never sent expire after 24 h; bundles after 1 h. Inline data per call ≤ 8 MiB. Pending uploads per agent: at most twice `max_files`
+Uploads never sent expire after 24 h. Inline data per call ≤ 8 MiB. Pending uploads per agent: at most twice `max_files`
 and twice `max_bundle_bytes`. Contents are encrypted at rest (AES-256-GCM, one key per file, 1 MiB parts, file keys
 sealed under an instance key).
 
-`files_settings(…all five…)` with no arguments reads; the owner sets:
+The owner sets these in the dashboard:
 `{"max_bundle_bytes":209715200,"max_file_bytes":209715200,"max_files":2000,"retention_days":30,"url_ttl_seconds":300}`.
 
 ### 10.2 Paths
@@ -916,7 +872,7 @@ control characters.
 
 ### 10.3 Access
 
-A file is readable by the owner; by its uploader until it is sent; by its requester when it is a bundle; otherwise by participants of the
+A file is readable by the owner; by its uploader until it is sent; otherwise by participants of the
 conversation it is attached to, inside their scopes. Files on a root conversation are shared with its replies.
 Every other case gives one refusal that tells the agent to choose a file from its own conversation.
 
@@ -945,8 +901,6 @@ once attached; the `files` list in a `send` result leaves out `expires_at`; `not
   `{"offset":0,"next_offset":812,"eof":true,"chunk_sha256":"…","data_base64":"…"}` (or `text`). `next_offset` is always the end of the
     chunk; `eof` tells when to stop. Binary data read as text
   is an error. Reading from offset 0 verifies the whole file's hash.
-- `files_bundle(conversation REQ, format="zip"|"tar")`: `{"file":{…},"format":"zip","count":2,"next":"…"}`. Clashing paths are
-  prefixed with the conversation handle. Zip entries use a fixed 1980 date and mode 0644. Tar is uncompressed.
 - `file_url(file REQ)`: `{"url":"https://crabwire.example/files/get/f_…?t=…","method":"GET","expires_in":300,"single_use":true,…record}`.
 - `file_delete(file REQ)`: `{"deleted":"f_…"}`; uploader or owner.
 
@@ -971,7 +925,7 @@ controls what chat senders who are not the owner can reach.
 
 - Precedence: stored override, then config, then the kind's default (`private` unless configured).
 - When a resource has several aliases, the first with an explicit rule wins.
-- `visibility_list()`:
+- The dashboard lists them:
 
 ```json
 {"defaults":{"target":"private","channel":"private","memory":"private","route":"private","tool":"private"},
@@ -1003,7 +957,7 @@ config space; legacy listen/watch config; `modes.projects`; `modes.default` (`of
 
 Where the target comes from: explicit; for triage `claude-<project>-triage` when it exists; the space's `default_target`; the project route.
 
-`modes_status()`, limited for non-owners to rows in their scope and visibility:
+The dashboard shows them (21-console-api); there is no tool:
 
 ```json
 {"schema":{"modes":["off","watch","assist","triage","work"],"dm_modes":["off","watch"],"actions":["reply","label","comment","open_issue","link_duplicate","notify_owner"],"default":"off"},
@@ -1017,7 +971,7 @@ Where the target comes from: explicit; for triage `claude-<project>-triage` when
 `digest` is `{pending, next_at}` (watch only) or null. `next_at` and `checked_at` are epoch seconds. `actions` is empty outside triage.
 `override_channel` is the channel that holds the override, `""` for a whole-space override, null without one. `source`: `override`, `channel`, `space`, `legacy`, `project`, `default`.
 
-`space_mode(block REQ, space REQ, mode REQ, channel="", actions=null, project=null, target=null)`, owner: returns the row. `mode:"inherit"`
+Changing one `(block, space, mode, channel="", actions=null, project=null, target=null)` returns the row. `mode:"inherit"`
 removes the override. Omitted `target` keeps the current binding; an empty string clears it.
 
 ---
@@ -1043,14 +997,14 @@ removes the override. Omitted `target` keeps the current binding; an empty strin
   approve link is a `/claim/…` page.
   `GET /connect/register/{id}` with the poll token as bearer: 202 `{"status":"pending"}`, 200 `{"status":"approved","code"?}`
   (code shown once), 410 for `used`/`expired`, 404 `not_found` for a bad token.
-- `connect_list(include_revoked=false)`, newest first; `last_used_at` is updated at most once a minute:
+- The dashboard lists the keys, newest first; `last_used_at` is updated at most once a minute:
 
 ```json
 {"keys":[{"id":"ak_12ab34cd56ef","agent":"codex","project":"atlas","client":"codex-cli","created_by":"claude",
  "created_at":"2026-01-01T00:00:00+00:00","last_used_at":"2026-01-05T10:00:00+00:00","revoked_at":null}]}
 ```
 
-- `connect_revoke(key_id | agent)`: `{"revoked":1}`. Neither: error. Unknown id: error. Memory and conversations stay.
+- Revoking a key there ends it at once. Memory and conversations stay.
 - `agent_rename(old REQ, new REQ)`: `{"old":"codex","new":"codex-laptop","keys":1}`. Moves keys, codes, routes, conversations,
   inbox and positions, memory scope, grants, visibility, event subscriptions, targets and senders of webhooks, all in one
   transaction. Refused for agents that sign in with a static key or are named in config, and for names in use.
@@ -1083,7 +1037,7 @@ the same name. Values are encrypted at rest.
   Optional: `guide{prompt,resource}`, `state:"connected"`, `modes`, `kinds`, `guides`, `secrets`; steps may have `snippet`, `optional`.
   Owner-only steps are refused to others. An unknown kind is not an error: `what` is `"unknown"` and `kinds`/`guides` list the
   choices.
-- `setup_test()`: puts one test message in the caller's own mailbox (the only allowed send to yourself besides the Muse test).
+- `setup_test()`: puts one test message in the caller's own mailbox (the only allowed send to yourself).
   Returns the mailbox send result plus `next`, and `secrets` when credentials wait for the caller.
 - `login_link()`, owner: `{"url":"https://crabwire.example/login#t=…","expires_in":300}`. Error without a public URL.
 
@@ -1091,7 +1045,7 @@ the same name. Values are encrypted at rest.
 
 ```json
 {"you":{"agent":"codex","auth":"connect","origin":"mcp","scopes":["project:atlas"]},
- "wait":{"default_s":60,"max_s":90},"capy_wait":{"default_s":60,"max_s":90},
+ "wait":{"default_s":60,"max_s":90},
  "status":"ok","problems":[],"next_steps":[],"mcp_enabled":true,"oauth":true,
  "blocks":{"slack":{"use":"slack","kind":"both","level":{"out":"L3","in":"events"},"online":true,"next_step":null}},
  "block_setup":{"telegram":{"enabled":false,"missing_env":["TELEGRAM_BOT_TOKEN"]}},
@@ -1201,7 +1155,7 @@ Memory:
 27. Same content with different case/spacing: `duplicate`. With a key: stored.
 28. Restore of a deleted entry whose slot was reused: conflict.
 29. A private project does not show up in default search, `project_list`, or cross-project errors.
-30. `memory_str_replace` with 0 and 2 matches; overlapping matches.
+30. A rename onto a path that is taken.
 31. Percent-encoded slashes and dots in memory paths.
 32. Rename of a folder where one target exists: nothing moves.
 33. Import: unsafe zip paths, duplicate paths, 10,001 entries, foreign format or version, `trust_owner` for another agent's scope.

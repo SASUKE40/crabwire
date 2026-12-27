@@ -583,12 +583,6 @@ async fn pairing_codes_and_keys() {
     assert_eq!(remove("general").await, (404, error("key_not_found")));
     assert_eq!(revoke("%20").await, (404, error("key_not_found")));
     assert_eq!(revoke("ak_none").await, (404, error("key_not_found")));
-
-    crate::companion_server::muse::call(&app, &agent(&app, "claude"), "muse_hook_setup", json!({})).await.unwrap();
-    let (_, tokens) = console.get("/tokens").await;
-    assert!(tokens["stored"].as_array().unwrap().iter().any(|r| r["revoke_id"] == "hook:claude"));
-    assert_eq!(revoke("hook:claude").await.0, 200);
-    assert_eq!(revoke("hook:claude").await, (404, error("key_not_found")));
 }
 
 // ---- Access ----
@@ -896,7 +890,7 @@ async fn a_project_shows_who_is_active_in_it() {
             "title": "Note", "body": "text", "scope": format!("project:{slug}"), "namespace": "notes", "key": name,
         });
         memory::call(&app, &who, "memory_write", note).await.unwrap();
-        pairing::call(&app, &owner, "connect_revoke", json!({"key_id": id})).await.unwrap();
+        pairing::revoke(&app, &owner, Some(&id), None).unwrap();
         pairing::issue(&app, name, None, None, "owner").unwrap();
     }
     let note = json!({"title": "Mine", "body": "text", "scope": "project:trip", "namespace": "notes", "key": "mine"});

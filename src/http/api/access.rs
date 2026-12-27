@@ -5,7 +5,6 @@ use crate::{
     Result,
     app::SharedApp,
     blocks::claude_routine,
-    companion_server::muse,
     config::BlockCfg,
     core::{
         agents,
@@ -13,7 +12,6 @@ use crate::{
         pairing, projects, status,
     },
     http::login::Owner,
-    types::Caller,
     util,
 };
 use axum::{
@@ -116,13 +114,6 @@ fn stored(app: &SharedApp) -> Result<Vec<Value>> {
         row["memory_scopes"] = json!(k.key.grants);
         rows.push(row);
     }
-    for (agent, at) in muse::hooks(app)? {
-        let id = format!("hook:{agent}");
-        let mut row = row(app, &id, ["Inbox hook", &agent, "muse"], &[], ("added_by", Some(&agent)))?;
-        row["added_at"] = util::iso(at).into();
-        row["revoke_id"] = id.into();
-        rows.push(row);
-    }
     for r in claude_routine::console_rows(app)?.iter().filter(|r| r["source"] == "stored") {
         let text = |key: &str| r[key].as_str().unwrap_or_default();
         let shown = ["Claude routine token", text("name"), "claude-routine"];
@@ -222,21 +213,13 @@ fn no_key() -> Failure {
 }
 
 async fn revoke(State(app): App, owner: Owner, Path(kid): Path<String>) -> Answer {
-    if let Some(agent) = kid.strip_prefix("hook:") {
-        if !muse::hooks(&app)?.iter().any(|(name, _)| name == agent) {
-            return Err(no_key());
-        }
-        let who = Caller { agent: agent.into(), ..owner.caller() };
-        muse::call(&app, &who, "muse_hook_revoke", json!({})).await?;
-    } else {
-        if !kid.starts_with("ak_") {
-            return Err(no_key());
-        }
-        let done = pairing::call(&app, &owner.caller(), "connect_revoke", json!({"key_id": kid})).await;
-        let done = done.map_err(|e| if e.status == 404 { no_key() } else { e.into() })?;
-        if done.structured["revoked"] == 0 {
-            return Err(no_key());
-        }
+    if !kid.starts_with("ak_") {
+        return Err(no_key());
+    }
+    let done = pairing::revoke(&app, &owner.caller(), Some(&kid), None);
+    let done = done.map_err(|e| if e.status == 404 { no_key() } else { e.into() })?;
+    if done["revoked"] == 0 {
+        return Err(no_key());
     }
     Ok(Json(json!({"id": kid, "revoked": true})))
 }

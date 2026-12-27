@@ -15,7 +15,7 @@ use axum::{
     routing::{delete, get, post},
 };
 use serde::{Deserialize, de::DeserializeOwned};
-use serde_json::{Value, json};
+use serde_json::json;
 
 const MAX_QUERY: usize = 500;
 
@@ -25,9 +25,6 @@ pub fn routes() -> Router<SharedApp> {
         .route("/api/memory/settings", get(settings).post(set_settings))
         .route("/api/memory/export", get(export))
         .route("/api/memory/import", post(import))
-        .route("/api/memory/backup", get(backup).post(configure_backup))
-        .route("/api/memory/backup/now", post(back_up))
-        .route("/api/memory/backup/restore", post(restore_backup))
         .route("/api/memory/cloud", get(cloud))
         .route("/api/memory/cloud/callback", get(cloud_callback))
         .route("/api/memory/cloud/{service}/connect", post(cloud_connect))
@@ -192,46 +189,6 @@ async fn uploaded(req: Request, app: &SharedApp) -> Result<Vec<u8>, Failure> {
     Err(Failure::new(400, "Choose a memory archive to import."))
 }
 
-// ---- Git backup ----
-
-async fn backup(State(app): State<SharedApp>, owner: Owner) -> Answer {
-    memory::backup_status(&app, &owner.caller()).map(Json).map_err(Failure::sentence)
-}
-
-async fn configure_backup(
-    State(app): State<SharedApp>,
-    owner: Owner,
-    Body(new): Body<memory::BackupSettings>,
-) -> Answer {
-    memory::backup_configure(&app, &owner.caller(), new).map(Json).map_err(Failure::sentence)
-}
-
-async fn back_up(State(app): State<SharedApp>, owner: Owner) -> Answer {
-    memory::backup_now(&app, &owner.caller()).await.map(Json).map_err(Failure::sentence)
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-struct RestoreFrom {
-    #[serde(rename = "ref")]
-    ref_: Option<String>,
-    trust_owner: bool,
-    overwrite: bool,
-}
-
-async fn restore_backup(State(app): State<SharedApp>, owner: Owner, req: Request) -> Answer<Value> {
-    let from: RestoreFrom = if req.headers().contains_key(header::CONTENT_TYPE) {
-        parsed(req, &app).await?
-    } else if bytes(req, &app).await?.is_empty() {
-        RestoreFrom::default()
-    } else {
-        return Err(Failure::invalid());
-    };
-    let RestoreFrom { ref_, trust_owner, overwrite } = from;
-    let args = memory::RestoreArgs { ref_, trust_owner, overwrite };
-    memory::backup_restore(&app, &owner.caller(), args).await.map(Json).map_err(Failure::sentence)
-}
-
 // ---- Copies in Notion and Google Drive ----
 
 async fn cloud(State(app): State<SharedApp>, owner: Owner, at: Client) -> Answer {
@@ -297,7 +254,7 @@ mod tests {
         *,
     };
     use crate::{app::App, config::test_config, types::Caller};
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     async fn console() -> (SharedApp, Console, String) {
         let app = App::for_tests(test_config(json!({})));
@@ -431,40 +388,5 @@ mod tests {
         assert!(junk.status == 400 && junk.body["error"].as_str().unwrap().contains(' '), "{}", junk.body);
         let large = import_into(&other, "", "application/zip", vec![0; memory::MAX_ARCHIVE + 1]).await;
         assert_eq!((large.status, large.body), (413, error("request_too_large")));
-    }
-
-    #[tokio::test]
-    async fn git_backup() {
-        let (_app, console, _) = console().await;
-        let (status, body) = console.get("/memory/backup").await;
-        assert_eq!((status, &body["enabled"], &body["credential_saved"]), (200, &json!(false), &json!(false)));
-        let remote = "https://git.example.com/me/notes.git";
-        let new = json!({"remote": remote, "credential": "hunter2-token", "claim": true});
-        let (status, body) = console.call("POST", "/memory/backup", new).await;
-        assert_eq!((status, &body["remote"], &body["credential_saved"]), (200, &json!(remote), &json!(true)));
-        assert!(body["link"].as_str().unwrap().contains("/claim/") && body["link_expires_at"].is_string());
-        assert!(!body.to_string().contains("hunter2"));
-
-        let bad = json!({"remote": "https://me:hunter2@git.example.com/x"});
-        let (status, body) = console.call("POST", "/memory/backup", bad).await;
-        assert!(
-            status == 400 && body["error"].as_str().unwrap().contains(' ') && !body.to_string().contains("hunter2")
-        );
-        for (path, body) in
-            [("/memory/backup", json!({"url": "x"})), ("/memory/backup/restore", json!({"force": true}))]
-        {
-            assert_eq!(console.call("POST", path, body).await, (400, error("invalid_request")));
-        }
-        let (status, body) = console.call("POST", "/memory/backup/restore", json!({"ref": "../x"})).await;
-        assert!(status == 400 && body["error"].as_str().unwrap().contains(' '), "{body}");
-    }
-
-    #[tokio::test]
-    async fn backup_needs_a_remote() {
-        let (_app, console, _) = console().await;
-        for path in ["/memory/backup/now", "/memory/backup/restore"] {
-            let (status, body) = console.call("POST", path, Value::Null).await;
-            assert!(status >= 400 && body["error"].as_str().unwrap().contains(' '), "{body}");
-        }
     }
 }

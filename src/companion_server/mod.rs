@@ -24,7 +24,6 @@ mod http;
 mod hub;
 mod limit;
 mod manifest;
-pub mod muse;
 mod pairing;
 pub mod prompts;
 pub mod sessions;
@@ -54,15 +53,10 @@ CREATE TABLE IF NOT EXISTS local_wakes (
     handle TEXT PRIMARY KEY, request TEXT NOT NULL, companion TEXT NOT NULL, capability TEXT NOT NULL,
     session TEXT NOT NULL, agent TEXT NOT NULL, state TEXT NOT NULL, note TEXT, created_at REAL NOT NULL, reply TEXT
 );
-CREATE TABLE IF NOT EXISTS muse_hooks (
-    agent TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, interval INTEGER NOT NULL, created_at REAL NOT NULL,
-    last_check REAL
-);
 ";
 
-/// Tools other modules must dispatch here. The `local` block lists them in its manifest, with [`muse::TOOLS`].
-pub const TOOLS: &[&str] =
-    &["companion_code", "companion_list", "companion_grant", "companion_invoke", "companion_revoke"];
+/// Tools other modules must dispatch here. The `local` block lists them in its manifest.
+pub const TOOLS: &[&str] = &["companion_code", "companion_list", "companion_grant", "companion_invoke"];
 
 pub struct State {
     hub: hub::Hub,
@@ -70,8 +64,6 @@ pub struct State {
     pair_failures: limit::Window,
     key_failures: limit::Window,
     updates: limit::Window,
-    hook_polls: limit::Window,
-    hook_failures: limit::Window,
     /// See [`device_agents`].
     device_agents: RwLock<Vec<String>>,
     /// Newest companion release and when it was looked up.
@@ -92,8 +84,6 @@ impl Default for State {
             pair_failures: limit::Window::new(10, 600),
             key_failures: limit::Window::new(20, 600),
             updates: limit::Window::new(6, 1800),
-            hook_polls: limit::Window::new(300, 600),
-            hook_failures: limit::Window::new(10, 600),
             device_agents: Default::default(),
             release: Default::default(),
             listed: Default::default(),
@@ -135,7 +125,7 @@ async fn follow_mail(app: Weak<crate::app::App>, mut rx: tokio::sync::broadcast:
                     spawn_mail(&app, owner, cursor);
                 }
             }
-            Ok(Event::Access { agent }) => report(webhook::recheck(&app, &agent).await),
+            Ok(Event::Access { agent }) => report(webhook::recheck(&app, &agent)),
             // The application is being replaced: devices reconnect to the new one.
             Ok(Event::Reload) => app.companion.hub.close_all(),
             Ok(_) => {}
@@ -237,15 +227,8 @@ struct Invoke {
 fn invoke_timeout() -> f64 {
     30.0
 }
-#[derive(Deserialize)]
-struct Which {
-    companion: String,
-}
 
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<ToolOutput> {
-    if muse::TOOLS.contains(&tool) {
-        return muse::call(app, who, tool, args).await;
-    }
     access::require_owner(who)?;
     Ok(match tool {
         "companion_code" => pairing::mint(app, who)?,
@@ -255,10 +238,6 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
             json!({"granted": devices::grant(app, who, &a.companion, &a.capabilities)?})
         }
         "companion_invoke" => return invoke_tool(app, who, crate::types::args(args)?).await,
-        "companion_revoke" => {
-            let a: Which = crate::types::args(args)?;
-            json!({"ok": devices::revoke(app, who, &a.companion)?})
-        }
         _ => return Err(Error::not_found(format!("Unknown tool: {tool}"))),
     }
     .into())

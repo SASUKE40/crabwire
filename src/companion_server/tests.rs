@@ -285,12 +285,12 @@ async fn revocation_ends_everything() {
     device.open().await;
     let running = device.invoke("notify", "show");
     device.job().await;
-    assert_eq!(tool(&app, "companion_revoke", json!({"companion": device.id})).await.unwrap(), json!({"ok": true}));
+    assert!(revoke(&app, &Caller::system("console"), &device.id).unwrap());
     assert_eq!(running.await.unwrap().unwrap_err().message, "Companion disconnected.");
     assert_eq!(device.frame().await.unwrap().0, "revoked");
     assert!(device.frame().await.is_none());
     assert_eq!(device.hello(json!([])).await.0, 401);
-    assert_eq!(tool(&app, "companion_revoke", json!({"companion": device.id})).await.unwrap(), json!({"ok": false}));
+    assert!(!revoke(&app, &Caller::system("console"), &device.id).unwrap());
     assert!(devices(&app).unwrap().is_empty() && authenticate(&app, &device.key).unwrap().is_none());
 
     let own = Peer::pair(&app, json!([])).await;
@@ -742,35 +742,6 @@ async fn late_answers_are_refused() {
         })
         .unwrap();
     assert_eq!(device.answer("codex", "s1", "h_1", "Late").await, 409);
-}
-
-#[tokio::test]
-async fn the_muse_hook_polls_without_a_header() {
-    let app = app();
-    let who = Caller { agent: "muse".into(), owner: false, ..Caller::system("mcp") };
-    let run = |name: &'static str| {
-        let (app, who) = (app.clone(), who.clone());
-        async move { call(&app, &who, name, json!({})).await.map(|o| o.structured) }
-    };
-    assert_eq!(run("muse_hook_status").await.unwrap(), json!({"configured": false}));
-    assert!(run("muse_hook_test").await.is_err());
-    let setup = run("muse_hook_setup").await.unwrap();
-    assert_eq!(setup["hook"]["poll_interval_secs"], 5);
-    let script = setup["script"].as_str().unwrap();
-    let path = script.split("https://crabwire.example.com").nth(1).unwrap().split('\'').next().unwrap();
-    let r = send(&app, "GET", path, None, Body::empty()).await;
-    assert_eq!(r.headers()[header::REFERRER_POLICY], "no-referrer");
-    let etag = r.headers()[header::ETAG].clone();
-    assert_eq!(read(r).await, (200, json!({"pending": 0, "cursor": 0})));
-    let req = Request::get(path).header(header::IF_NONE_MATCH, etag).body(Body::empty()).unwrap();
-    assert_eq!(routes().with_state(app.clone()).oneshot(req).await.unwrap().status(), 304);
-    assert_eq!(run("muse_hook_status").await.unwrap()["last_check_age_s"], 0);
-    for _ in 0..10 {
-        assert_eq!(send(&app, "GET", "/hooks/muse/cwh_x/state", None, Body::empty()).await.status(), 404);
-    }
-    assert_eq!(send(&app, "GET", path, None, Body::empty()).await.status(), 200, "wrong ones do not block it");
-    assert_eq!(run("muse_hook_revoke").await.unwrap(), json!({"revoked": true}));
-    assert_eq!(read(send(&app, "GET", path, None, Body::empty()).await).await, (429, json!({"error": "slow_down"})));
 }
 
 #[tokio::test]

@@ -653,7 +653,7 @@ pub(super) mod fake {
     use std::sync::{Arc, atomic::*};
 
     pub struct Fake {
-        cfg: BlockCfg,
+        pub cfg: BlockCfg,
         pub manifest: Manifest,
         pub rows: Mutex<Result<Vec<Target>>>,
         pub listed: AtomicUsize,

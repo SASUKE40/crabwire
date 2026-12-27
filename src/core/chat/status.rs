@@ -1,4 +1,4 @@
-//! Bodies of `<block>_status` and `<block>_provision`, and the health of a connection.
+//! The status of a chat block, and the health of a connection.
 
 use super::{Directory, ledger, notices, token};
 use crate::{
@@ -44,7 +44,7 @@ pub async fn status(app: &SharedApp, block: &str, who: &Caller, own: Value) -> R
             out.extend(own);
         }
         if let Some(setup) = out.get_mut("setup").and_then(Value::as_object_mut) {
-            setup.insert("claim_pending".into(), token::link_is_pending(app, cfg)?.into());
+            setup.insert("claim_pending".into(), claims::has_open_link(app, &token::token_env(cfg))?.into());
         }
     } else {
         let spaces = transport.spaces().into_iter().filter(|s| granted.contains(&s.label));
@@ -59,34 +59,6 @@ pub async fn status(app: &SharedApp, block: &str, who: &Caller, own: Value) -> R
         out.insert("you".into(), json!({"agent": who.agent, "spaces": granted}));
     }
     Ok(out.into())
-}
-
-/// Body of `<block>_provision`: a one-time link where the owner enters the bot token. `missing` and `setup` are those
-/// of the status.
-pub fn provision(app: &SharedApp, block: &str, who: &Caller, missing: Vec<String>, mut setup: Value) -> Result<Value> {
-    if !who.owner {
-        return Err(Error::forbidden("provisioning is the owner's"));
-    }
-    if app.cfg.env("CRABWIRE_KEY_OWNER").is_none() && !token::has_access_sign_in(app) {
-        return Err(Error::conflict(
-            "token links need owner sign-in configured: set CRABWIRE_KEY_OWNER or Cloudflare Access sign-in",
-        ));
-    }
-    let transport = super::transport(app, block).ok_or_else(|| Error::conflict(format!("{block} is not running.")))?;
-    let (cfg, title) = (transport.cfg(), transport.platform().title);
-    let field =
-        claims::Field { name: token::token_env(cfg), label: format!("{title} bot token"), kind: claims::Kind::Token };
-    let then = claims::Then { owner: block.into(), data: json!({"block": block, "secret": "bot_token"}) };
-    let (link, expires_at) = claims::create_link(app, &format!("Connect {title}"), vec![field], then)?;
-    token::note_link(app, cfg, expires_at)?;
-    if let Some(setup) = setup.as_object_mut() {
-        setup.insert("claim_pending".into(), true.into());
-    }
-    Ok(json!({
-        "missing": missing, "setup": setup, "link": link, "expires_in_s": 1800, "secret": "bot_token",
-        "next": format!("Ask the owner to open the link and enter the {title} bot token there. Never ask for it in a \
-                         message. Then check {block}_status."),
-    }))
 }
 
 const DEGRADED_AFTER_S: f64 = 120.0;

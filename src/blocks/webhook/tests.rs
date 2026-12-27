@@ -491,14 +491,14 @@ async fn unknown_and_revoked_hooks() {
     tool(&app, "create", json!({"name": "o", "direction": "out", "url": "https://hooks.example.com/"})).await.unwrap();
     let outgoing = format!("/hooks/{}", hook(&app, "o").id);
     let unknown = format!("/hooks/wh_{}", "0".repeat(32));
-    for wrong in ["/hooks/x", "/hooks/muse", &unknown, &outgoing] {
+    for wrong in ["/hooks/x", &unknown, &outgoing] {
         assert!(post(&app, wrong, &[], "").await.is(404, "unknown webhook"), "{wrong}");
     }
     for name in ["a", "o"] {
         tool(&app, "revoke", json!({ "name": name })).await.unwrap();
     }
     assert!(post(&app, &outgoing, &[], "").await.is(410, "revoked webhook"));
-    for _ in 0..15 {
+    for _ in 0..16 {
         assert!(post(&app, &path(&made), &[], "").await.is(410, "revoked webhook"));
     }
     assert!(post(&app, &unknown, &[], "").await.is(429, "rate limit"));

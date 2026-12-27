@@ -19,7 +19,7 @@ pub fn has_env_token(block: &Telegram, app: &SharedApp) -> bool {
 /// Why the bot receives nothing, while another program has its messages.
 pub fn receiver_issue(block: &Telegram, app: &SharedApp) -> Option<String> {
     lock(&block.link).in_use.then(|| match has_env_token(block, app) {
-        true => format!("{IN_USE} Open a new token link from {} and save the new token.", block.tool("provision")),
+        true => format!("{IN_USE} Open a new token link from connect(what=\"telegram\") and save the new token."),
         false => IN_USE.to_string(),
     })
 }
@@ -74,7 +74,7 @@ pub fn missing(block: &Telegram, app: &SharedApp) -> Result<Vec<String>> {
     };
     let mut out = vec![];
     if block.token(app).is_none() {
-        out.push(format!("no bot token: open the link from {}", block.tool("provision")));
+        out.push("no bot token: open the link from connect(what=\"telegram\")".to_string());
     } else if chat::token_is_rejected(app, &block.cfg)? {
         out.push(format!("Replace the {} credential for {}.", block.token_env(), block.name()));
     }
@@ -99,10 +99,9 @@ pub fn missing(block: &Telegram, app: &SharedApp) -> Result<Vec<String>> {
     }
     for space in block.spaces.iter().filter(|s| s.owner_ids.is_empty()) {
         out.push(format!(
-            "set blocks.{}.spaces.{}.owner_ids (DM the bot and look up your id in {})",
+            "set blocks.{}.spaces.{}.owner_ids (DM the bot and look up your id with connect(what=\"telegram\"))",
             block.name(),
-            space.label,
-            block.tool("status")
+            space.label
         ));
     }
     Ok(out)
@@ -127,7 +126,7 @@ pub fn setup(block: &Telegram, app: &SharedApp) -> Result<Value> {
         "seen_chats": seen,
         "steps": [
             format!("Open {BOT_FATHER}, send /newbot and answer its questions."),
-            format!("Save the token on the page that {} links to.", block.tool("provision")),
+            "Save the token on the page that connect(what=\"telegram\") links to.",
             "Write to the bot, so that your account can be set as the owner.",
             "Add the bot to a group and name it there with @ to reach an agent.",
         ],

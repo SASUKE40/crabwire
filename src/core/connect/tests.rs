@@ -246,7 +246,7 @@ async fn a_new_server_is_placed_and_shared_with_the_caller() {
     let mut plan = Plan::default();
     setup.place(&mut plan, block, &status).unwrap();
     setup.name_owner(&mut plan, block, &status).unwrap();
-    setup.finishing_touches(&mut plan, block, &status);
+    setup.finishing_touches(&mut plan, &status);
     assert_eq!(
         page(&plan.next[0].0)["data"]["settings"],
         json!({"spaces": {"acme-team": {"guild_id": "2", "owner_ids": ["9"]}}, "agents": {"claude": ["acme-team"]}})
@@ -254,10 +254,8 @@ async fn a_new_server_is_placed_and_shared_with_the_caller() {
     assert_eq!(page(&plan.next[1].0)["data"]["settings"], json!({"spaces": {"old": {"owner_ids": ["77"]}}}));
     let main = &plan.next[2];
     assert!(main.is_optional());
-    assert_eq!(
-        main.0["call"]["arguments"],
-        json!({"block": "discord", "space": "old", "chat": "", "target": "<chosen target>"})
-    );
+    assert!(main.0["link"].as_str().unwrap().ends_with("/connections/discord"));
+    assert!(main.0["do"].as_str().unwrap().contains(" old "));
 }
 
 #[tokio::test]
@@ -270,12 +268,12 @@ async fn telegram_offers_the_default_target_last() {
     let status = json!({"setup": {"seen_chats": seen}, "spaces": {"default": {"owners": 1, "default_target": null}}});
     let mut plan = Plan::default();
     setup.place(&mut plan, block, &status).unwrap();
-    setup.finishing_touches(&mut plan, block, &status);
+    setup.finishing_touches(&mut plan, &status);
     assert_eq!(plan.next.len(), 1);
     assert_eq!(page(&plan.next[0].0)["data"]["settings"]["spaces"], json!({"team": {"chats": [-100]}}));
     let mut plan = Plan::default();
-    setup.finishing_touches(&mut plan, block, &status);
-    assert_eq!(plan.next[0].0["call"]["tool"], "chat_main_set");
+    setup.finishing_touches(&mut plan, &status);
+    assert_eq!(plan.next[0].0["main"], true);
 }
 
 #[tokio::test]

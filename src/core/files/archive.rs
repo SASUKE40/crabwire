@@ -1,4 +1,4 @@
-//! Zip and tar: packing the files of a conversation and unpacking an uploaded archive.
+//! Zip and tar: unpacking an uploaded archive.
 
 use super::{SealedFile, clean_path};
 use crate::{Error, Result};
@@ -6,35 +6,7 @@ use std::{
     collections::HashSet,
     io::{self, Read, Seek, SeekFrom},
 };
-use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
-
-/// Files from this size on need the 64-bit zip fields; compression can add a little.
-const ZIP64_FROM: u64 = u32::MAX as u64 - (64 << 20);
-
-pub fn pack_zip(files: Vec<(String, SealedFile)>, out: SealedFile) -> io::Result<SealedFile> {
-    let mut zip = ZipWriter::new(out);
-    for (path, mut file) in files {
-        // The default date is the first of January 1980.
-        let options = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Deflated)
-            .unix_permissions(0o644)
-            .large_file(file.len() >= ZIP64_FROM);
-        zip.start_file(path, options)?;
-        io::copy(&mut file, &mut zip)?;
-    }
-    Ok(zip.finish()?)
-}
-
-pub fn pack_tar(files: Vec<(String, SealedFile)>, out: SealedFile) -> io::Result<SealedFile> {
-    let mut tar = tar::Builder::new(out);
-    for (path, file) in files {
-        let mut header = tar::Header::new_gnu();
-        header.set_size(file.len());
-        header.set_mode(0o644);
-        tar.append_data(&mut header, path, file)?;
-    }
-    tar.into_inner()
-}
+use zip::ZipArchive;
 
 /// Hands every regular file to `store` with its checked path. The first problem ends the whole archive.
 /// `max_entries` counts folders too.

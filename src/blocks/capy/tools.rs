@@ -11,7 +11,7 @@ use crate::{
     Error, Result,
     app::SharedApp,
     blocks::Reply,
-    core::{audit, conversations, inbox, messaging, projects, routes},
+    core::{audit, conversations, projects},
     types::*,
     util,
 };
@@ -20,12 +20,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-const TOOLS: [&str; 3] = ["list", "captain_digest", "captains"];
-const OLD_TOOLS: [&str; 7] = ["delegate", "wait", "inbox", "status", "reply", "result", "cancel"];
+const TOOLS: [&str; 6] = ["list", "captain_digest", "captains", "status", "reply", "result"];
 const MAX_DIGEST: usize = 60_000;
 const MAX_WORKING: usize = 15;
-/// Most items one call of the core's `inbox` returns.
-const INBOX_PAGE: u32 = 50;
 
 #[derive(Deserialize)]
 struct ListArgs {
@@ -38,34 +35,6 @@ struct ListArgs {
 #[derive(Deserialize)]
 struct DigestArgs {
     captain: Option<String>,
-    project: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct DelegateArgs {
-    task: String,
-    project: Option<String>,
-    title: Option<String>,
-    target: Option<String>,
-    repos: Option<Value>,
-    files: Option<Value>,
-    new_thread: Option<bool>,
-    #[serde(default)]
-    wait_s: f64,
-}
-
-#[derive(Deserialize)]
-struct WaitArgs {
-    handle: Option<String>,
-    timeout_s: Option<f64>,
-    project: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct InboxArgs {
-    since_cursor: Option<i64>,
-    handle: Option<String>,
-    limit: Option<u32>,
     project: Option<String>,
 }
 
@@ -91,11 +60,6 @@ struct ResultArgs {
     tail: u32,
 }
 
-#[derive(Deserialize)]
-struct CancelArgs {
-    handle: String,
-}
-
 impl Hub {
     fn prefix(&self) -> String {
         self.name().replace('-', "_")
@@ -103,7 +67,7 @@ impl Hub {
 
     pub fn tools(&self) -> Vec<String> {
         let prefix = self.prefix();
-        TOOLS.iter().chain(OLD_TOOLS.iter().filter(|_| self.old_names)).map(|t| format!("{prefix}_{t}")).collect()
+        TOOLS.iter().map(|t| format!("{prefix}_{t}")).collect()
     }
 
     pub async fn call_tool(
@@ -115,10 +79,6 @@ impl Hub {
     ) -> Result<ToolOutput> {
         let unknown = || Error::not_found(format!("Unknown tool: {tool}"));
         let short = tool.strip_prefix(&self.prefix()).and_then(|t| t.strip_prefix('_')).ok_or_else(unknown)?;
-        let known = TOOLS.contains(&short) || (self.old_names && OLD_TOOLS.contains(&short));
-        if !known {
-            return Err(unknown());
-        }
         let out = match short {
             "list" => self.list_threads(app, who, args(input)?).await?,
             "captain_digest" => {
@@ -129,15 +89,6 @@ impl Hub {
                 self.digest(app, &captain, MAX_DIGEST, MAX_WORKING).await?
             }
             "captains" => self.list_captains(app, who).await?,
-            "delegate" => self.delegate(app, who, args(input)?).await?,
-            "wait" => {
-                let a: WaitArgs = args(input)?;
-                let input = json!({
-                    "conversation": a.handle, "timeout_s": a.timeout_s, "project": a.project, "block": self.name(),
-                });
-                return inbox::call(app, who, "wait", input).await;
-            }
-            "inbox" => self.inbox(app, who, args(input)?).await?,
             "status" => {
                 let a: StatusArgs = args(input)?;
                 let messages = a.messages.unwrap_or(5);
@@ -164,14 +115,7 @@ impl Hub {
                 audit::record(app, if let Err(e) = &sent { entry.outcome("error", e.code) } else { entry });
                 sent?
             }
-            _ => {
-                let a: CancelArgs = args(input)?;
-                let c = conversations::readable(app, who, a.handle.trim())?;
-                if c.destination != self.name() {
-                    return Err(Error::not_found("Conversation not found."));
-                }
-                return messaging::call(app, who, "cancel", json!({"conversation": c.handle})).await;
-            }
+            _ => return Err(unknown()),
         };
         Ok(out.into())
     }
@@ -305,63 +249,6 @@ impl Hub {
             Value::from(out)
         };
         Ok(join_all(found.iter().map(row)).await)
-    }
-
-    async fn delegate(&self, app: &SharedApp, who: &Caller, a: DelegateArgs) -> Result<Value> {
-        let own = format!("{}:", self.name());
-        let to = match a.target.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-            Some(target) => {
-                let mut place = Place::parse(self.name(), target).ok_or_else(|| Error::invalid("Name a target."))?;
-                if place.kind == "captain" {
-                    place.id = self.captain(app, &place.id).await?.id;
-                }
-                Some(place.address(self.name()))
-            }
-            None => {
-                let project = a.project.as_deref().map(|p| p.trim().trim_start_matches("project:").to_lowercase());
-                // Left open when the route leads here anyway, so that the result tells its level.
-                let anywhere = routes::resolve(app, Some(&who.agent), project.as_deref(), None)?.to;
-                if anywhere.is_some_and(|to| to.starts_with(&own)) {
-                    None
-                } else {
-                    let place = self.routed(app, Some(&who.agent), project.as_deref()).ok_or_else(|| {
-                        Error::invalid("No route leads to a Captain. Pass target, or set a route with routes_set.")
-                    })?;
-                    Some(place.address(self.name()))
-                }
-            }
-        };
-        let input = json!({
-            "task": a.task, "to": to, "project": a.project, "title": a.title, "repos": a.repos, "files": a.files,
-            "new_conversation": a.new_thread, "wait_s": a.wait_s,
-        });
-        messaging::send(app, who, input).await
-    }
-
-    async fn inbox(&self, app: &SharedApp, who: &Caller, a: InboxArgs) -> Result<Value> {
-        let limit = a.limit.unwrap_or(50);
-        if !(1..=100).contains(&limit) {
-            return Err(Error::invalid("Use a limit from 1 to 100."));
-        }
-        let read = async |since: Option<i64>, limit: u32| {
-            let input = json!({
-                "since_cursor": since, "conversation": a.handle, "limit": limit, "project": a.project,
-                "block": self.name(),
-            });
-            Ok::<_, Error>(inbox::call(app, who, "inbox", input).await?.structured)
-        };
-        let mut out = read(a.since_cursor, limit.min(INBOX_PAGE)).await?;
-        let full = out["items"].as_array().is_some_and(|i| i.len() == INBOX_PAGE as usize);
-        if limit > INBOX_PAGE && full {
-            let mut rest = read(out["cursor"].as_i64(), limit - INBOX_PAGE).await?;
-            if let (Some(items), Some(more)) = (out["items"].as_array_mut(), rest["items"].as_array_mut())
-                && !more.is_empty()
-            {
-                items.append(more);
-                out["cursor"] = rest["cursor"].take();
-            }
-        }
-        Ok(out)
     }
 }
 

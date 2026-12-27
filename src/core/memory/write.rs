@@ -205,7 +205,7 @@ pub fn delete(app: &SharedApp, who: &Caller, target: &EntryRef) -> Result<Value>
 pub fn move_to(app: &SharedApp, who: &Caller, id: &str, to: &str) -> Result<Value> {
     let to = Scope::parse(to)?;
     if to == Scope::General {
-        return Err(Error::invalid("Entries reach general only with memory_promote, which the owner can call."));
+        return Err(Error::invalid("Entries reach general only when the owner moves them there."));
     }
     relocate(app, who, id, &to, "move")
 }

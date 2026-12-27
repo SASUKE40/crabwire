@@ -57,7 +57,7 @@ pub struct Manifest {
     pub config_schema: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
-    /// Takes routes (`routes_set` accepts its targets).
+    /// Takes routes (a route may lead to its targets).
     #[serde(skip)]
     pub routable: bool,
 }

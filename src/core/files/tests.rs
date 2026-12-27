@@ -203,21 +203,21 @@ fn damage_on_disk_is_reported() {
 fn settings_are_checked() {
     let f = fixture();
     let owner = Caller::system("console");
-    let all = f.run(&agent("claude"), "files_settings", json!({"max_files": null})).unwrap();
+    let set = |who: &Caller, changes: Value| set_settings(&f.app, who, changes.as_object().unwrap());
     assert_eq!(
-        all.to_string(),
+        serde_json::to_string(&settings(&f.app).unwrap()).unwrap(),
         "{\"max_bundle_bytes\":209715200,\"max_file_bytes\":209715200,\"max_files\":2000,\"retention_days\":30,\"url_ttl_seconds\":300}"
     );
-    assert_eq!(code(f.run(&agent("claude"), "files_settings", json!({"max_files": 1}))), "forbidden");
+    assert_eq!(set(&agent("claude"), json!({"max_files": 1})).unwrap_err().code, "forbidden");
     for bad in [
         json!({"max_files": 0}),
         json!({"retention_days": 3651}),
         json!({"url_ttl_seconds": 29.5}),
         json!({"max_file_bytes": 5}),
     ] {
-        assert_eq!(code(f.run(&owner, "files_settings", bad)), "invalid_request");
+        assert_eq!(set(&owner, bad).unwrap_err().code, "invalid_request");
     }
-    let changed = f.run(&owner, "files_settings", json!({"retention_days": 5, "url_ttl_seconds": 60})).unwrap();
+    let changed = json!(set(&owner, json!({"retention_days": 5, "url_ttl_seconds": 60})).unwrap());
     assert_eq!(
         (&changed["retention_days"], &changed["url_ttl_seconds"], &changed["max_files"]),
         (&json!(5), &json!(60), &json!(2000))
@@ -400,40 +400,6 @@ fn unsafe_archives_are_refused_whole() {
         assert_eq!(f.on_disk(), 0, "{what}");
         assert!(list_all(&f.app, None).unwrap().is_empty(), "{what}");
     }
-}
-
-#[test]
-fn bundles() {
-    let f = fixture();
-    let who = agent("codex");
-    for (handle, text) in [("h_1", "one"), ("h_2", "two")] {
-        let given = [json!({"name": "a.txt", "text": text}), json!({"name": format!("{handle}.txt"), "text": text})];
-        let files = prepare(&f.app, &agent("claude"), &given).unwrap();
-        attach(&f.app, handle, &files, &provenance(Trust::External)).unwrap();
-    }
-    let rows = attached(&f.app, &["h_2".into(), "h_1".into()]).unwrap();
-    let want = ["h_1/a.txt", "h_1.txt", "h_2/a.txt", "h_2.txt"];
-    let read = |out: &Value| f.run(&who, "file_read", json!({"file": out["file"]["id"]})).unwrap();
-
-    let out = bundle(&f.app, &who, "h_2", &rows, Format::Zip).unwrap();
-    assert_eq!((&out["count"], &out["format"], &out["file"]["name"]), (&json!(4), &json!("zip"), &json!("h_2.zip")));
-    assert_eq!(out["file"]["media_type"], "application/zip");
-    let data = util::b64_decode(read(&out)["data_base64"].as_str().unwrap()).unwrap();
-    let mut zip = zip::ZipArchive::new(io::Cursor::new(data)).unwrap();
-    assert_eq!(zip.file_names().collect::<Vec<_>>(), want);
-    let entry = zip.by_index(2).unwrap();
-    assert_eq!(entry.unix_mode().unwrap() & 0o777, 0o644);
-    assert_eq!(entry.last_modified().unwrap().year(), 1980);
-    assert_eq!(io::read_to_string(entry).unwrap(), "two");
-
-    let out = bundle(&f.app, &who, "h_2", &rows, Format::Tar).unwrap();
-    let data = util::b64_decode(read(&out)["data_base64"].as_str().unwrap()).unwrap();
-    let mut tar = tar::Archive::new(data.as_slice());
-    let names: Vec<_> = tar.entries().unwrap().map(|e| e.unwrap().path().unwrap().display().to_string()).collect();
-    assert_eq!(names, want);
-
-    assert_eq!(code(f.run(&agent("claude"), "file_read", json!({"file": out["file"]["id"]}))), "forbidden");
-    assert!(bundle(&f.app, &who, "h_3", &[], Format::Zip).is_err());
 }
 
 #[test]
@@ -705,25 +671,6 @@ fn archives_with_too_many_entries_are_refused() {
 }
 
 #[test]
-fn bundles_stay_what_they_are() {
-    let f = fixture();
-    let who = agent("claude");
-    for (at, trust) in [Trust::Agent, Trust::External].into_iter().enumerate() {
-        let files = prepare(&f.app, &who, &[json!({"name": format!("{at}.txt"), "text": "x"})]).unwrap();
-        attach(&f.app, "h_1", &files, &provenance(trust)).unwrap();
-    }
-    let rows = attached(&f.app, &["h_1".into()]).unwrap();
-    let out = bundle(&f.app, &who, "h_1", &rows, Format::Zip).unwrap();
-    let id = &out["file"]["id"];
-    let trust = || f.app.store.with(|c| Row::select(c, id.as_str().unwrap())).unwrap().unwrap().provenance;
-    assert_eq!(trust(), json!({"trust": "external"}));
-    assert!(prepare(&f.app, &who, &[json!({"id": id}), json!({"id": "f_1"})]).unwrap_err().message.contains("bundle"));
-    assert_eq!(trust(), json!({"trust": "external"}));
-    f.run(&who, "file_read", json!({"file": id})).unwrap();
-    assert!(access::in_third_party_window(&f.app, "claude"));
-}
-
-#[test]
 fn a_forward_does_not_share_the_first_files() {
     let f = fixture();
     let (claude, codex, kiro) = (agent("claude"), agent("codex"), agent("kiro"));
@@ -758,7 +705,6 @@ fn a_forward_does_not_share_the_first_files() {
     };
     for handle in ["h_3", "h_4"] {
         assert_eq!(names(&kiro, handle), ["h_3.txt"], "{handle}");
-        assert_eq!(f.run(&kiro, "files_bundle", json!({"conversation": handle})).unwrap()["count"], 1);
     }
     assert_eq!(code(f.run(&kiro, "file_read", json!({"file": ids[0]}))), "forbidden");
     assert!(f.run(&kiro, "file_read", json!({"file": ids[1]})).is_ok());

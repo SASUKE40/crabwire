@@ -46,7 +46,6 @@ CREATE TABLE IF NOT EXISTS chat_mains (
 );
 ";
 
-pub const TOOLS: &[&str] = &["modes_status", "space_mode", "chat_main", "chat_main_set"];
 pub const MODES: &[&str] = &["off", "watch", "assist", "triage", "work"];
 pub const DM_MODES: &[&str] = &["off", "watch"];
 pub const ACTIONS: &[&str] = &["reply", "label", "comment", "open_issue", "link_duplicate", "notify_owner"];
@@ -600,7 +599,7 @@ pub fn set_main_target(
         return Err(Error::invalid("chat: use a chat id of at most 256 characters without spaces"));
     }
     let settings = chat::space_settings(app, block, space)
-        .ok_or_else(|| Error::not_found(format!("no space '{space}' in {block}; see chat_main")))?;
+        .ok_or_else(|| Error::not_found(format!("no space '{space}' in {block}")))?;
     // One conversation per space: the chat id of a direct-only platform says nothing.
     let chat = if chat::platform(app, block).is_some_and(|p| p.is_direct_only()) { "" } else { chat };
     app.store.with(|c| {

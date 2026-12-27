@@ -5,7 +5,7 @@ use super::{Block, Level, Manifest, Outgoing};
 use crate::{
     Error, Result,
     app::{App, SharedApp},
-    companion_server::{self, muse, prompts, sessions, sessions::Session},
+    companion_server::{self, prompts, sessions, sessions::Session},
     config::BlockCfg,
     core::{agents, conversations, messaging, pairing, visibility},
     types::*,
@@ -44,7 +44,7 @@ impl Block for Local {
             level: Level { out: Some(LEVEL), in_: Some("companion") },
             speaks: vec!["message", "status", "question", "result", "error"],
             verbs: vec!["send", "targets"],
-            tools: companion_server::TOOLS.iter().chain(muse::TOOLS).map(|t| t.to_string()).collect(),
+            tools: companion_server::TOOLS.iter().map(|t| t.to_string()).collect(),
             targets: vec![json!({"kind": "session"})],
             provides: if agents.is_empty() { Value::Null } else { json!({"agents": agents}) },
             ..Default::default()

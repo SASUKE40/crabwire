@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS projects (
 ) WITHOUT ROWID;
 ";
 
-pub const TOOLS: &[&str] = &["project_list", "project_create", "project_update", "project_sync"];
+pub const TOOLS: &[&str] = &["project_list", "project_create", "project_update"];
 
 const MATCH_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_MATCHES: usize = 10;
@@ -532,10 +532,11 @@ async fn list(app: &SharedApp, who: &Caller, a: ListArgs) -> Result<Value> {
 
 /// Slugs of projects that will be created when an open routine registration is completed.
 async fn pending(app: &SharedApp) -> Result<Vec<String>> {
-    const TOOL: &str = "routine_list";
     let mut out = BTreeSet::new();
-    for block in app.blocks().values().filter(|b| b.manifest().tools.iter().any(|t| t == TOOL)) {
-        let Ok(answer) = block.call_tool(app, &Caller::system("projects"), TOOL, json!({})).await else { continue };
+    for block in app.blocks().values().filter(|b| b.cfg().kind == "claude-routine") {
+        let Ok(answer) = block.call_tool(app, &Caller::system("projects"), "routine_list", json!({})).await else {
+            continue;
+        };
         for row in answer.structured["pending"].as_array().into_iter().flatten() {
             if let Some(slug) = row["project"].as_str()
                 && get(app, slug)?.is_none()
@@ -557,13 +558,6 @@ struct CreateArgs {
     links: Value,
     #[serde(default)]
     private: bool,
-}
-
-#[derive(Deserialize)]
-struct SyncArgs {
-    slug: Option<String>,
-    #[serde(default)]
-    force: bool,
 }
 
 async fn create_and_sync(app: &SharedApp, who: &Caller, a: CreateArgs) -> Result<Value> {
@@ -588,20 +582,6 @@ async fn update_and_sync(app: &SharedApp, who: &Caller, a: UpdateArgs) -> Result
     with_sync(app, who, project["slug"].as_str().unwrap_or_default(), a.force).await
 }
 
-async fn sync_tool(app: &SharedApp, who: &Caller, a: SyncArgs) -> Result<Value> {
-    let slugs = match a.slug.filter(|s| !s.trim().is_empty()) {
-        Some(slug) => {
-            let slug = require(app, &slug)?;
-            if get(app, &slug)?.is_some_and(|p| p["archived"] == true) {
-                return Err(Error::invalid(format!("Project '{slug}' is archived; restore it before you sync it")));
-            }
-            vec![slug]
-        }
-        None => all(app, false)?.iter().filter_map(|p| p["slug"].as_str().map(str::to_string)).collect(),
-    };
-    sync(app, who, &slugs, a.force).await
-}
-
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Result<ToolOutput> {
     Ok(match tool {
         "project_list" => list(app, who, crate::types::args(args)?).await?,
@@ -612,10 +592,6 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
         "project_update" => {
             super::access::require_owner(who)?;
             update_and_sync(app, who, crate::types::args(args)?).await?
-        }
-        "project_sync" => {
-            super::access::require_owner(who)?;
-            sync_tool(app, who, crate::types::args(args)?).await?
         }
         _ => return Err(Error::not_found(format!("Unknown tool: {tool}"))),
     }
@@ -631,6 +607,7 @@ mod tests {
         let mut alpha = block("alpha", vec![]);
         alpha.manifest.provides = json!({"link_keys": ["alpha_project"]});
         alpha.manifest.tools = vec!["routine_list".into()];
+        alpha.cfg.kind = "claude-routine".into();
         let (app, mut blocks) = app(json!({}), vec![alpha]);
         (app, blocks.remove(0))
     }
@@ -740,11 +717,12 @@ mod tests {
 
     #[tokio::test]
     async fn sync_links_and_routes_only_open_slots() {
+        let atlas = ["atlas".to_string()];
         let (app, alpha) = setup();
         make(&app, "atlas", Value::Null, false);
         let find = |id: &str| json!({"link": {"alpha_project": id}, "name": "Atlas", "matched_by": "repo", "route": format!("alpha:captain:{id}")});
         *alpha.found.lock().unwrap() = Ok(Some(find("p1")));
-        let out = tool(&app, &owner(), "project_sync", json!({})).await.unwrap();
+        let out = sync(&app, &owner(), &atlas, false).await.unwrap();
         let route = &out["results"][0]["changed"][1]["route"];
         let want = json!({"results": [{
             "destination": "alpha", "project": "atlas", "notes": [], "candidates": {}, "changed": [
@@ -754,9 +732,9 @@ mod tests {
         assert_eq!((&route["project"], &route["target"]), (&json!("atlas"), &json!({"captain": "p1"})));
 
         *alpha.found.lock().unwrap() = Ok(Some(find("p2")));
-        let out = tool(&app, &owner(), "project_sync", json!({"slug": "atlas"})).await.unwrap();
+        let out = sync(&app, &owner(), &atlas, false).await.unwrap();
         assert_eq!(out["changed"], 0);
-        let out = tool(&app, &owner(), "project_sync", json!({"slug": "atlas", "force": true})).await.unwrap();
+        let out = sync(&app, &owner(), &atlas, true).await.unwrap();
         assert_eq!(out["changed"], 2);
         assert_eq!(get(&app, "atlas").unwrap().unwrap()["links"], json!({"alpha_project": "p2"}));
     }
@@ -765,19 +743,14 @@ mod tests {
     async fn sync_reports_what_it_could_not_do() {
         let (app, alpha) = setup();
         make(&app, "atlas", Value::Null, false);
-        let sync = async || tool(&app, &owner(), "project_sync", json!({})).await.unwrap()["results"][0].to_string();
+        let atlas = ["atlas".to_string()];
+        let sync = async || sync(&app, &owner(), &atlas, false).await.unwrap()["results"][0].to_string();
         *alpha.found.lock().unwrap() = Ok(Some(json!({"candidates": [{"id": "p1"}, {"id": "p2"}]})));
         assert!(sync().await.contains(r#""candidates":{"alpha_project":[{"id":"p1"},{"id":"p2"}]},"changed":[]"#));
         *alpha.found.lock().unwrap() = Err(Error::upstream("no answer"));
         assert_eq!(sync().await, r#"{"destination":"alpha","project":"atlas","error":"no answer","changed":[]}"#);
         alpha.online.store(false, Ordering::Relaxed);
         assert_eq!(sync().await, r#"{"project":"atlas","destination":"alpha","skipped":"Plug it in.","changed":[]}"#);
-        assert!(tool(&app, &owner(), "project_sync", json!({"slug": "gone"})).await.is_err());
-        tool(&app, &owner(), "project_update", json!({"slug": "atlas", "archived": true})).await.unwrap();
-        assert_eq!(
-            tool(&app, &owner(), "project_sync", json!({})).await.unwrap(),
-            json!({"results": [], "changed": 0})
-        );
     }
 
     #[tokio::test]

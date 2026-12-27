@@ -31,7 +31,6 @@ mod sync;
 pub const SCHEMA: &str = "";
 
 const TITLE: &str = "Matrix";
-const ACTIONS: [&str; 3] = ["post", "status", "provision"];
 /// Ids of people and rooms, wherever the shared settings take an id.
 const ID: &str = r"^(?:@[^:\s]+:[^/\s]+|![^\s]+)$";
 /// Above this an edit does not repeat its text in the fallback body.
@@ -262,7 +261,7 @@ impl Block for Matrix {
             level: Level { out: Some("L1"), in_: Some("sync") },
             speaks: vec!["message", "status", "question", "result", "error"],
             verbs: vec!["reply"],
-            tools: ACTIONS.iter().map(|a| self.tool(a)).collect(),
+            tools: vec![self.tool("post")],
             needs: json!({
                 "secrets": [chat::token_env(&self.cfg)], "network": [self.homeserver.host_str().unwrap_or_default()],
             }),
@@ -318,11 +317,10 @@ impl Block for Matrix {
             }
             _ => {}
         }
-        match ACTIONS.into_iter().find(|a| self.tool(a) == tool) {
-            Some("post") => chat::post(app, name, who, args).await.map(Into::into),
-            Some("status") => self.status(app, who).await.map(Into::into),
-            Some(_) => chat::provision(app, name, who, self.missing(app)?, self.setup()).map(Into::into),
-            None => Err(Error::not_found(format!("Unknown tool: {tool}"))),
+        match tool {
+            _ if tool == self.tool("post") => chat::post(app, name, who, args).await.map(Into::into),
+            _ if tool == self.tool("status") => self.status(app, who).await.map(Into::into),
+            _ => Err(Error::not_found(format!("Unknown tool: {tool}"))),
         }
     }
 }

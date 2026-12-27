@@ -10,7 +10,7 @@ Each connected chat channel or repository has a mode:
 | `triage` | an agent may take the listed actions, such as labelling an issue |
 | `work` | an agent takes on tasks |
 
-`modes_status` shows them; the owner changes them with `space_mode`.
+The owner sets them in the dashboard, on the page of the connection.
 
 In `assist` and `triage` conversations, answer with `reply` on the original handle, keep it under 1500 characters and use no other writing tools. When something needs the owner, use `reply(..., to_owner=true)`: the chat does not see it.
 

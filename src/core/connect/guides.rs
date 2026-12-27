@@ -185,7 +185,7 @@ pub const KINDS: &[KindInfo] = &[
 - Two separate things: the webhook brings events in; a GitHub App or a token lets agents write to issues and pull requests.
 - The App (`credential=\"app\"`) is the better choice for organisations: it has a name of its own and permissions per repository. A token (`credential=\"pat\"`) is quicker and writes as the person.
 - `replace` asks for a new value: `webhook_secret`, `secret` (App key or token) or `all`.
-- Modes decide what an event does: watched, answered, triaged or worked on. `modes_status` shows them.",
+- Modes decide what an event does: watched, answered, triaged or worked on. The page of the connection shows them.",
     ),
     kind_of(
         "claude-project",

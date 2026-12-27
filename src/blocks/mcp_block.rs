@@ -40,7 +40,6 @@ impl Block for McpBlock {
                     "default_s": seconds(60), "max_s": seconds(90),
                     "agents": {"type": "object", "additionalProperties": {"type": "object"}},
                 }},
-                "legacy_aliases": {"type": "boolean", "default": true},
             }}),
             ..Default::default()
         }

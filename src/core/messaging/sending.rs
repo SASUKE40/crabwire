@@ -274,9 +274,7 @@ async fn destination(
         });
         return Ok(Destination { address, route, defaults: row["defaults"].clone() });
     }
-    let block = starter(app).ok_or_else(|| {
-        Error::invalid("no route for this message; set one with routes_set, or name a recipient with to (see targets)")
-    })?;
+    let block = starter(app).ok_or_else(|| Error::invalid("name a recipient with to; targets lists them"))?;
     let route = json!({"block": block, "to": block, "level": "global", "checked": found.checked});
     let address = Address::Block { block, kind: String::new(), id: String::new() };
     Ok(Destination { address, route, defaults: Value::Null })
@@ -643,27 +641,6 @@ async fn to_block(
     result.extend(own);
     let handle = result.get("handle").and_then(Value::as_str).unwrap_or(&handle).to_string();
     Ok(Sent { result, handle, mailbox, wake: Map::new(), woke, reason: reason.filter(|_| !woke) })
-}
-
-#[derive(Deserialize)]
-pub(super) struct AgentSendArgs {
-    to: String,
-    text: String,
-    project: Option<String>,
-    in_reply_to: Option<String>,
-    forward: Option<String>,
-}
-
-/// The older mailbox-only form of `send`.
-pub(super) async fn agent_send(app: &SharedApp, who: &Caller, a: AgentSendArgs) -> Result<Value> {
-    if a.in_reply_to.is_some() || a.forward.is_some() {
-        return Err(Error::invalid("agent_send cannot answer or forward; use reply, or send with forward"));
-    }
-    let name = a.to.trim().trim_start_matches("agent:").to_lowercase();
-    let input = json!({"task": a.text, "to": format!("agent:{name}"), "project": a.project});
-    let mut out = send(app, who, args(input)?).await?;
-    bare_recipient(&mut out);
-    Ok(out)
 }
 
 fn bare_recipient(result: &mut Value) {

@@ -562,7 +562,6 @@ Device pairing and transport for a helper on the owner's computer.
 - `POST /companion/pair`: code → `{companion_id, device_key}`; the key begins with `cwd_`, the id is `cmp_` + 24 hex. Companion errors carry a sentence in `error`, not a code.
 - `GET /companion/events` (SSE), `GET /companion/hello` (key check), `POST /companion/hello|results|claims|emit|revoke|update-status|health`: bearer device key.
 - Protocol mismatch → 426 with `protocol` and `min_protocol`.
-- `GET /hooks/muse/<cwh_ + 43 characters>/state` → `{"pending":N,"cursor":N}` with `ETag: "<cursor>.<pending>"`; 304 on match, 404 `not_found`, 429.
 - `POST /hooks/cursor/{block}/{lane}` and the routes of each inbound block (`/hooks/<id>` …) are specified with their blocks.
 - `GET /.well-known/crabwire-webhook-keys` → `{"keys":[…]}`, `Cache-Control: public, max-age=300`. Entry: `kty:"OKP"`, `crv:"Ed25519"`, `alg:"EdDSA"`, `use:"sig"`, `kid` (first 16 characters of base64url SHA-256 of the public key), `x`, `whpk` (`whpk_` + standard base64), `status` (`current`|`previous`), `not_after` (epoch or null). Current key first. Rotation keeps the old key for 7 days by default (0 to 30 days).
 
@@ -602,7 +601,7 @@ Shell headers:
 
 **Locale.** `?lang=<code>` sets a one-year locale cookie. Otherwise cookie, then `Accept-Language`, then English. HTML varies on these.
 
-**Access log.** Drop query strings. Redact the rest of paths under `/claim/`, `/routines/claim/`, `/claims/`, `/hooks/muse/` and `/grant/` as `[redacted]`.
+**Access log.** Drop query strings. Redact the rest of paths under `/claim/`, `/routines/claim/`, `/claims/` and `/grant/` as `[redacted]`.
 
 ## 15. Setup instructions from `connect`
 

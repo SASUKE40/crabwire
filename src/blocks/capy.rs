@@ -52,7 +52,6 @@ struct Hub {
     cfg: BlockCfg,
     settings: config::Settings,
     /// Whether the older tool names are offered.
-    old_names: bool,
     /// For event streams: no limit on the whole request, only on silence.
     stream: reqwest::Client,
     /// Threads with a running reader.
@@ -72,9 +71,7 @@ pub fn build(app: &SharedApp, cfg: BlockCfg) -> Result<Arc<dyn Block>> {
         .read_timeout(Duration::from_secs(60))
         .redirect(reqwest::redirect::Policy::none())
         .build()?;
-    let old_names = app.cfg.bool("blocks.mcp.legacy_aliases", app.cfg.bool("mcp.legacy_aliases", true));
-    let hub =
-        Arc::new(Hub { cfg, settings, old_names, stream, following: Default::default(), listing: Default::default() });
+    let hub = Arc::new(Hub { cfg, settings, stream, following: Default::default(), listing: Default::default() });
     crate::core::wakes::register(app, hub.name(), Arc::new(wake::CapyWaker(hub.clone())));
     Ok(Arc::new(Capy { hub }))
 }

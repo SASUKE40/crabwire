@@ -135,20 +135,16 @@ fn unknown_tools_and_argument_rules() {
     assert_eq!(check("send", json!({"project": "other"})), "forbidden");
     assert_eq!(check("send", json!({"project": "general"})), "forbidden");
     assert_eq!(check("send", json!({})), "ok");
-    assert_eq!(check("routes_set", json!({"target": "x"})), "forbidden");
-    assert_eq!(check("routes_set", json!({"agent": "claude"})), "forbidden");
-    assert_eq!(check("routes_set", json!({"agent": "codex"})), "ok");
-    assert_eq!(check("files_settings", json!({"max_files": null})), "ok");
-    assert_eq!(check("files_settings", json!({"max_files": 1})), "forbidden");
+    assert_eq!(check("visibility_set", json!({"resource": "x"})), "forbidden");
     assert_eq!(check("reply", json!({"conversation": "h_1", "handle": "h_2"})), "invalid_request");
 }
 
 #[test]
 fn listing_and_dispatch_agree() {
-    let app = app(json!({"key_tools": {"codex": ["send", "memory_import"]}}));
+    let app = app(json!({"key_tools": {"codex": ["send", "memory_sync"]}}));
     let paired = agent_caller(&app, "helper", AuthKind::Connect, "connect:ak_1").unwrap();
     for who in [caller(&app, "owner"), caller(&app, "claude"), caller(&app, "codex"), paired] {
-        for tool in ["send", "inbox", "memory_import", "login_link", "routes_set", "companion_code", "nope"] {
+        for tool in ["send", "inbox", "memory_sync", "login_link", "visibility_set", "companion_code", "nope"] {
             let args = json!({"agent": who.agent});
             assert_eq!(may_list(&app, &who, tool), authorize(&app, &who, tool, &args).is_ok(), "{} {tool}", who.agent);
         }

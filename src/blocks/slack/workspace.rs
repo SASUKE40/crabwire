@@ -294,7 +294,7 @@ impl Live {
         (found, unresolved)
     }
 
-    /// Channels with a role here, for `modes_status`.
+    /// Channels with a role here, for the list of modes.
     pub fn places(&self, block: &str) -> Vec<Place> {
         let own = self.ws.space.raw["channels"].as_object().into_iter().flatten().map(|(name, _)| name.clone());
         let list: Vec<String> = self.ws.watched.iter().chain(&self.ws.listen).cloned().chain(own).collect();

@@ -63,7 +63,7 @@ pub(super) fn add(app: &SharedApp, cfg: &BlockCfg, who: &Caller, a: AddArgs) -> 
     access::require_owner(who)?;
     if who.auth == AuthKind::Connect {
         return Err(Error::forbidden(
-            "A paired agent cannot add a routine, because it would see the token. Use routine_register.",
+            "A paired agent cannot add a routine, because it would see the token. Use connect(what=\"claude-project\").",
         ));
     }
     let id = trigger_id(&a.fire_url).ok_or_else(no_trigger)?;
@@ -220,7 +220,7 @@ fn answer(reg: &Registration, entries: &[Entry], link: &str, superseded: Vec<Str
     }
     out["next"] =
         "Give the link to the owner. They sign in, paste the token of the routine's API trigger and save it. \
-                   Never ask for the token here. Then call routine_list to see the routine."
+                   Never ask for the token here. Then call connect(what=\"claude-project\") again."
             .into();
     with_prompt(out, reg.project.as_deref())
 }

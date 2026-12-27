@@ -36,10 +36,10 @@ mod tests {
         let app = App::for_tests(test_config(json!({})));
         let console = Console::new(&app).await;
         let reads = "health settings about platforms prompts prompts/none update audit files files/f_1/content \
-                     settings/files issue-report memory memory/settings memory/export memory/backup \
+                     settings/files issue-report memory memory/settings memory/export \
                      connections/slack connections/slack/avatar companions bot-identities/slack";
         let writes = "settings/locale update settings/files issue-report/url issue-report/drafts/x/close \
-                      memory/settings memory/import memory/backup memory/backup/now memory/backup/restore \
+                      memory/settings memory/import \
                       memory/x/edit connections/lark/credentials companions/x/revoke bot-identities/slack";
         let paths = |list: &'static str, method: &'static str| list.split_whitespace().map(move |p| (method, p));
         for (method, path) in paths(reads, "GET").chain(paths(writes, "POST")) {

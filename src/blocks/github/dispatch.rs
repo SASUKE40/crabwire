@@ -69,7 +69,7 @@ impl Problem {
     fn advice(self) -> &'static str {
         match self {
             Self::Placement => "Its events have no place. Link it to one project, or add it to the GitHub spaces.",
-            Self::TargetMissing => "Nobody is set to answer its events. Choose a target with space_mode.",
+            Self::TargetMissing => "Nobody is set to answer its events. Choose a target on the GitHub page.",
             Self::TargetUnavailable => {
                 "The target of its events cannot be used. Check that the target and the project still exist."
             }

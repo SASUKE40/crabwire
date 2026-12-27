@@ -1,14 +1,12 @@
 # Shared memory
 
-An entry has a scope, a namespace (topic folder), a title, a body and usually a key. The same entry is also a file:
+An entry has a scope, a namespace (topic folder), a title, a body and usually a key. It also has a path, which the tools accept:
 
 - `/memories/projects/<slug>/<namespace>/<key>.md`
 - `/memories/agents/<name>/<namespace>/<key>.md`
 - `/memories/general/<namespace>/<key>.md`
 
-All projects are open to you: `project_list` shows them, `memory_view` walks through their folders, and `memory_search` or `memory_list` without a project covers them all.
-
-Use either set of tools. By entry: `memory_write`, `memory_read`, `memory_search`, `memory_list`. As files: `memory_view`, `memory_create`, `memory_str_replace`, `memory_insert`, `memory_rename`.
+All projects are open to you: `project_list` shows them, and `memory_search` or `memory_list` without a project covers them all.
 
 **What to save.** Decisions with their reason, conventions, interfaces, addresses, known traps, preferences of the owner. One topic per entry, a title that says it, a key that stays. Suggested namespaces: `decisions`, `conventions`, `infra`, `people`, `handoffs`.
 

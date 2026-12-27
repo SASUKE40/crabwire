@@ -36,7 +36,6 @@ mod worker;
 pub const SCHEMA: &str = messages::SCHEMA;
 
 const TITLE: &str = "Lark";
-const ACTIONS: [&str; 3] = ["post", "status", "provision"];
 /// Ids of people and chats, wherever the shared settings take an id.
 const ID: &str = r"^(?:ou|oc)_[A-Za-z0-9]{1,128}$";
 const KV: &str = "lark";
@@ -352,10 +351,9 @@ impl Lark {
         }
         for space in self.spaces.iter().filter(|s| s.owner_ids.is_empty()) {
             out.push(format!(
-                "Set blocks.{}.spaces.{}.owner_ids. Write to the bot, then look up your id in {}.",
+                "Set blocks.{}.spaces.{}.owner_ids. Write to the bot, then look up your id with connect(what=\"lark\").",
                 self.cfg.name,
-                space.label,
-                self.tool("status")
+                space.label
             ));
         }
         out
@@ -380,20 +378,6 @@ impl Lark {
             "transport_health": self.health.json(),
         });
         chat::status(app, &self.cfg.name, who, own).await
-    }
-
-    fn provision(&self, app: &SharedApp, who: &Caller) -> Result<Value> {
-        if !who.owner {
-            return Err(Error::forbidden("provisioning is the owner's"));
-        }
-        if app.cfg.public_url().is_none() {
-            return Err(Error::invalid("Set public_url first: Lark sends its events to that address."));
-        }
-        Ok(json!({
-            "missing": self.missing(app), "setup": self.setup(app), "link": self.page(app),
-            "next": format!("Ask the owner to open the link and enter the four values from the Lark developer console \
-                             there. Never ask for them in a message. Then check {}.", self.tool("status")),
-        }))
     }
 
     /// Replaces the text of a message the bot sent.
@@ -444,7 +428,7 @@ impl Block for Lark {
             level: Level { out: Some("L1"), in_: Some("webhook") },
             speaks: vec!["message", "status", "question", "result", "error"],
             verbs: vec!["reply"],
-            tools: ACTIONS.iter().map(|a| self.tool(a)).collect(),
+            tools: vec![self.tool("post")],
             needs: json!({"network": [self.base.host_str().unwrap_or_default()]}),
             ..Default::default()
         }
@@ -491,11 +475,10 @@ impl Block for Lark {
         if tool == SAVE && who.auth == AuthKind::Internal {
             return self.save(app, who, &args).map(|()| json!({"ok": true}).into());
         }
-        match ACTIONS.into_iter().find(|a| self.tool(a) == tool) {
-            Some("post") => chat::post(app, &self.cfg.name, who, args).await.map(Into::into),
-            Some("status") => self.status(app, who).await.map(Into::into),
-            Some(_) => self.provision(app, who).map(Into::into),
-            None => Err(Error::not_found(format!("Unknown tool: {tool}"))),
+        match tool {
+            _ if tool == self.tool("post") => chat::post(app, &self.cfg.name, who, args).await.map(Into::into),
+            _ if tool == self.tool("status") => self.status(app, who).await.map(Into::into),
+            _ => Err(Error::not_found(format!("Unknown tool: {tool}"))),
         }
     }
 }

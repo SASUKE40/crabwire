@@ -33,7 +33,6 @@ pub const SCHEMA: &str = store::TABLES;
 const KIND_NAME: &str = "claude-routine";
 const AGENT: &str = "claude";
 const LEVEL: &str = "L1";
-const TOOLS: [&str; 5] = ["routine_add", "routine_list", "routine_pickup", "routine_register", "routine_remove"];
 const TOKEN_HINT: &str = "Paste the token of the routine's API trigger. It starts with sk-ant- and has no spaces.";
 
 pub struct ClaudeRoutine {
@@ -99,7 +98,7 @@ impl Block for ClaudeRoutine {
             level: Level { out: Some(LEVEL), in_: None },
             speaks: vec!["message", "status", "question", "result", "error"],
             verbs: vec!["send"],
-            tools: TOOLS.map(String::from).to_vec(),
+            tools: vec!["routine_pickup".into()],
             targets: vec![json!({"kind": routines::KIND, "slug_from": "name"})],
             provides,
             needs: json!({"secrets": secrets, "network": ["api.anthropic.com"]}),

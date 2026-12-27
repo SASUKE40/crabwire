@@ -4,7 +4,6 @@ use crate::{Result, app::SharedApp, config::BlockCfg, core::claims, util};
 use std::fmt;
 
 const REJECTED: &str = "chat_token_rejected";
-const LINK: &str = "chat_token_link";
 
 /// A bot token. Its `Debug` form does not show the value.
 #[derive(Clone, PartialEq)]
@@ -54,7 +53,6 @@ pub fn reject_token(app: &SharedApp, cfg: &BlockCfg, token: &str) -> Result<bool
 /// Forgets a refusal after the provider took the token.
 pub fn token_accepted(app: &SharedApp, cfg: &BlockCfg) -> Result<()> {
     app.store.kv_delete(REJECTED, &cfg.name)?;
-    app.store.kv_delete(LINK, &cfg.name)?;
     Ok(())
 }
 
@@ -62,21 +60,6 @@ pub fn token_accepted(app: &SharedApp, cfg: &BlockCfg) -> Result<()> {
 pub fn token_is_rejected(app: &SharedApp, cfg: &BlockCfg) -> Result<bool> {
     let Some(refused) = app.store.kv_get(REJECTED, &cfg.name)? else { return Ok(false) };
     Ok(bot_token(app, cfg).is_some_and(|t| util::ct_eq(util::sha256_hex(t.value), refused)))
-}
-
-fn fingerprint(app: &SharedApp, cfg: &BlockCfg) -> String {
-    bot_token(app, cfg).map(|t| util::sha256_hex(t.value)).unwrap_or_default()
-}
-
-pub(super) fn note_link(app: &SharedApp, cfg: &BlockCfg, expires_at: f64) -> Result<()> {
-    app.store.kv_set(LINK, &cfg.name, &format!("{expires_at} {}", fingerprint(app, cfg)))
-}
-
-/// True while a link is open and the token it was made to replace is still the one in use.
-pub(super) fn link_is_pending(app: &SharedApp, cfg: &BlockCfg) -> Result<bool> {
-    let Some(link) = app.store.kv_get(LINK, &cfg.name)? else { return Ok(false) };
-    let (expires, before) = link.split_once(' ').unwrap_or((&link, ""));
-    Ok(expires.parse::<f64>().is_ok_and(|t| t > util::now()) && before == fingerprint(app, cfg))
 }
 
 #[cfg(test)]
@@ -101,15 +84,5 @@ mod tests {
         assert!(!app.store.kv_get(REJECTED, "tele-two").unwrap().unwrap().contains("first"));
         token_accepted(&app, &cfg).unwrap();
         assert!(!token_is_rejected(&app, &cfg).unwrap());
-    }
-
-    #[test]
-    fn a_link_is_pending_until_it_expires() {
-        let app = App::for_tests(test_config(json!({"blocks": {"t": {"use": "webhook"}}})));
-        let cfg = super::super::block_cfg(&app, "t").unwrap();
-        note_link(&app, &cfg, util::now() + 5.0).unwrap();
-        assert!(link_is_pending(&app, &cfg).unwrap());
-        note_link(&app, &cfg, util::now() - 5.0).unwrap();
-        assert!(!link_is_pending(&app, &cfg).unwrap());
     }
 }

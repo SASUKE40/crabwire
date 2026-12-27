@@ -213,10 +213,8 @@ Additions per platform:
 
 `missing` is an ordered list of plain-language steps. Empty means nothing is left to do.
 
-### 2.3 `<block>_provision` (Discord, Telegram, Matrix, Lark)
-No parameters. Not read-only. Owner only ("provisioning is the owner's").
-- Discord, Telegram, Matrix: `{missing, setup, link, expires_in_s: 1800, secret: "bot_token", next}`. `link` is a claim link (section 3).
-- Lark: `{missing, setup, link: "<base>/connections/lark", next}`, because Lark needs four credentials.
+### 2.3 Tokens
+`connect(what="<block>")` gives the owner a claim link (section 3) for the bot token; for Lark the link leads to `<base>/connections/lark`, because Lark needs four credentials. The original has a tool `<block>_provision` for the same; this server does not.
 
 ### 2.4 Replying
 Discord, Telegram, Matrix and Lark use the generic `reply` tool (specified elsewhere). The equivalent block action takes:
@@ -293,7 +291,7 @@ For chat blocks the steps come in this order:
 2. A discovered but unassigned chat or server: an approval step for the first candidate. Approval also grants the caller that space.
 3. A space without an owner: an approval step naming the most recent DM sender.
 4. The remaining `missing` entries.
-5. Optional: call `chat_main_set` with `{block, space, chat: "", target: "<chosen target>"}`. For Telegram this appears only once every other step is optional.
+5. Optional: the owner chooses the default target on the page of the connection.
 6. Optional: an avatar suggestion.
 
 Enabling a block that is not in the configuration needs owner approval. Extra `choose` keys:
@@ -566,7 +564,7 @@ Stopping:
 - Stores a SHA-256 fingerprint of the token, so a restart with the same token stays stopped.
 - Audits `receiver_conflict` with outcome refused.
 - Sets status `state: "in_use_elsewhere"`.
-- Makes `missing` exactly one entry: "This bot already sends messages to another program. Create a new bot for crabwire in BotFather." If the token came from the environment, " Open a new token link from telegram_provision and save the new token." is appended.
+- Makes `missing` exactly one entry: "This bot already sends messages to another program. Create a new bot for crabwire in BotFather." If the token came from the environment, " Open a new token link from connect(what="telegram") and save the new token." is appended.
 
 A new token clears the state.
 
@@ -627,11 +625,11 @@ Identity: `setMyName` and `setMyProfilePhoto`. These apply to the whole bot; the
 `setup`: `{bot_father_url, bot_url, add_to_group_url, bot: {id, username, name}, privacy_mode, token_source, claim_pending, seen_chats: [{id, title, type}], steps}`. `add_to_group_url` ends in `?startgroup=crabwire`.
 
 `missing`, in order (a receiver conflict replaces them all):
-1. "no bot token: open the link from telegram_provision"
+1. "no bot token: open the link from connect(what="telegram")"
 2. The token was rejected.
 3. "in @BotFather: /setprivacy, choose the bot, Disable, then remove and re-add the bot to the group". Only when a group uses a watch, assist or triage mode and privacy mode is on.
 4. "add the bot to <label> chat <id>"
-5. "set blocks.telegram.spaces.<label>.owner_ids (DM the bot and look up your id in telegram_status)"
+5. "set blocks.telegram.spaces.<label>.owner_ids (DM the bot and look up your id with connect(what="telegram"))"
 
 ## 6. Matrix
 ### 6.1 Configuration

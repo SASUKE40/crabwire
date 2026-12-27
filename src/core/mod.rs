@@ -41,8 +41,8 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, args: Value) -> Res
         )*};
     }
     route!(
-        messaging, inbox, memory, projects, routes, targets, visibility, modes, files, pairing, claims, delivery,
-        connect, guide, status, access
+        messaging, inbox, memory, projects, targets, visibility, files, pairing, claims, delivery, connect, guide,
+        status, access
     );
     Err(Error::not_found(format!("Unknown tool: {tool}")))
 }
@@ -54,10 +54,8 @@ pub fn has_tool(tool: &str) -> bool {
         inbox::TOOLS,
         memory::TOOLS,
         projects::TOOLS,
-        routes::TOOLS,
         targets::TOOLS,
         visibility::TOOLS,
-        modes::TOOLS,
         files::TOOLS,
         pairing::TOOLS,
         claims::TOOLS,

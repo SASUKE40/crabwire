@@ -9,7 +9,6 @@ use crate::{
     Error, Result,
     app::SharedApp,
     core::agents,
-    text,
     types::*,
     util::{self, clip},
 };
@@ -306,54 +305,6 @@ fn excerpt_around(body: &str, word: &str) -> String {
     let lead = if start > 0 || skip > 0 { "…" } else { "" };
     let trail = if end < words.len() { "…" } else { "" };
     format!("{lead}{}{trail}", clip(&cut, MAX_CHARS))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct SummaryArgs {
-    project: Option<String>,
-    scopes: Option<Vec<String>>,
-    #[serde(default = "summary_limit")]
-    limit_chars: usize,
-}
-
-fn summary_limit() -> usize {
-    6000
-}
-
-pub fn summary(app: &SharedApp, who: &Caller, a: SummaryArgs) -> Result<String> {
-    let Selection { mut scopes, note, .. } = grants::select(app, who, a.project.as_deref(), true, a.scopes.as_deref())?;
-    scopes.sort();
-    let rows = app.store.with(|c| entries(c, &scopes, Filter::default(), i64::MAX, 0))?;
-    let (mut out, mut heading, mut shown) = (String::new(), "", 0);
-    for e in &rows {
-        let gap = if out.is_empty() { "" } else { "\n" };
-        let head = if heading == e.scope { String::new() } else { format!("{gap}{}\n", e.scope) };
-        let date = &util::iso(e.updated_at)[..10];
-        let (title, by) = (text::field(&e.title), text::field(&e.content_by));
-        let line = format!("{head}- {} | {title} | {date} | by {by}\n", e.path());
-        if out.chars().count() + line.chars().count() > a.limit_chars {
-            out.push_str(&format!("({} more; see memory_list)\n", rows.len() - shown));
-            break;
-        }
-        out.push_str(&line);
-        heading = &e.scope;
-        shown += 1;
-    }
-    if !out.is_empty() {
-        out.push('\n');
-    }
-    let filled = rows.iter().map(|e| &e.scope).collect::<BTreeSet<_>>().len();
-    let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-    out.push_str(&format!(
-        "{} in {}.\nMemory sync is {}.",
-        plural(rows.len(), "entry", "entries"),
-        plural(filled, "scope", "scopes"),
-        if super::sync_enabled(app)? { "on" } else { "off" },
-    ));
-    if let Some(note) = note {
-        out.push_str(&format!("\n{note}"));
-    }
-    Ok(out)
 }
 
 // For the owner console: text as stored, without frames.
