@@ -72,6 +72,10 @@ tempfile = "3"
 [profile.dev]
 debug = "line-tables-only"
 
+# Tests spend their time in SQLite and cryptography. Both are compiled once.
+[profile.dev.package."*"]
+opt-level = 1
+
 [profile.release]
 # Optimizing across crates takes minutes and makes the program only 2% smaller.
 lto = "off"

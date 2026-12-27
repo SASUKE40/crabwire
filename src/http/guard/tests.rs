@@ -166,7 +166,7 @@ async fn special_keys_on_the_wrong_path() {
     let auth = [("authorization", "Bearer channel-key-0123456789-0123456789")];
     let (status, _, body) = send(&r, get("/mcp", &auth)).await;
     assert!(status == 403 && body.contains("insufficient_scope"));
-    assert!(![401, 403].contains(&send(&r, get("/inbox/poll", &auth)).await.0.as_u16()));
+    assert!(![401, 403].contains(&send(&r, get("/inbox/poll?timeout=0", &auth)).await.0.as_u16()));
     let (status, headers, _) = send(&r, get("/healthz", &[("authorization", "Bearer cwd_abc")])).await;
     assert_eq!(status, 401);
     assert_eq!(headers["www-authenticate"], "Bearer error=\"invalid_token\"");
