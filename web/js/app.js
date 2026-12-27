@@ -212,8 +212,6 @@ function drawRail() {
     h("a", { class: "mark", href: "/", "aria-label": "crabwire", key: "mark" },
       crab(48, 39)),
     SECTIONS.map(item),
-    h("button", { type: "button", class: "jump", key: "jump", onclick: openMenu, "aria-keyshortcuts": "Meta+K Control+K" },
-      icon("search"), h("span", {}, t("jump")), h("kbd", {}, /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K")),
     h("button", { type: "button", class: "more", key: "more", onclick: openMore, "aria-current": later ? "page" : null,
       "aria-haspopup": "dialog" }, icon("more"), h("span", {}, t("nav.more"))),
   ]);

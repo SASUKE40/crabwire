@@ -124,9 +124,6 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rail .mark:hover { background: none; }
 .rail .icon, .rail .more { display: none; }
 .rail a[href="/settings"] { margin-top: auto; }
-.rail .jump { order: 9; margin-top: 8px; font-size: var(--t-m); font-weight: 600; background: var(--rail-deep); }
-.rail .jump .icon { display: block; width: 18px; height: 18px; }
-.rail kbd { margin-inline-start: auto; white-space: nowrap; font: 600 12px var(--mono); opacity: .75; }
 
 /* A jack: brass ring, dark hole. The one in use holds a lit plug. */
 .rail .count { margin-inline-start: auto; padding: 0 6px; background: var(--brass); color: #2a0f1c; animation: pop var(--slow) var(--bounce); }
@@ -673,7 +670,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   body { padding: 0 0 var(--bar); }
   .rail { inset: auto 0 0; width: auto; height: var(--bar); flex-direction: row; gap: 6px; padding: 4px 4px env(safe-area-inset-bottom); overflow: visible; font-size: var(--t-xs); }
   .rail a, .rail button.more { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 4px 2px; }
-  .rail .mark, .rail .later, .rail .jump, .rail .jack { display: none; }
+  .rail .mark, .rail .later, .rail .jack { display: none; }
   .rail .icon { display: block; }
   .rail .more { display: flex; }
   .rail .icon { transition: scale var(--slow) var(--bounce); }
