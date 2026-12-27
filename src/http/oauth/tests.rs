@@ -1,5 +1,10 @@
 use super::{authorize::testing, clients::implicit, *};
-use crate::{app::App, config::test_config, core::access, types::AuthKind};
+use crate::{
+    app::App,
+    config::test_config,
+    core::{access, agents},
+    types::AuthKind,
+};
 use axum::{body::Body, http::Request};
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
@@ -391,4 +396,34 @@ async fn a_renamed_app_keeps_its_name() {
         let name = crate::core::agents::name_for_client(&site.app, id, Some("Demo"), redirect).unwrap();
         assert_eq!(name, want, "{id} {redirect}");
     }
+}
+
+/// An app whose first sign-in stopped halfway keeps its name when it registers again. Others do not get it.
+#[tokio::test]
+async fn a_second_try_keeps_the_name() {
+    let site = Site::new(json!({}));
+    let add = |id: &str, name: &str, uri: &str, used: &str| {
+        site.sql(&format!(
+            "INSERT INTO oauth_clients VALUES ('{id}','dynamic','{name}','[\"{uri}\"]','none',NULL,NULL,1,{used})"
+        ));
+    };
+    let name = |id: &str, name: &str, uri: &str| agents::name_for_client(&site.app, id, Some(name), uri).unwrap();
+    let web = "https://hark.example/cb";
+    add("one", "Hark", web, "NULL");
+    assert_eq!(name("one", "Hark", web), "hark");
+    site.sql("UPDATE oauth_clients SET agent='hark' WHERE id='one'");
+    add("elsewhere", "Hark", "https://other.example/cb", "NULL");
+    assert_ne!(name("elsewhere", "Hark", "https://other.example/cb"), "hark");
+    add("two", "Hark", web, "NULL");
+    assert_eq!(name("two", "Hark", web), "hark");
+    assert_eq!(name("two", "Hark", web), "hark");
+    site.sql("UPDATE oauth_clients SET agent='hark', used_at=2 WHERE id='two'");
+    add("three", "Hark", web, "NULL");
+    assert_ne!(name("three", "Hark", web), "hark", "a finished sign-in keeps its name");
+    let local = "http://localhost:1/cb";
+    add("four", "Tool", local, "NULL");
+    assert_eq!(name("four", "Tool", local), "tool");
+    site.sql("UPDATE oauth_clients SET agent='tool' WHERE id='four'");
+    add("five", "Tool", local, "NULL");
+    assert_ne!(name("five", "Tool", local), "tool");
 }

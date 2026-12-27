@@ -15,8 +15,8 @@ const SETUP = shape({
 });
 /** The personal agents, in the order they are shown: name, title, and the names their mailboxes may have. */
 const PERSONAL = [
-  ["grok-bot", "Grok Bot", /^grok-?bot\b/], ["dots", "Dots", /^(chatgpt-)?dots?\b/], ["muse", "Muse", /^muse\b/i],
-  ["duet", "Claude Duet", /^(claude-)?duet\b/], ["hark", "Hark Pro", /^hark\b/],
+  ["muse", "Muse", /^muse\b/i], ["grok-bot", "Grok Bot", /^grok-?bot\b/], ["hark", "Hark Pro", /^hark\b/],
+  ["dots", "Dots", /^(chatgpt-)?dots?\b/], ["duet", "Claude Duet", /^(claude-)?duet\b/],
 ];
 /** What the list of other agents starts with. */
 const COMMON = ["claude", "chatgpt", "grok", "claude-project", "coding-agent", "mcp-client"];
@@ -41,21 +41,12 @@ function titleOf(name, text) {
   return SHORT[name] ?? capital(/^# (?:Set up |Connect )?(?:an? )?(.+)$/m.exec(text)?.[1] ?? platformName(name));
 }
 
-/** Muse has no setting for MCP servers. It makes a connector when it is asked to, and refuses orders to set itself up and to keep listening. */
-const CONNECTOR = `Create a custom connector named crabwire for my own server, a remote MCP server: <public_url>/mcp
+/** Agents that need nothing beyond the connection. */
+const PLAIN = ["claude", "chatgpt", "grok", "mcp-client"];
 
-Use Streamable HTTP with OAuth, and open the sign-in page so that I can approve it. When it is connected, check my crabwire inbox and tell me what is there.`;
-
-/** The prompt for a personal agent: how it signs in, then the guide of the server, or the general steps where there is none. */
-function personalPrompt(name, title, { any, prompts }) {
-  if (name === "muse") return CONNECTOR;
-  const whole = any?.prompt ?? "";
-  if (!prompts[name]) {
-    const named = whole.replace('what="mcp-client"', `what="mcp-client" and choose={"agent": "${name}"}`);
-    return `${named} If ${title} has no way to add an MCP server, stop and tell me.`;
-  }
-  return `${whole.split(" Then call connect")[0]}\n\n${prompts[name].trim()}\n\n${/Then listen .*/s.exec(whole)?.[0] ?? ""}`.trim();
-}
+/** The prompt for an agent that is not connected yet. Those with steps of their own get them from the server afterwards. */
+const promptFor = (name, any) =>
+  PLAIN.includes(name) ? any.prompt : `${any.prompt}\n\nWhen it is connected, call connect with what="${name}" and do the steps it returns.`;
 
 const readPrompt = (title, text) =>
   dialog(title, () => [h("pre", { tabindex: 0 }, text), h("div", { class: "actions" }, copier(text, t("copy"), { wide: true }))], { wide: true });
@@ -102,8 +93,9 @@ export function setup(page, agents) {
       }),
     ];
     return [
-      group(t("setup.first"), PERSONAL.map(([name, title, mine]) => [name, personalPrompt(name, title, data), title, mine])),
-      group(t("setup.third"), [...(data.any ? [["any", data.any.prompt, t("setup.any")]] : []), ...others.filter(([name]) => !SOURCES.includes(name))]),
+      group(t("setup.first"), data.any ? PERSONAL.map(([name, title, mine]) => [name, data.any.prompt, title, mine]) : []),
+      group(t("setup.third"), [...(data.any ? [["any", data.any.prompt, t("setup.any")]] : []), ...others.filter(([name]) => !SOURCES.includes(name))
+        .map(([name, text]) => [name, data.any ? promptFor(name, data.any) : text, titleOf(name, text)])]),
       group(t("setup.sources"), others.filter(([name]) => SOURCES.includes(name))),
       section(t("setup.coding"), code(`${origin}/mcp`, t("copy.address")), h("div", { class: "actions" }, button(t("tokens.code"), pair)), byHand.length > 0 && h("ul", { class: "tiles" }, byHand.map(([name, title, steps]) => h("li", { key: name }, avatar(name),
         h("button", { type: "button", class: "btn", "aria-haspopup": "dialog", onclick: () => dialog(title, () => steps, { wide: true }) }, h("span", {}, title)),

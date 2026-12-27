@@ -388,7 +388,7 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
     if tool != "switchboard_status" {
         return Err(Error::not_found(format!("Unknown tool: {tool}")));
     }
-    let mut you = json!({"agent": who.agent, "auth": who.auth.as_str(), "origin": who.origin});
+    let mut you = json!({"name": agents::label(app, &who.agent), "agent": who.agent, "auth": who.auth.as_str(), "origin": who.origin});
     if let Some(scopes) = who.limits.scopes.as_ref().or(who.grants.as_ref()) {
         you["scopes"] = json!(scopes);
     }
@@ -407,7 +407,10 @@ pub async fn call(app: &SharedApp, who: &Caller, tool: &str, _args: Value) -> Re
         status.shift_insert(place, "companions".into(), rows);
     }
     out.extend(status);
-    out.insert("agents".into(), json!(visible_agents(app, who)?));
+    out.insert(
+        "agents".into(),
+        json!(visible_agents(app, who)?.iter().map(|a| agents::label(app, a)).collect::<Vec<_>>()),
+    );
     out.insert("connected".into(), json!(connected(app, who)?));
     Ok(Value::Object(out).into())
 }

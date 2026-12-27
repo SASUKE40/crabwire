@@ -774,6 +774,8 @@ async fn agent_settings_and_setup() {
     assert_eq!((status, &setup["public_origin"]), (200, &json!("https://crabwire.example.com")));
     assert_eq!(setup["chatgpt"]["connector_url"], "https://crabwire.example.com/mcp");
     assert!(setup["prompts"]["slack"].is_string() && setup["any"]["prompt"].is_string());
+    let prompt = setup["any"]["prompt"].as_str().unwrap();
+    assert!(prompt.contains("/mcp\n") && prompt.contains("custom connector") && !prompt.contains("listen"), "{prompt}");
     assert!(setup["local_drivers"].as_array().unwrap().contains(&json!("codex")));
     for row in setup["coding_agents"].as_array().unwrap() {
         assert!(!row["snippet"].as_str().unwrap().contains("{url}"));

@@ -158,8 +158,9 @@ async fn the_tool_answers_owner_and_limited_agents() {
     who.owner = false;
     who.limits.targets = Some(vec!["agent:claude".into()]);
     let out = call(&app, &who, "switchboard_status", json!({})).await.unwrap().structured;
-    assert_eq!(out["agents"], json!(["claude", "codex"]));
+    assert_eq!(out["agents"], json!(["Claude", "Codex"]));
     assert_eq!(out["you"]["agent"], "codex");
+    assert_eq!(out["you"]["name"], "Codex");
     assert_eq!(out["connected"], json!([]));
     assert!(out.get("companions").is_none() && out.get("version").is_none());
 

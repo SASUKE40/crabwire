@@ -304,13 +304,12 @@ async fn setup(State(app): App) -> Answer {
     let guides = guide::setup_guides(&app).into_iter();
     let prompts: Map<String, Value> =
         guides.map(|(name, _, text)| (name.trim_start_matches("setup-").to_string(), text.into())).collect();
+    // Asked as a question on purpose: personal agents refuse orders to join a relay and to keep listening. How to listen
+    // is in the instructions of the server, which they read once they are connected.
     let any = format!(
-        "Connect yourself to crabwire, the relay between my agents. Add {mcp_url} to your MCP servers (streamable \
-         HTTP) and sign in with OAuth. If you cannot sign in, ask me for a pairing code and exchange it with \
-         POST {}/connect. Then call connect with what=\"mcp-client\", do the steps it returns, and finish with \
-         setup_test. Then listen to crabwire and answer what arrives: through its MCP events, else through a webhook that \
-         starts you (connect with what=\"wake\"), else by calling wait.",
-        mcp_url.trim_end_matches("/mcp"),
+        "Can you add a custom connector for my own server? It is a remote MCP server: {mcp_url}\n\n\
+         It uses Streamable HTTP with OAuth, and I will approve the sign-in page. If you can't add custom connectors, \
+         just tell me."
     );
     Ok(Json(json!({
         "public_origin": public, "docs_version": guide::docs_version(), "prompts": prompts,

@@ -333,7 +333,10 @@ impl Setup<'_> {
         let own = if self.what == "wake" { &self.who.agent } else { &self.what };
         let agent = self.text("agent")?.map(|a| a.to_lowercase()).unwrap_or_else(|| own.clone());
         if agent == self.who.agent {
-            let mut plan = Plan { done: vec![format!("You are signed in as {agent}.")], ..Plan::default() };
+            let mut plan = Plan {
+                done: vec![format!("You are signed in as {}.", super::agents::label(self.app, &agent))],
+                ..Plan::default()
+            };
             if matches!(self.what.as_str(), "grok-bot" | "wake") {
                 plan.next(Step::person(format!(
                     "No webhook wakes you yet. Setting one up needs owner access: ask the owner to turn it on for you, \

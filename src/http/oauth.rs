@@ -215,6 +215,18 @@ pub fn approved_agent(app: &SharedApp, client_id: &str) -> Result<Option<String>
     })
 }
 
+/// An earlier registration of the same app that was approved but never came for its access, as `(client id, agent)`.
+/// Only for apps that return to the web: any program can listen on this computer, but the address of a site is its own.
+pub fn unfinished_twin(app: &SharedApp, client_id: &str) -> Result<Option<(String, String)>> {
+    let sql = "SELECT old.id, old.agent FROM oauth_clients new JOIN oauth_clients old
+                 ON old.id<>new.id AND old.name=new.name AND old.redirect_uris=new.redirect_uris
+               WHERE new.id=?1 AND new.kind='dynamic' AND old.kind='dynamic' AND old.used_at IS NULL
+                 AND old.agent IS NOT NULL AND NOT EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.agent=old.agent)
+                 AND NOT EXISTS (SELECT 1 FROM json_each(new.redirect_uris) WHERE value NOT LIKE 'https://%')
+               ORDER BY old.created_at LIMIT 1";
+    app.store.with(|c| Ok(c.query_row(sql, [client_id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?))
+}
+
 fn exists(app: &SharedApp, sql: &str, agent: &str, client_id: &str) -> Result<bool> {
     app.store.with(|c| Ok(c.query_row(sql, params![util::now(), agent, client_id], |_| Ok(())).optional()?.is_some()))
 }

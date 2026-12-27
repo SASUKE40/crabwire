@@ -137,7 +137,6 @@ fn complete(mut row: Target, block: &str, level: Option<&str>) -> Target {
 }
 
 fn agent_rows(app: &SharedApp) -> Result<Vec<Target>> {
-    let labels: BTreeMap<String, String> = agents::registry(app).into_iter().map(|a| (a.name, a.label)).collect();
     let names = agents::connected(app)?.into_iter().filter(|n| !is_plumbing(n));
     Ok(names
         .map(|name| {
@@ -146,7 +145,7 @@ fn agent_rows(app: &SharedApp) -> Result<Vec<Target>> {
                 address: format!("agent:{name}"),
                 block: "agent".into(),
                 kind: "agent".into(),
-                name: labels.get(&name).cloned().unwrap_or_else(|| name.clone()),
+                name: agents::label(app, &name),
                 slugs: vec![name.clone()],
                 level: Some("L0".into()),
                 persona: Some(json!({"id": name, "avatar_file": avatar.as_ref().map(|a| &a.0), "icon_url": null})),
@@ -398,7 +397,8 @@ pub(super) fn require_agent(app: &SharedApp, name: &str) -> Result<()> {
     if !is_plumbing(name) && agents::is_known(app, name)? {
         return Ok(());
     }
-    let known: Vec<String> = agents::connected(app)?.into_iter().filter(|n| !is_plumbing(n)).collect();
+    let known = agents::connected(app)?.into_iter().filter(|n| !is_plumbing(n));
+    let known: Vec<String> = known.map(|n| agents::label(app, &n)).collect();
     Err(Error::not_found(format!("There is no agent '{name}'. Known agents: {}", known.join(", "))))
 }
 
@@ -428,7 +428,11 @@ pub async fn resolve(app: &SharedApp, who: &Caller, to: &str) -> Result<Address>
             return Ok(found);
         }
     }
-    finder.by_slug(alias.as_deref().unwrap_or(to)).ok_or_else(|| no_target(to))
+    if let Some(found) = finder.by_slug(alias.as_deref().unwrap_or(to)) {
+        return Ok(found);
+    }
+    let named = agents::by_label(app, to)?.filter(|name| !is_plumbing(name));
+    named.map(|name| Address::Agent { name, project: None }).ok_or_else(|| no_target(to))
 }
 
 struct Finder<'a> {
@@ -466,7 +470,10 @@ impl Finder<'_> {
         }
         match head {
             "agent" => {
-                let name = rest.to_lowercase();
+                let mut name = rest.to_lowercase();
+                if !agents::is_known(self.app, &name)? {
+                    name = agents::by_label(self.app, rest)?.unwrap_or(name);
+                }
                 require_agent(self.app, &name)?;
                 return Ok(Some(Address::Agent { name, project: None }));
             }

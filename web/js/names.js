@@ -5,15 +5,13 @@ const SPELLED = {
   mcp: "MCP", openclaw: "OpenClaw", opencode: "OpenCode", pr: "PR",
 };
 const MAILBOX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-/** What the server adds when several apps have the same name: enough of it stays to tell them apart. */
-const ADDED = /-(?=[0-9a-f]*\d)([0-9a-f]{4})[0-9a-f]{8}(-\d+)?$/;
+/** What the server adds when several apps have the same name. People do not need to see it. */
+const ADDED = /-(?=[0-9a-f]*\d)[0-9a-f]{12}(-\d+)?$/;
 
 /** A mailbox name in capitals. Names that people wrote, with spaces or capitals, stay as they are. */
 export function titled(name) {
   if (!MAILBOX.test(name ?? "")) return name;
-  const [, tail, count = ""] = ADDED.exec(name) ?? [];
-  const words = name.replace(ADDED, "").split("-").map((word) => SPELLED[word] ?? word[0].toUpperCase() + word.slice(1));
-  return [...words, tail && tail + count].filter(Boolean).join(" ");
+  return name.replace(ADDED, "").split("-").map((word) => SPELLED[word] ?? word[0].toUpperCase() + word.slice(1)).join(" ");
 }
 
 /** The mailbox name for what somebody typed. */

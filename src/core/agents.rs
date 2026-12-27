@@ -11,7 +11,10 @@ use crate::{
 use regex::Regex;
 use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
 use url::Url;
 
 /// Tables of this module; idempotent.
@@ -227,8 +230,36 @@ pub fn is_known(app: &SharedApp, name: &str) -> Result<bool> {
     Ok(known(app)?.iter().any(|n| n == name))
 }
 
+/// The name of an agent for people: its label, or its mailbox name in capitals.
 pub fn label(app: &SharedApp, name: &str) -> String {
-    registry(app).into_iter().find(|a| a.name == name).map_or_else(|| name.to_string(), |a| a.label)
+    let label = registry(app).into_iter().find(|a| a.name == name).map(|a| a.label);
+    label.filter(|l| l != name).unwrap_or_else(|| titled(name))
+}
+
+/// `grok-bot` as "Grok Bot". What `candidates` adds to tell apps of the same name apart is left out. The dashboard has
+/// the same rule in `web/js/names.js`.
+fn titled(name: &str) -> String {
+    static ADDED: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(.+)-([0-9a-f]{12})(?:-[0-9]+)?$").unwrap());
+    let bare = ADDED.captures(name).filter(|c| c[2].contains(|d: char| d.is_ascii_digit()));
+    let bare = bare.map_or_else(|| name.to_string(), |c| c[1].to_string());
+    let word = |word: &str| match word {
+        "ai" | "api" | "bb" | "ci" | "cli" | "mcp" | "pr" => word.to_uppercase(),
+        "chatgpt" => "ChatGPT".into(),
+        "deepseek" | "dsh" => "DeepSeek".into(),
+        "github" => "GitHub".into(),
+        "grokbot" => "Grok Bot".into(),
+        "openclaw" => "OpenClaw".into(),
+        "opencode" => "OpenCode".into(),
+        _ => word.chars().take(1).flat_map(char::to_uppercase).chain(word.chars().skip(1)).collect(),
+    };
+    bare.split('-').map(word).collect::<Vec<_>>().join(" ")
+}
+
+/// The mailbox for a name as people write it: "Grok Bot", or "Hark" when one agent is called so.
+pub fn by_label(app: &SharedApp, text: &str) -> Result<Option<String>> {
+    let wanted = text.trim().to_lowercase();
+    let mut found = connected(app)?.into_iter().filter(|name| label(app, name).to_lowercase() == wanted);
+    Ok(found.next().filter(|_| found.next().is_none()))
 }
 
 /// Stable agent name for an OAuth client (docs/spec/20-http-auth.md 5.9).
@@ -247,6 +278,13 @@ pub fn name_for_client(
         return Ok(name);
     }
     if let Some(name) = from_registry(app, client_id, redirect_uri, redirect.as_ref(), document.as_ref()) {
+        return Ok(name);
+    }
+    // An app that starts over gets the name of its first try, which nobody else can use.
+    if let Some((old, name)) = oauth::unfinished_twin(app, client_id)?
+        && !pairing::agents(app)?.contains(&name)
+        && take_over(app, &old, client_id, &name)?
+    {
         return Ok(name);
     }
     let names = Names::of(app, client_id)?;
@@ -274,6 +312,25 @@ pub fn name_for_client(
             }
         }
         Err(Error::internal("no free agent name for this client"))
+    })
+}
+
+/// Moves a name from a registration that was given up to a new one of the same app. False when either has moved on.
+fn take_over(app: &SharedApp, old: &str, new: &str, name: &str) -> Result<bool> {
+    app.store.tx(|c| {
+        let known: bool =
+            c.query_row("SELECT EXISTS (SELECT 1 FROM client_agents WHERE client_id=?1)", [new], |r| r.get(0))?;
+        if known
+            || c.execute(
+                "UPDATE client_agents SET client_id=?2, at=?4 WHERE client_id=?1 AND agent=?3",
+                params![old, new, name, util::now()],
+            )? == 0
+        {
+            return Ok(false);
+        }
+        c.execute("DELETE FROM oauth_codes WHERE client_id=?1", [old])?;
+        c.execute("UPDATE oauth_clients SET agent=NULL WHERE id=?1", [old])?;
+        Ok(true)
     })
 }
 
@@ -422,7 +479,7 @@ mod tests {
         let names = ["chatgpt", "claude", "claude-code", "codex", "cursor", "dsh", "gemini", "goose", "grok", "muse"];
         assert_eq!(known(&app).unwrap(), [&names[..], &["opencode", "owner"]].concat());
         assert_eq!(label(&app, "dsh"), "DeepSeek");
-        assert_eq!(label(&app, "helper"), "helper");
+        assert_eq!(label(&app, "helper"), "Helper");
         assert!(is_known(&app, "codex").unwrap() && !is_known(&app, "helper").unwrap());
     }
 
@@ -520,6 +577,20 @@ mod tests {
         let long = "x".repeat(60);
         assert_eq!(name(&app, "l1", &long, cb).len(), 40);
         assert!(valid_name(&name(&app, "l2", &long, cb)));
+    }
+
+    #[test]
+    fn names_for_people() {
+        for (name, want) in [
+            ("grok-bot", "Grok Bot"),
+            ("owner", "Owner"),
+            ("hark-1aa1e45a8239", "Hark"),
+            ("hark-1aa1e45a8239-2", "Hark"),
+            ("my-cli", "My CLI"),
+            ("team-abcdefabcdef", "Team Abcdefabcdef"),
+        ] {
+            assert_eq!(titled(name), want);
+        }
     }
 
     #[test]

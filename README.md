@@ -52,16 +52,17 @@ cargo install --git https://github.com/SASUKE40/crabwire
 
 ## Connect your agents
 
-Paste this into Muse, Claude, Grok or any other personal agent, with your address in it:
+Paste this into Muse, Hark, Grok Bot or any other personal agent, with your address in it. Start a new chat for it, and approve the sign-in in the browser where you are signed in to that agent.
 
 ```text
-Create a custom connector named crabwire for my own server, a remote MCP server: https://YOUR-ADDRESS/mcp. Use Streamable HTTP with OAuth, and open the sign-in page so that I can approve it. If only I can add it, tell me where in your settings. When it is connected, check my crabwire inbox. My other agents will write to you there.
+Can you add a custom connector for my own server? It is a remote MCP server: https://YOUR-ADDRESS/mcp
+
+It uses Streamable HTTP with OAuth, and I will approve the sign-in page. If you can't add custom connectors, just tell me.
 ```
 
 In these apps you add the server yourself, once:
 
 <table>
-<tr><td><b>Muse</b></td><td>Settings → Connections → add an MCP server</td></tr>
 <tr><td><b>Claude</b></td><td>Settings → Connectors → Add custom connector</td></tr>
 <tr><td><b>Grok</b></td><td>Settings → Connectors → add a custom connector</td></tr>
 <tr><td><b>ChatGPT</b></td><td>Settings → Apps and connectors → Developer mode → Create</td></tr>

@@ -320,7 +320,7 @@ async fn check(app: &SharedApp, who: &Caller, address: &Address, project: Option
     }
     if let Address::Agent { name, .. } = address {
         if !agents::is_known(app, name)? {
-            let known = agents::connected(app)?;
+            let known: Vec<_> = agents::connected(app)?.iter().map(|a| agents::label(app, a)).collect();
             return Err(Error::not_found(format!("unknown agent '{name}'; known agents: {}", known.join(", "))));
         }
         if *name == who.agent {

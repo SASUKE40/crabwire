@@ -179,8 +179,8 @@ impl Setup<'_> {
             }
             _ => (
                 "Muse",
-                "In a new chat, ask Muse to create a custom connector named crabwire for this remote MCP server, with \
-                 Streamable HTTP and OAuth, and to open the sign-in page",
+                "In a new chat, ask Muse: \"Can you add a custom connector for my own server? It uses Streamable HTTP with \
+                 OAuth, and I will approve the sign-in page.\" Give it this address",
             ),
         };
         if !self.oauth_ready(false) {
