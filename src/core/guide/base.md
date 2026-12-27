@@ -10,7 +10,7 @@ This server is a switchboard between the owner, the owner's agents, chat channel
 
 To start something yourself, call `send(to=..., task=...)`. `targets` lists every address. Write the task so that it can be understood without your session: goal, context, limits, and what you want back. Keep the returned handle and follow it with `wait(conversation=<handle>)` or `result`.
 
-`delivered: true` means the message is in the other mailbox. It does not mean that anybody has read it. Say "sent", not "done", until an answer with `final: true` arrives.
+`delivered: true` means the message is in the other mailbox. It does not mean that anybody has read it. Tell the person what `say` holds, such as "Sent to Grok Bot.", without the address or the handle. Say "sent", not "done", until an answer with `final: true` arrives.
 
 ## Projects
 

@@ -6,7 +6,7 @@ import { t } from "./i18n.js";
 import { conversationHref } from "./links.js";
 import { TARGETS } from "./modes.js";
 import { titled } from "./names.js";
-import { button, dialog, empty, field, formDialog, link, run, select, toast } from "./ui.js";
+import { avatar, button, dialog, empty, field, formDialog, link, run, toast } from "./ui.js";
 import { AGENTS } from "./pages/agents.js";
 
 const READERS = ["agent", "captain", "dot"];
@@ -21,6 +21,12 @@ const quick = (event) => {
 
 const textarea = (props) => h("textarea", { name: "text", dir: "auto", required: true, maxlength: LONGEST, "aria-keyshortcuts": "Meta+Enter Control+Enter", onkeydown: quick, ...props });
 
+/** The agents to write to, each with its logo. `people` are `[value, name, picture, id]`. */
+const recipients = (people, value, change) => h("div", { class: "recipients", role: "radiogroup", "aria-label": t("filter.recipient") },
+  people.map(([id, name, picture, app]) => h("label", { key: id },
+    h("input", { type: "radio", name: "to", value: id, checked: id === value, required: true, onchange: () => change?.(id) }),
+    h("span", {}, avatar(titled(name), picture, "agent", app), h("b", {}, titled(name))))));
+
 /** Addresses that somebody reads: the server also lists apps that never connected. */
 const connected = ({ keys, clients, static_keys: fixed, routines }) => new Set([...keys.map((x) => x.agent), ...(clients ?? []).map((x) => x.agent), ...(fixed ?? []), ...routines.map((x) => x.agent)]
   .filter((name) => name && name !== "owner").map((name) => `agent:${name}`));
@@ -32,9 +38,9 @@ async function openWriter(page, to = "") {
   const readers = targets.filter((x) => READERS.includes(x.kind) && (x.kind !== "agent" || reachable.has(x.address)));
   if (!readers.length) return dialog(t("write.new"), () => empty(t("agents.none"), link(t("agents.connect"), "/agents?view=setup", "main")));
   const known = readers.find((x) => x.address === to) ?? (readers.length === 1 && readers[0]);
-  const choices = readers.map((x) => [x.address, titled(x.name)]);
   const sent = await formDialog(t("write.new"), [
-    field(t("filter.recipient"), select(known ? choices : [["", t("choose")], ...choices], known?.address ?? "", null, { name: "to", required: true })),
+    h("div", { class: "field" }, h("label", { "aria-hidden": "true" }, t("filter.recipient")),
+      recipients(readers.map((x) => [x.address, x.name, x.avatar_url, x.id]), known?.address)),
     field(t("item.message"), textarea({ autofocus: Boolean(known), class: "letter" })),
   ], t("send"), (v) => post("/api/send", { task: v.text, to: v.to }));
   if (!sent) return;
@@ -61,7 +67,7 @@ export function answerBox(handle, partners, chosen, sent) {
     const form = event.currentTarget;
     run(form.querySelector("[type=submit]"), () => submit(form));
   } },
+  partners.length > 1 && recipients(partners.map((p) => [p.agent, p.name, null, p.agent]), first.agent, (to) => { chosen.to = to; }),
   textarea({ rows: 1, "aria-label": t("item.message"), placeholder: partners.length > 1 ? t("item.message") : t("write.to", { name: titled(first.name) }) }),
-  partners.length > 1 && select(partners.map((p) => [p.agent, titled(p.name)]), first.agent, (to) => { chosen.to = to; }, { name: "to", "aria-label": t("filter.recipient") }),
   h("button", { type: "submit", class: "btn main" }, t("send")));
 }

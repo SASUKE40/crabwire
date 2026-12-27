@@ -7,7 +7,7 @@ import { agentHref, detailOfEnd, nameOfEnd } from "../links.js";
 import { titled } from "../names.js";
 import { forget } from "../paged.js";
 import { any, bool, list, maybe, shape, str } from "../shape.js";
-import { avatar, button, colour, confirmRemoval, empty, facts, heading, lamp, loaded, notFound, save, section, time } from "../ui.js";
+import { avatar, button, colour, confirmRemoval, empty, heading, lamp, loaded, notFound, save, section, time } from "../ui.js";
 import { ENDPOINT } from "./overview.js";
 
 const PROJECT = shape({
@@ -25,14 +25,16 @@ function details(slug, d) {
   const all = `/memory?scope=${encodeURIComponent(`project:${slug}`)}`;
   if (!d.memory.length && !d.agents.length) return empty(t("project.unused"));
   return [
-    d.memory.length > 0 && section(t("nav.memory"), h("ul", { class: "rows" }, d.memory.map((m) =>
+    d.memory.length > 0 && section([t("nav.memory"), h("a", { class: "btn quiet small", href: all }, t("all"))], h("ul", { class: "rows" }, d.memory.map((m) =>
       h("li", { key: m.id }, h("a", { href: `${all}&id=${encodeURIComponent(m.id)}` }, h("b", {}, m.title || m.key),
-        h("small", {}, name(m.by)), time(m.updated_at))))),
-    h("a", { class: "btn quiet", href: all }, t("all"))),
+        h("small", {}, name(m.by)), time(m.updated_at)))))),
     d.agents.length > 0 && section(t("nav.agents"), h("ul", { class: "loose" }, d.agents.map(member))),
-    facts([[t("project.fact.created"), time(d.project.created_at)], [t("project.fact.archived"), d.project.archived && t("yes")]]),
   ];
 }
+
+/** Under the title: when the project was made. */
+const born = (project) => h("p", { class: "born" }, t("project.fact.created"), " ", time(project.created_at),
+  project.archived && h("span", {}, t("project.fact.archived")));
 
 async function remove(page, slug) {
   if (!(await confirmRemoval(t("note.delete.ask", { name: page.title }), t("delete"), t("project.delete.text")))) return;
@@ -50,7 +52,7 @@ export default (page) => {
     if (read.error?.status === 404) return notFound(t("project.unknown"));
     page.title = read.data?.project.name || slug;
     return [
-      heading(page.title, read.data && h("div", { class: "actions" }, button(t("delete"), () => remove(page, slug), { kind: "danger" }))),
+      heading(page.title, read.data && h("div", { class: "actions" }, button(t("delete"), () => remove(page, slug), { kind: "danger" })), read.data && born(read.data.project)),
       loaded(read, (d) => details(slug, d)),
     ];
   };

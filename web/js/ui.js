@@ -327,10 +327,12 @@ export const registrant = (who) => who && (who.kind === "owner" ? t("owner") : t
 export const heading = (title, action, nav) => h("header", { class: "band", key: "band" },
   h("div", { class: "heading" }, h("h1", {}, title), action), nav);
 
-/** A block with its title beside it. */
-export const section = (title, ...children) => {
+/** A block with its title beside it. `[title, link]` puts the link with the title. */
+export const section = (head, ...children) => {
   const inside = nodes(children);
-  return inside.length > 0 && h("section", { class: "part", key: title }, h("h2", {}, title), h("div", {}, inside));
+  const [title, more] = [head].flat();
+  const name = h("h2", {}, title);
+  return inside.length > 0 && h("section", { class: "part", key: title }, more ? h("header", {}, name, more) : name, h("div", {}, inside));
 };
 
 export const facts = (pairs) => {

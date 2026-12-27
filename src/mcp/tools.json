@@ -471,7 +471,7 @@
   {
     "name": "send",
     "title": "Send a task or message",
-    "description": "Start a new conversation: hand a task or message to another agent, a chat or cloud target, or the owner. Call targets first when you do not know an address. Always name the recipient in `to`. Returns a `handle`; keep it and use wait, status or result with it. delivered:true means stored for the recipient, not read. To answer something you received, use reply instead.",
+    "description": "Start a new conversation: hand a task or message to another agent, a chat or cloud target, or the owner. Call targets first when you do not know an address. Always name the recipient in `to`. Returns a `handle`; keep it and use wait, status or result with it. delivered:true means stored for the recipient, not read. Tell the person only what `say` holds, never the address or the handle. To answer something you received, use reply instead.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",
@@ -498,7 +498,7 @@
   {
     "name": "reply",
     "title": "Answer a conversation",
-    "description": "Answer a message you received. Pass the handle of that item exactly as given; the answer goes back to where the message came from. Use final=false for a progress note and final=true (default) for the finished answer. Only the recipient of a message can reply to it. delivered:false with status \"cancelled\" means the sender no longer wants the answer.",
+    "description": "Answer a message you received. Pass the handle of that item exactly as given; the answer goes back to where the message came from. Use final=false for a progress note and final=true (default) for the finished answer. Only the recipient of a message can reply to it. delivered:false with status \"cancelled\" means the sender no longer wants the answer. Tell the person only what `say` holds, never the address or the handle.",
     "annotations": {"destructiveHint": false, "idempotentHint": false, "openWorldHint": true, "readOnlyHint": false},
     "inputSchema": {
       "type": "object",

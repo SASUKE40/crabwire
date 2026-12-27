@@ -18,7 +18,7 @@ const MODES = shape({
   github: maybe(shape({ installations: maybe(list(shape({ block: maybe(str), permissions: maybe(any), permissions_url: maybe(str) }))) })),
 });
 export const TARGETS = shape({
-  targets: list(shape({ address: str, block: str, kind: str, id: str, name: str, slugs: maybe(list(str)) })),
+  targets: list(shape({ address: str, block: str, kind: str, id: str, name: str, avatar_url: maybe(str), slugs: maybe(list(str)) })),
 });
 
 const WRITES = ["label", "comment", "open_issue", "link_duplicate"];

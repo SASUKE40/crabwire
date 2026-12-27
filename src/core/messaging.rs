@@ -1,6 +1,9 @@
 //! `send`, `reply` and the other conversation verbs, owner messages, forwards, turn cap, stuck messages, trace.
 
-use super::conversations::{self, Conversation};
+use super::{
+    agents,
+    conversations::{self, Conversation},
+};
 use crate::{Error, Result, app::SharedApp, bus::Event, types::*};
 use serde_json::Value;
 use std::time::Duration;
@@ -227,10 +230,19 @@ pub async fn flush_owner_queue(app: &SharedApp) {
     }
 }
 
+/// Adds what to tell a person. Agents would repeat the address and the handle otherwise.
+fn in_words(app: &SharedApp, mut out: Value) -> Value {
+    let agent = out["to"].as_str().and_then(|to| to.strip_prefix("agent:")).filter(|_| out["delivered"] == true);
+    if let Some(name) = agent.map(|agent| agents::label(app, agent)) {
+        out["say"] = format!("Sent to {name}.").into();
+    }
+    out
+}
+
 pub async fn call(app: &SharedApp, who: &Caller, tool: &str, input: Value) -> Result<ToolOutput> {
     let out = match tool {
-        "send" => send(app, who, input).await?,
-        "reply" => reply(app, who, input).await?,
+        "send" => in_words(app, send(app, who, input).await?),
+        "reply" => in_words(app, reply(app, who, input).await?),
         "status" => answers::status(app, who, args(one_name(input)?)?).await?,
         "result" => answers::result(app, who, args(one_name(input)?)?).await?,
         "cancel" => answers::cancel(app, who, args(one_name(input)?)?).await?,

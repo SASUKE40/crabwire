@@ -119,8 +119,8 @@ async fn a_message_and_its_answers() {
     assert_eq!(keys(&status), "conversation from status project note");
     assert_eq!(status["from"]["agent"], "claude");
     let interim = answer(&app, "codex", h, "on it", false).await;
-    assert_eq!(keys(&interim), "to handle conversation delivered mailbox project in_reply_to final");
-    assert_eq!(status_of(&app, h), "working");
+    assert_eq!(keys(&interim), "to handle conversation delivered mailbox project in_reply_to final say");
+    assert_eq!((&interim["say"], status_of(&app, h).as_str()), (&json!("Sent to Claude."), "working"));
     answer(&app, "codex", h, "done", true).await;
     answer(&app, "codex", h, "one more thing", false).await;
     assert_eq!(status_of(&app, h), "answered");
