@@ -275,7 +275,7 @@ async fn related(app: &SharedApp, rows: Rows, kind: &str, row: Value) -> Result<
     Ok(out)
 }
 
-/// The last 20 audit rows by the agent or about it.
+/// The last 200 audit rows by the agent or about it.
 fn history(app: &SharedApp, agent: Option<&str>, address: &str) -> Result<Vec<Value>> {
     let list = |f: audit::Filter| audit::list(app, &audit::Filter { limit: 200, ..f });
     let mut rows = vec![];
@@ -289,7 +289,7 @@ fn history(app: &SharedApp, agent: Option<&str>, address: &str) -> Result<Vec<Va
     }
     rows.sort_by_key(|r| std::cmp::Reverse(r["id"].as_i64()));
     rows.dedup_by_key(|r| r["id"].as_i64());
-    rows.truncate(20);
+    rows.truncate(200);
     Ok(rows)
 }
 

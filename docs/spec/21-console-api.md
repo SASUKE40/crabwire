@@ -309,7 +309,7 @@ Metadata only. This endpoint never decrypts a value and never returns one.
 
 - `detail` needs `id` and `kind` = `routine`, `captain`, `dot`, `key` or `mailbox`. `block` narrows the search.
 - The path form also matches a name, a routine id or a slug, with `kind` optional.
-- Response: `{kind, agent, routines, keys, memory:{recall,save}, routes, audit, fire_caps?}`. `agent` is the matching row; the lists hold only related rows. `mailbox` stands for an agent that has only keys or a browser sign-in; with a sign-in its row also has `client`, `created_at` and `last_used_at`.
+- Response: `{kind, agent, routines, keys, memory:{recall,save}, routes, audit, fire_caps?}`, `audit` with the newest 200 rows. `agent` is the matching row; the lists hold only related rows. `mailbox` stands for an agent that has only keys or a browser sign-in; with a sign-in its row also has `client`, `created_at` and `last_used_at`.
 - Errors: 400 `invalid_agent` (bad kind, no id, id over 200 characters), 404 `agent_not_found`, 409 `ambiguous_agent`.
 
 ### `GET /agents/setup`

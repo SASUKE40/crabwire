@@ -5,6 +5,7 @@ import { h } from "../dom.js";
 import { t } from "../i18n.js";
 import { safeClaim } from "../links.js";
 import { mailbox, titled } from "../names.js";
+import { split } from "../paged.js";
 import { remark, sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
@@ -163,6 +164,7 @@ function details(page, data) {
   const mailbox = row.agent ?? null;
   const target = (!only && row.address) || (mailbox && `agent:${mailbox}`);
   const state = stateOf(kind, row, keys, wakes);
+  const [events, more] = split(page, "history", data.audit);
   return [
     h("div", { class: "runtime" }, lamp(state, undefined, { words: true }), target && code(target, t("copy.address"))),
     facts([
@@ -176,8 +178,8 @@ function details(page, data) {
     visibility(row),
     mailbox && memoryLevels(mailbox, data.memory),
     mailbox && policy(page, mailbox),
-    section(t("history"), data.audit.length > 0 && h("ul", { class: "rows" }, data.audit.slice(0, 20).map((entry) =>
-      h("li", { key: entry.id }, h("div", {}, h("span", {}, sentence(entry)), h("small", {}, remark(entry)), time(entry.at)))))),
+    section(t("history"), events.length > 0 && [h("ul", { class: "rows" }, events.map((entry) =>
+      h("li", { key: entry.id }, h("div", {}, h("span", {}, sentence(entry)), h("small", {}, remark(entry)), time(entry.at))))), more]),
   ];
 }
 

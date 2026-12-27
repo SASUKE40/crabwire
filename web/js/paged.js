@@ -12,6 +12,19 @@ const places = new Map();
 /** The numbers to offer: all of a few, else the first, the ones around the current and the last, with gaps. */
 const offered = (at, count) => [...Array(count).keys()].filter((i) => count <= 5 || i === 0 || i === at || i === at + 1 || i === count - 1);
 
+/** The way to the other pages, when there are several. */
+function turner(at, count, open) {
+  const step = (to, name, sign) => h("button", { type: "button", class: "ghost", key: name, "aria-label": t(name), title: t(name),
+    disabled: to < 0 || to >= count, onclick: (event) => run(event.currentTarget, () => open(to)) }, icon(sign));
+  const numbers = offered(at, count).flatMap((i, n, all) => [
+    n > 0 && all[n - 1] < i - 1 && h("span", { key: `gap${i}`, "aria-hidden": "true" }, "…"),
+    h("button", { type: "button", class: "ghost", key: i, "aria-label": t("page", { number: i + 1 }), "aria-current": i === at ? "page" : null,
+      onclick: (event) => i !== at && run(event.currentTarget, () => open(i)) }, String(i + 1)),
+  ]);
+  return count > 1 && h("nav", { class: "pages", key: "pages", "aria-label": t("pages") },
+    step(at - 1, "page.previous", "back"), numbers, step(at + 1, "page.next", "forward"));
+}
+
 /** The rows of the page that is shown and, when there are several, the way to the others. `first` is the live first page. */
 export function paged(page, address, first, { rows, next, param, check }) {
   const place = places.get(address) ?? { starts: [null], at: 0 };
@@ -31,15 +44,18 @@ export function paged(page, address, first, { rows, next, param, check }) {
     document.querySelector(".side")?.scrollTo(0, 0);
     scrollTo(0, 0);
   };
-  const step = (to, name, sign) => h("button", { type: "button", class: "ghost", key: name, "aria-label": t(name), title: t(name),
-    disabled: to < 0 || to >= count, onclick: (event) => run(event.currentTarget, () => open(to)) }, icon(sign));
-  const numbers = offered(at, count).flatMap((i, n, all) => [
-    n > 0 && all[n - 1] < i - 1 && h("span", { key: `gap${i}`, "aria-hidden": "true" }, "…"),
-    h("button", { type: "button", class: "ghost", key: i, "aria-label": t("page", { number: i + 1 }), "aria-current": i === at ? "page" : null,
-      onclick: (event) => i !== at && run(event.currentTarget, () => open(i)) }, String(i + 1)),
-  ]);
-  return [shown, count > 1 && h("nav", { class: "pages", key: "pages", "aria-label": t("pages") },
-    step(at - 1, "page.previous", "back"), numbers, step(at + 1, "page.next", "forward"))];
+  return [shown, turner(at, count, open)];
+}
+
+/** The same for a list that is here as a whole, and that is only a part of its page. */
+export function split(page, name, all, size = 10) {
+  const count = Math.max(1, Math.ceil(all.length / size));
+  const at = Math.min(page.turned?.[name] ?? 0, count - 1);
+  const open = (to) => {
+    page.turned = { ...page.turned, [name]: to };
+    page.redraw();
+  };
+  return [all.slice(at * size, (at + 1) * size), turner(at, count, open)];
 }
 
 /** Changes rows of a page that is not the live one. */
