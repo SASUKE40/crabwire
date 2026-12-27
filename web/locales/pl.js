@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Nie znaleziono repozytorium. Sprawdź jego adres.", "backup.error.connection": "Nie udało się połączyć z repozytorium.",
   "import.created": "Nowe", "import.updated": "Zaktualizowane", "import.unchanged": "Bez zmian", "import.conflict": "Konflikty", "import.skipped": "Pominięte",
   "import.failed": "Nie udało się odczytać tego archiwum.",
-  "audit.none": "Nic się jeszcze nie wydarzyło", "audit.tab.all": "Wszystko", "audit.tab.routes": "Trasy", "audit.tab.tokens": "Klucze", "audit.tab.memory": "Pamięć", "audit.tab.messages": "Wiadomości",
+  "audit.none": "Nic się jeszcze nie wydarzyło", "audit.tab.all": "Wszystko", "audit.tab.messages": "Wiadomości",
   "audit.when": "Kiedy", "audit.project": "Projekt", "audit.who": "Kto", "audit.what": "Co", "audit.via": "Przez",
   "audit.is.refused": "Odrzucono: {what}", "audit.is.failed": "Błąd: {what}", "audit.is.duplicate": "Powtórzenie: {what}", "audit.is.dropped": "Pominięto: {what}", "audit.is.queued": "W kolejce: {what}",
   "audit.route_set": "trasa do {target}", "audit.route_remove": "usunięcie trasy do {target}", "audit.auto_link": "powiązanie {target}", "audit.auto_route": "automatyczna trasa do {target}",

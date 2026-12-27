@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Depo bulunamadı. Adresini kontrol edin.", "backup.error.connection": "Depoya ulaşılamadı.",
   "import.created": "Yeni", "import.updated": "Güncellenen", "import.unchanged": "Değişmeyen", "import.conflict": "Çakışan", "import.skipped": "Atlanan",
   "import.failed": "Bu arşiv okunamadı.",
-  "audit.none": "Henüz bir şey olmadı", "audit.tab.all": "Tümü", "audit.tab.routes": "Rotalar", "audit.tab.tokens": "Anahtarlar", "audit.tab.memory": "Bellek", "audit.tab.messages": "Mesajlar",
+  "audit.none": "Henüz bir şey olmadı", "audit.tab.all": "Tümü", "audit.tab.messages": "Mesajlar",
   "audit.when": "Zaman", "audit.project": "Proje", "audit.who": "Kim", "audit.what": "Ne", "audit.via": "Üzerinden",
   "audit.is.refused": "Reddedildi: {what}", "audit.is.failed": "Başarısız: {what}", "audit.is.duplicate": "Daha önce görüldü: {what}", "audit.is.dropped": "Atlandı: {what}", "audit.is.queued": "Sırada: {what}",
   "audit.route_set": "{target} için rota", "audit.route_remove": "{target} rotasının kaldırılması", "audit.auto_link": "{target} bağlantısı", "audit.auto_route": "{target} için otomatik rota",

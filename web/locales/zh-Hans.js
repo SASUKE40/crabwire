@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "找不到仓库，请检查地址。", "backup.error.connection": "无法连接到仓库。",
   "import.created": "新增", "import.updated": "更新", "import.unchanged": "未变", "import.conflict": "冲突", "import.skipped": "跳过",
   "import.failed": "无法读取此备份文件。",
-  "audit.none": "还没有任何记录", "audit.tab.all": "全部", "audit.tab.routes": "路由", "audit.tab.tokens": "密钥", "audit.tab.memory": "记忆", "audit.tab.messages": "消息",
+  "audit.none": "还没有任何记录", "audit.tab.all": "全部", "audit.tab.messages": "消息",
   "audit.when": "时间", "audit.project": "项目", "audit.who": "谁", "audit.what": "内容", "audit.via": "途径",
   "audit.is.refused": "已拒绝：{what}", "audit.is.failed": "失败：{what}", "audit.is.duplicate": "重复：{what}", "audit.is.dropped": "已丢弃：{what}", "audit.is.queued": "排队中：{what}",
   "audit.route_set": "设置到 {target} 的路由", "audit.route_remove": "移除到 {target} 的路由", "audit.auto_link": "关联 {target}", "audit.auto_route": "自动设置到 {target} 的路由",

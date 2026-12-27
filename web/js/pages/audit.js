@@ -20,11 +20,11 @@ const AUDIT = shape({
 
 const TABS = {
   all: null,
-  routes: "route_set,route_remove,auto_link,auto_route,visibility_set",
-  tokens: "token_claim,routine_claim,connect_code,connect_redeem,connect_revoke,register,routine_register,routine_add,routine_remove,agent_remove,add,remove",
-  memory: "memory_write,memory_delete,memory_move,memory_promote,cross_read",
   messages: "agent_send,send,delegate,fire,reply,post,react,request_write,listen_note,turn_cap,conversation_resume,cancel,webhook,chat_event,send_refused,send_key_fallback,owner_delivery",
+  projects: "project_create,project_update,auto_link",
+  memory: "memory_write,memory_edit,memory_delete,memory_rename,memory_move,memory_restore,memory_promote,memory_sync,memory_import,memory_export,memory_level,memory_settings,memory_backup_configure,memory_backup_now,memory_backup_restore,memory_backup_failed,cross_read",
 };
+const NAMED = { projects: "nav.projects", memory: "nav.memory" };
 const STATE = { "": "on", ok: "on", refused: "fault", error: "fault", failed: "fault" };
 
 const CELLS = {
@@ -60,7 +60,7 @@ export default (page) => {
     const read = page.read(address, { shape: AUDIT });
     return [
       heading(t("nav.audit")),
-      h("div", { class: "finder" }, choice(t("filter.show"), Object.keys(TABS).map((name) => [name, t(`audit.tab.${name}`)]), tab, (value) => { tab = value; page.redraw(); }),
+      h("div", { class: "finder" }, choice(t("filter.show"), Object.keys(TABS).map((name) => [name, t(NAMED[name] ?? `audit.tab.${name}`)]), tab, (value) => { tab = value; page.redraw(); }),
         h("div", { class: "searchbar" }, icon("search"),
           input("q", { type: "search", "aria-label": t("search"), placeholder: t("search"), maxlength: 200, oninput: search }))),
       loaded(read, (data) => {

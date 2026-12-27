@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "De repository is niet gevonden. Controleer het adres.", "backup.error.connection": "De repository is niet bereikbaar.",
   "import.created": "Nieuw", "import.updated": "Bijgewerkt", "import.unchanged": "Ongewijzigd", "import.conflict": "Conflicten", "import.skipped": "Overgeslagen",
   "import.failed": "Dit archief kan niet worden gelezen.",
-  "audit.none": "Er is nog niets gebeurd", "audit.tab.all": "Alles", "audit.tab.routes": "Routes", "audit.tab.tokens": "Sleutels", "audit.tab.memory": "Geheugen", "audit.tab.messages": "Berichten",
+  "audit.none": "Er is nog niets gebeurd", "audit.tab.all": "Alles", "audit.tab.messages": "Berichten",
   "audit.when": "Wanneer", "audit.project": "Project", "audit.who": "Wie", "audit.what": "Wat", "audit.via": "Via",
   "audit.is.refused": "Geweigerd: {what}", "audit.is.failed": "Mislukt: {what}", "audit.is.duplicate": "Al gezien: {what}", "audit.is.dropped": "Genegeerd: {what}", "audit.is.queued": "In wachtrij: {what}",
   "audit.route_set": "route naar {target}", "audit.route_remove": "route naar {target} verwijderen", "audit.auto_link": "{target} linken", "audit.auto_route": "automatische route naar {target}",

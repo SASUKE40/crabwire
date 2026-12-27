@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "रिपॉज़िटरी नहीं मिली। उसका पता जांचें।", "backup.error.connection": "रिपॉज़िटरी से कनेक्ट नहीं हो सका।",
   "import.created": "नए", "import.updated": "अपडेट हुए", "import.unchanged": "नहीं बदले", "import.conflict": "टकराव", "import.skipped": "छोड़े गए",
   "import.failed": "यह आर्काइव पढ़ा नहीं जा सका।",
-  "audit.none": "अभी तक कुछ नहीं हुआ", "audit.tab.all": "सभी", "audit.tab.routes": "रूट", "audit.tab.tokens": "कुंजियां", "audit.tab.memory": "मेमोरी", "audit.tab.messages": "मैसेज",
+  "audit.none": "अभी तक कुछ नहीं हुआ", "audit.tab.all": "सभी", "audit.tab.messages": "मैसेज",
   "audit.when": "कब", "audit.project": "प्रोजेक्ट", "audit.who": "किसने", "audit.what": "क्या", "audit.via": "ज़रिया",
   "audit.is.refused": "अस्वीकार: {what}", "audit.is.failed": "नहीं हो सका: {what}", "audit.is.duplicate": "पहले भी आया: {what}", "audit.is.dropped": "छोड़ा गया: {what}", "audit.is.queued": "कतार में: {what}",
   "audit.route_set": "{target} तक रूट", "audit.route_remove": "{target} तक का रूट हटाना", "audit.auto_link": "{target} को लिंक करना", "audit.auto_route": "{target} तक अपने-आप बना रूट",

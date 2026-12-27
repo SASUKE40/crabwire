@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Репозиторий не найден. Проверьте его адрес.", "backup.error.connection": "Не удалось связаться с репозиторием.",
   "import.created": "Новые", "import.updated": "Обновлённые", "import.unchanged": "Без изменений", "import.conflict": "Конфликты", "import.skipped": "Пропущенные",
   "import.failed": "Не удалось прочитать этот архив.",
-  "audit.none": "Пока ничего не происходило", "audit.tab.all": "Все", "audit.tab.routes": "Маршруты", "audit.tab.tokens": "Ключи", "audit.tab.memory": "Память", "audit.tab.messages": "Сообщения",
+  "audit.none": "Пока ничего не происходило", "audit.tab.all": "Все", "audit.tab.messages": "Сообщения",
   "audit.when": "Когда", "audit.project": "Проект", "audit.who": "Кто", "audit.what": "Что", "audit.via": "Через",
   "audit.is.refused": "Отклонено: {what}", "audit.is.failed": "Ошибка: {what}", "audit.is.duplicate": "Повтор: {what}", "audit.is.dropped": "Пропущено: {what}", "audit.is.queued": "В очереди: {what}",
   "audit.route_set": "маршрут к {target}", "audit.route_remove": "удаление маршрута к {target}", "audit.auto_link": "привязка {target}", "audit.auto_route": "автоматический маршрут к {target}",

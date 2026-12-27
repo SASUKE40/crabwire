@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "リポジトリが見つかりません。アドレスを確認してください。", "backup.error.connection": "リポジトリに接続できませんでした。",
   "import.created": "新規", "import.updated": "更新", "import.unchanged": "変更なし", "import.conflict": "競合", "import.skipped": "スキップ",
   "import.failed": "このアーカイブを読み込めませんでした。",
-  "audit.none": "ログはまだありません", "audit.tab.all": "すべて", "audit.tab.routes": "ルート", "audit.tab.tokens": "キー", "audit.tab.memory": "メモリ", "audit.tab.messages": "メッセージ",
+  "audit.none": "ログはまだありません", "audit.tab.all": "すべて", "audit.tab.messages": "メッセージ",
   "audit.when": "日時", "audit.project": "プロジェクト", "audit.who": "実行者", "audit.what": "内容", "audit.via": "経由",
   "audit.is.refused": "拒否：{what}", "audit.is.failed": "失敗：{what}", "audit.is.duplicate": "重複：{what}", "audit.is.dropped": "無視：{what}", "audit.is.queued": "待機中：{what}",
   "audit.route_set": "{target} へのルートを設定", "audit.route_remove": "{target} へのルートを削除", "audit.auto_link": "{target} をリンク", "audit.auto_route": "{target} への自動ルート",

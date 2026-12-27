@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Repositori tidak ditemukan. Periksa alamatnya.", "backup.error.connection": "Repositori tidak bisa dihubungi.",
   "import.created": "Baru", "import.updated": "Diperbarui", "import.unchanged": "Tidak berubah", "import.conflict": "Konflik", "import.skipped": "Dilewati",
   "import.failed": "Arsip ini tidak bisa dibaca.",
-  "audit.none": "Belum ada aktivitas", "audit.tab.all": "Semua", "audit.tab.routes": "Rute", "audit.tab.tokens": "Kunci", "audit.tab.memory": "Memori", "audit.tab.messages": "Pesan",
+  "audit.none": "Belum ada aktivitas", "audit.tab.all": "Semua", "audit.tab.messages": "Pesan",
   "audit.when": "Kapan", "audit.project": "Proyek", "audit.who": "Siapa", "audit.what": "Apa", "audit.via": "Lewat",
   "audit.is.refused": "Ditolak: {what}", "audit.is.failed": "Gagal: {what}", "audit.is.duplicate": "Sudah pernah: {what}", "audit.is.dropped": "Dilewati: {what}", "audit.is.queued": "Dalam antrean: {what}",
   "audit.route_set": "rute ke {target}", "audit.route_remove": "hapus rute ke {target}", "audit.auto_link": "tautkan {target}", "audit.auto_route": "rute otomatis ke {target}",

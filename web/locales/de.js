@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Das Repository wurde nicht gefunden. Prüfe die Adresse.", "backup.error.connection": "Das Repository ist nicht erreichbar.",
   "import.created": "Neu", "import.updated": "Aktualisiert", "import.unchanged": "Unverändert", "import.conflict": "Konflikte", "import.skipped": "Übersprungen",
   "import.failed": "Dieses Archiv ist nicht lesbar.",
-  "audit.none": "Noch nichts passiert", "audit.tab.all": "Alle", "audit.tab.routes": "Routen", "audit.tab.tokens": "Schlüssel", "audit.tab.memory": "Gedächtnis", "audit.tab.messages": "Nachrichten",
+  "audit.none": "Noch nichts passiert", "audit.tab.all": "Alle", "audit.tab.messages": "Nachrichten",
   "audit.when": "Wann", "audit.project": "Projekt", "audit.who": "Wer", "audit.what": "Was", "audit.via": "Über",
   "audit.is.refused": "Abgelehnt: {what}", "audit.is.failed": "Fehlgeschlagen: {what}", "audit.is.duplicate": "Schon gesehen: {what}", "audit.is.dropped": "Verworfen: {what}", "audit.is.queued": "Wartet: {what}",
   "audit.route_set": "Route zu {target}", "audit.route_remove": "Route zu {target} entfernen", "audit.auto_link": "{target} verknüpfen", "audit.auto_route": "automatische Route zu {target}",

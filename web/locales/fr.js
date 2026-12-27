@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Dépôt introuvable. Vérifiez son adresse.", "backup.error.connection": "Impossible de joindre le dépôt.",
   "import.created": "Nouvelles", "import.updated": "Mises à jour", "import.unchanged": "Inchangées", "import.conflict": "Conflits", "import.skipped": "Ignorées",
   "import.failed": "Impossible de lire cette archive.",
-  "audit.none": "Rien à signaler pour l’instant", "audit.tab.all": "Tout", "audit.tab.routes": "Routes", "audit.tab.tokens": "Clés", "audit.tab.memory": "Mémoire", "audit.tab.messages": "Messages",
+  "audit.none": "Rien à signaler pour l’instant", "audit.tab.all": "Tout", "audit.tab.messages": "Messages",
   "audit.when": "Quand", "audit.project": "Projet", "audit.who": "Qui", "audit.what": "Quoi", "audit.via": "Via",
   "audit.is.refused": "Refusé : {what}", "audit.is.failed": "Échec : {what}", "audit.is.duplicate": "Déjà vu : {what}", "audit.is.dropped": "Ignoré : {what}", "audit.is.queued": "En attente : {what}",
   "audit.route_set": "route vers {target}", "audit.route_remove": "supprimer la route vers {target}", "audit.auto_link": "relier {target}", "audit.auto_route": "route automatique vers {target}",

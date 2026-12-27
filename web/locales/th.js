@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "ไม่พบที่เก็บ Git ตรวจสอบที่อยู่", "backup.error.connection": "เชื่อมต่อที่เก็บ Git ไม่ได้",
   "import.created": "ใหม่", "import.updated": "อัปเดตแล้ว", "import.unchanged": "ไม่เปลี่ยนแปลง", "import.conflict": "ขัดแย้งกัน", "import.skipped": "ข้าม",
   "import.failed": "อ่านไฟล์บีบอัดนี้ไม่ได้",
-  "audit.none": "ยังไม่มีกิจกรรม", "audit.tab.all": "ทั้งหมด", "audit.tab.routes": "เส้นทาง", "audit.tab.tokens": "คีย์", "audit.tab.memory": "ความจำ", "audit.tab.messages": "ข้อความ",
+  "audit.none": "ยังไม่มีกิจกรรม", "audit.tab.all": "ทั้งหมด", "audit.tab.messages": "ข้อความ",
   "audit.when": "เมื่อ", "audit.project": "โปรเจกต์", "audit.who": "ใคร", "audit.what": "ทำอะไร", "audit.via": "ผ่าน",
   "audit.is.refused": "ถูกปฏิเสธ: {what}", "audit.is.failed": "ไม่สำเร็จ: {what}", "audit.is.duplicate": "ซ้ำ: {what}", "audit.is.dropped": "ข้าม: {what}", "audit.is.queued": "รอคิว: {what}",
   "audit.route_set": "ตั้งเส้นทางไปยัง {target}", "audit.route_remove": "ลบเส้นทางไปยัง {target}", "audit.auto_link": "เชื่อมโยง {target}", "audit.auto_route": "ตั้งเส้นทางอัตโนมัติไปยัง {target}",

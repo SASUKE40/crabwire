@@ -88,7 +88,7 @@ export default {
   "backup.error.missing": "The repository was not found. Check its address.", "backup.error.connection": "The repository could not be reached.",
   "import.created": "New", "import.updated": "Updated", "import.unchanged": "Unchanged", "import.conflict": "Conflicts", "import.skipped": "Skipped",
   "import.failed": "This archive could not be read.",
-  "audit.none": "Nothing happened yet", "audit.tab.all": "All", "audit.tab.routes": "Routes", "audit.tab.tokens": "Keys", "audit.tab.memory": "Memory", "audit.tab.messages": "Messages",
+  "audit.none": "Nothing happened yet", "audit.tab.all": "All", "audit.tab.messages": "Messages",
   "audit.when": "When", "audit.project": "Project", "audit.who": "Who", "audit.what": "What", "audit.via": "Via",
   "audit.is.refused": "Refused: {what}", "audit.is.failed": "Failed: {what}", "audit.is.duplicate": "Seen before: {what}", "audit.is.dropped": "Dropped: {what}", "audit.is.queued": "Queued: {what}",
   "audit.route_set": "route to {target}", "audit.route_remove": "remove route to {target}", "audit.auto_link": "link {target}", "audit.auto_route": "automatic route to {target}",

@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "لم يُعثر على المستودع. تحقق من عنوانه.", "backup.error.connection": "تعذّر الوصول إلى المستودع.",
   "import.created": "جديدة", "import.updated": "محدّثة", "import.unchanged": "بلا تغيير", "import.conflict": "متعارضة", "import.skipped": "متخطاة",
   "import.failed": "تعذّرت قراءة هذا الأرشيف.",
-  "audit.none": "لا نشاط بعد", "audit.tab.all": "الكل", "audit.tab.routes": "المسارات", "audit.tab.tokens": "المفاتيح", "audit.tab.memory": "الذاكرة", "audit.tab.messages": "الرسائل",
+  "audit.none": "لا نشاط بعد", "audit.tab.all": "الكل", "audit.tab.messages": "الرسائل",
   "audit.when": "الوقت", "audit.project": "المشروع", "audit.who": "بواسطة", "audit.what": "الإجراء", "audit.via": "عبر",
   "audit.is.refused": "مرفوض: {what}", "audit.is.failed": "فشل: {what}", "audit.is.duplicate": "مكرر: {what}", "audit.is.dropped": "تم تجاهله: {what}", "audit.is.queued": "في الانتظار: {what}",
   "audit.route_set": "مسار إلى {target}", "audit.route_remove": "إزالة المسار إلى {target}", "audit.auto_link": "ربط {target}", "audit.auto_route": "مسار تلقائي إلى {target}",

@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Không tìm thấy kho lưu trữ. Hãy kiểm tra địa chỉ.", "backup.error.connection": "Không kết nối được với kho lưu trữ.",
   "import.created": "Mới", "import.updated": "Đã cập nhật", "import.unchanged": "Không đổi", "import.conflict": "Xung đột", "import.skipped": "Bỏ qua",
   "import.failed": "Không đọc được tệp nén này.",
-  "audit.none": "Chưa có hoạt động nào", "audit.tab.all": "Tất cả", "audit.tab.routes": "Tuyến", "audit.tab.tokens": "Khóa", "audit.tab.memory": "Bộ nhớ", "audit.tab.messages": "Tin nhắn",
+  "audit.none": "Chưa có hoạt động nào", "audit.tab.all": "Tất cả", "audit.tab.messages": "Tin nhắn",
   "audit.when": "Thời gian", "audit.project": "Dự án", "audit.who": "Ai", "audit.what": "Việc", "audit.via": "Qua",
   "audit.is.refused": "Bị từ chối: {what}", "audit.is.failed": "Lỗi: {what}", "audit.is.duplicate": "Bị trùng: {what}", "audit.is.dropped": "Bỏ qua: {what}", "audit.is.queued": "Đang chờ: {what}",
   "audit.route_set": "đặt tuyến đến {target}", "audit.route_remove": "xóa tuyến đến {target}", "audit.auto_link": "liên kết {target}", "audit.auto_route": "tự đặt tuyến đến {target}",

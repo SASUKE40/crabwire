@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "저장소를 찾을 수 없어요. 주소를 확인해 주세요.", "backup.error.connection": "저장소에 연결하지 못했어요.",
   "import.created": "추가", "import.updated": "업데이트", "import.unchanged": "변경 없음", "import.conflict": "충돌", "import.skipped": "건너뜀",
   "import.failed": "아카이브를 읽지 못했어요.",
-  "audit.none": "아직 활동이 없어요", "audit.tab.all": "전체", "audit.tab.routes": "라우트", "audit.tab.tokens": "키", "audit.tab.memory": "메모리", "audit.tab.messages": "메시지",
+  "audit.none": "아직 활동이 없어요", "audit.tab.all": "전체", "audit.tab.messages": "메시지",
   "audit.when": "시간", "audit.project": "프로젝트", "audit.who": "실행자", "audit.what": "내용", "audit.via": "경유",
   "audit.is.refused": "거부됨: {what}", "audit.is.failed": "실패: {what}", "audit.is.duplicate": "중복: {what}", "audit.is.dropped": "무시됨: {what}", "audit.is.queued": "대기 중: {what}",
   "audit.route_set": "{target} 라우트 설정", "audit.route_remove": "{target} 라우트 삭제", "audit.auto_link": "{target} 연결", "audit.auto_route": "{target} 자동 라우트",

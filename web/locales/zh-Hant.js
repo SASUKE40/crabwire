@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "找不到儲存庫，請檢查網址。", "backup.error.connection": "無法連線到儲存庫。",
   "import.created": "新增", "import.updated": "更新", "import.unchanged": "未變更", "import.conflict": "衝突", "import.skipped": "略過",
   "import.failed": "無法讀取這個備份檔。",
-  "audit.none": "還沒有任何紀錄", "audit.tab.all": "全部", "audit.tab.routes": "路由", "audit.tab.tokens": "金鑰", "audit.tab.memory": "記憶", "audit.tab.messages": "訊息",
+  "audit.none": "還沒有任何紀錄", "audit.tab.all": "全部", "audit.tab.messages": "訊息",
   "audit.when": "時間", "audit.project": "專案", "audit.who": "誰", "audit.what": "內容", "audit.via": "管道",
   "audit.is.refused": "已拒絕：{what}", "audit.is.failed": "失敗：{what}", "audit.is.duplicate": "重複：{what}", "audit.is.dropped": "已捨棄：{what}", "audit.is.queued": "排隊中：{what}",
   "audit.route_set": "設定到 {target} 的路由", "audit.route_remove": "移除到 {target} 的路由", "audit.auto_link": "連結 {target}", "audit.auto_route": "自動設定到 {target} 的路由",

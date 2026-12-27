@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Репозиторій не знайдено. Перевірте його адресу.", "backup.error.connection": "Не вдалося зв’язатися з репозиторієм.",
   "import.created": "Нові", "import.updated": "Оновлені", "import.unchanged": "Без змін", "import.conflict": "Конфлікти", "import.skipped": "Пропущені",
   "import.failed": "Не вдалося прочитати цей архів.",
-  "audit.none": "Ще нічого не сталося", "audit.tab.all": "Усі", "audit.tab.routes": "Маршрути", "audit.tab.tokens": "Ключі", "audit.tab.memory": "Пам’ять", "audit.tab.messages": "Повідомлення",
+  "audit.none": "Ще нічого не сталося", "audit.tab.all": "Усі", "audit.tab.messages": "Повідомлення",
   "audit.when": "Коли", "audit.project": "Проєкт", "audit.who": "Хто", "audit.what": "Що", "audit.via": "Через",
   "audit.is.refused": "Відхилено: {what}", "audit.is.failed": "Помилка: {what}", "audit.is.duplicate": "Повтор: {what}", "audit.is.dropped": "Пропущено: {what}", "audit.is.queued": "У черзі: {what}",
   "audit.route_set": "маршрут до {target}", "audit.route_remove": "видалення маршруту до {target}", "audit.auto_link": "прив’язка {target}", "audit.auto_route": "автоматичний маршрут до {target}",

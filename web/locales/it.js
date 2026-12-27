@@ -87,7 +87,7 @@ export default {
   "backup.error.missing": "Repository non trovato. Controlla l'indirizzo.", "backup.error.connection": "Impossibile raggiungere il repository.",
   "import.created": "Nuove", "import.updated": "Aggiornate", "import.unchanged": "Invariate", "import.conflict": "Conflitti", "import.skipped": "Ignorate",
   "import.failed": "Impossibile leggere questo archivio.",
-  "audit.none": "Ancora nessuna attività", "audit.tab.all": "Tutto", "audit.tab.routes": "Percorsi", "audit.tab.tokens": "Chiavi", "audit.tab.memory": "Memoria", "audit.tab.messages": "Messaggi",
+  "audit.none": "Ancora nessuna attività", "audit.tab.all": "Tutto", "audit.tab.messages": "Messaggi",
   "audit.when": "Quando", "audit.project": "Progetto", "audit.who": "Chi", "audit.what": "Cosa", "audit.via": "Tramite",
   "audit.is.refused": "Rifiutato: {what}", "audit.is.failed": "Non riuscito: {what}", "audit.is.duplicate": "Già visto: {what}", "audit.is.dropped": "Scartato: {what}", "audit.is.queued": "In coda: {what}",
   "audit.route_set": "percorso verso {target}", "audit.route_remove": "rimozione del percorso verso {target}", "audit.auto_link": "collegamento di {target}", "audit.auto_route": "percorso automatico verso {target}",
