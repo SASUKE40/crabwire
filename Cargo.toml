@@ -73,5 +73,6 @@ tempfile = "3"
 debug = "line-tables-only"
 
 [profile.release]
-lto = "thin"
+# Optimizing across crates takes minutes and makes the program only 2% smaller.
+lto = "off"
 strip = true

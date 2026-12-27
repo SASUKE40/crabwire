@@ -27,6 +27,8 @@ A release becomes `latest`, for downloads and for the image, only if no publishe
 
 The base images and the workflow actions are pinned by digest and by commit. Update them by hand now and then.
 
+To try the builds without a release, start the "Release" workflow by hand on `main`: it tests and builds, and publishes nothing.
+
 If a job fails for an outside reason, use "Re-run failed jobs". If the source has to change after the GitHub Release exists, release a new version; do not move the tag.
 
 ## Files of a release

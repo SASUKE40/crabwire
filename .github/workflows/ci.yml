@@ -14,11 +14,13 @@ concurrency:
 
 env:
   CARGO_INCREMENTAL: 0
+  # Compiles and caches faster. A failed test still names its line.
+  CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_TERM_COLOR: always
 
 jobs:
-  test:
-    name: Format, lint and test
+  lint:
+    name: Format and lint
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -39,13 +41,47 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: test-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: test-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+          key: lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
       - run: shellcheck install.sh runta.sh
       - run: node --test tests/markdown.mjs
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+
+  test:
+    name: Test ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: library
+            run: cargo test --locked --lib
+          # The rest needs the library a second time, built for use instead of for tests.
+          - part: program
+            run: cargo test --locked --bins --test '*' && cargo test --locked --doc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        id: rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: test-${{ matrix.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: test-${{ matrix.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      - run: ${{ matrix.run }}
 
   # A release needs these platforms too, so a break has to show before the tag.
   check:

@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Started by hand it tests and builds, and publishes nothing.
+  workflow_dispatch:
 
 permissions: {}
 
@@ -16,6 +18,7 @@ env:
 jobs:
   version:
     name: Compare the tag with Cargo.toml
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -34,6 +37,7 @@ jobs:
   test:
     name: Test
     needs: version
+    if: ${{ !failure() && !cancelled() }}
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
@@ -42,6 +46,7 @@ jobs:
   build:
     name: Build ${{ matrix.target }}
     needs: version
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
@@ -56,7 +61,8 @@ jobs:
           - target: aarch64-apple-darwin
             os: macos-15
           - target: x86_64-apple-darwin
-            os: macos-15-intel
+            # Apple's own processors build this in half the time, and Rosetta runs it below.
+            os: macos-15
           - target: x86_64-pc-windows-msvc
             os: windows-2025
             # No separate Visual C++ runtime needed.
@@ -120,6 +126,7 @@ jobs:
   package:
     name: Checksums and provenance
     needs: [test, build]
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
