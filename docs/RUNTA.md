@@ -5,8 +5,6 @@
 ## Start
 
 ```sh
-npm install -g @runta/runta-cli    # macOS: brew install runta-dev/tap/runta
-runta login                        # or: export RUNTA_TOKEN=rt...
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta
 ```
 
@@ -16,7 +14,11 @@ With Crabwire installed, that is `crabwire up --tunnel runta`. Without installin
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/runta.sh | sh
 ```
 
-It prints the MCP address, a sign-in link and a message to paste into your agents. For a new link:
+Both install the [Runta CLI](https://www.npmjs.com/package/@runta/runta-cli) when there is none, in `~/.local/bin` or `CRABWIRE_INSTALL_DIR`, and check it against a checksum in the script. This works on Linux and on Macs with Apple silicon. On an Intel Mac, first run `brew install runta-dev/tap/runta`.
+
+When you are not signed in to Runta, they print a link to approve in your browser. Without a terminal, such as in CI, set `RUNTA_TOKEN=rt...` instead.
+
+Then you get the MCP address, a sign-in link and a message to paste into your agents. For a new link:
 
 ```sh
 runta exec crabwire -- crabwire login-link --dir /var/lib/crabwire

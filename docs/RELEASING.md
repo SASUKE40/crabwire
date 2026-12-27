@@ -46,6 +46,8 @@ The names hold no version, so links under `/releases/latest/download/` keep work
 | `runta.sh` | runs Crabwire on [Runta](RUNTA.md) |
 | `SHA256SUMS` | checksums of all files above |
 
+`runta.sh` installs one fixed version of the Runta CLI. To move to a newer one, change `cli_version` and the three checksums in it: `npm view runta-linux-x64@<version> dist.integrity` gives each in base64, and the script holds them in hex.
+
 The programs are not signed with an Apple or Microsoft certificate.
 
 ## Check a release

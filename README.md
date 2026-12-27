@@ -21,7 +21,7 @@ One command serves Crabwire on [Runta](https://runta.com), always on, with a pub
 curl -fsSL https://github.com/SASUKE40/crabwire/releases/latest/download/install.sh | sh -s -- up --tunnel runta
 ```
 
-It installs Crabwire and runs `crabwire up --tunnel runta`, which prints the MCP address and a sign-in link. You need the Runta CLI, signed in with `runta login`. [More about Runta](docs/RUNTA.md)
+It installs Crabwire and runs `crabwire up --tunnel runta`, which prints the MCP address and a sign-in link. It also installs the Runta CLI when you do not have it, and asks you to sign in to Runta. [More about Runta](docs/RUNTA.md)
 
 ### On your own machine
 
