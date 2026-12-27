@@ -5,6 +5,7 @@ import { h } from "./dom.js";
 const PATHS = {
   overview: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   agents: "M12 3v3M6 8h12v10H6zM9.5 12v2M14.5 12v2M3 11v4M21 11v4",
+  projects: "M3 19V5h6l2 3h10v11z",
   inbox: "M4 13 6.5 5h11L20 13v6H4zM4 13h5l1 2.5h4L15 13h5",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",

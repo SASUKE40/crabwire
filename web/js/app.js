@@ -20,10 +20,10 @@ import projects from "./pages/projects.js";
 import settings from "./pages/settings.js";
 
 const SECTIONS = [
-  ["/", "overview"], ["/agents", "agents"], ["/inbox", "inbox"], ["/projects", "projects"], ["/memory", "memory"],
+  ["/", "overview"], ["/agents", "agents"], ["/projects", "projects"], ["/inbox", "inbox"], ["/memory", "memory"],
   ["/audit", "audit"], ["/settings", "settings"],
 ];
-const ON_PHONES = 3;
+const ON_PHONES = 4;
 
 /** Page of a path: section for the menu, view, arguments, and whether one view serves all paths of the section. */
 const ROUTES = [

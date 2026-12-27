@@ -7,7 +7,7 @@ import { icon } from "../icons.js";
 import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  PLATFORMS, avatar, button, choice, code, confirm, copier, field, heading, input, lamp, link, loaded, platformName, run, save,
+  PLATFORMS, avatar, button, choice, code, confirm, copier, heading, input, lamp, link, loaded, platformName, run, save,
   section, select, tabs, toast, toggle,
 } from "../ui.js";
 import { about } from "./about.js";
@@ -33,8 +33,10 @@ function appearance(page) {
     dispatchEvent(new Event("crabwire-locale"));
     await post("/api/settings/locale", { locale: tag }).catch(() => toast(t("error.request_failed"), { bad: true }));
   };
-  return section(t("appearance"), choice(t("theme"), ["system", "light", "dark"].map((v) => [v, t(`theme.${v}`)]), theme.get(), pick),
-    field(t("language"), select(Object.entries(NAMES), current(), speak, { id: "language" })));
+  return [
+    section(t("appearance"), choice(t("theme"), ["system", "light", "dark"].map((v) => [v, t(`theme.${v}`)]), theme.get(), pick)),
+    section(t("language"), select(Object.entries(NAMES), current(), speak, { id: "language", "aria-label": t("language") })),
+  ];
 }
 
 export const connections = (page) => h("ul", { class: "rows" }, PLATFORMS.map((platform) => {
