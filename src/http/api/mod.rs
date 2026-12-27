@@ -60,6 +60,7 @@ async fn door(State(app): State<SharedApp>, owner: Result<Owner, Response>, req:
     };
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     res.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    res.headers_mut().insert("x-crabwire-pages", super::console::version());
     res
 }
 

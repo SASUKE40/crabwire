@@ -56,6 +56,17 @@ async fn sign_in(app: &SharedApp) -> String {
 }
 
 #[tokio::test]
+async fn answers_name_the_version_of_the_pages() {
+    let app = app();
+    let cookie = sign_in(&app).await;
+    let page = get(&app, "/", &[("cookie", &cookie)]).await;
+    for headers in [&[("cookie", cookie.as_str())][..], &[]] {
+        let res = get(&app, "/api/inbox/count", headers).await;
+        assert!(page.text().contains(&format!("/assets/{}/js/app.js", res.header("x-crabwire-pages"))));
+    }
+}
+
+#[tokio::test]
 async fn pages_need_the_owner() {
     let app = app();
     for (path, next) in [

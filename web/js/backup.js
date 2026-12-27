@@ -81,6 +81,7 @@ export function backup(page) {
   };
 
   let remote = false;
+  let open = false;
   return () => {
     const read = page.read(ADDRESS, { shape: BACKUP, every: remote ? 3000 : 0 });
     if (Boolean(read.data?.remote) !== remote) {
@@ -88,7 +89,8 @@ export function backup(page) {
       page.redraw();
     }
     return loaded(read, (b) => [
-      section(t("backup.git"),
+      !b.remote && !open && section(t("backup.git"), h("div", { class: "actions" }, button(t("agents.connect"), () => { open = true; page.redraw(); }))),
+      (b.remote || open) && section(t("backup.git"),
         !b.git_available && h("p", { class: "bad" }, t("backup.nogit")),
         b.remote && h("div", { class: "runtime" }, lamp(b.last_error ? "fault" : b.enabled ? "on" : "off", undefined, { words: true }),
           toggle(t("backup.auto"), b.enabled, (on) => save(post(ADDRESS, { enabled: on }), t("saved"), ADDRESS))),

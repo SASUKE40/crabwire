@@ -1,6 +1,6 @@
 // Start, navigation and the frame around every page.
 
-import { get, getSession, watch } from "./api.js";
+import { get, getSession, outdated, watch } from "./api.js";
 import { crab } from "./crab.js";
 import { h, patch } from "./dom.js";
 import { number, start, t } from "./i18n.js";
@@ -148,7 +148,15 @@ function tintBrowser() {
 
 const keepScroll = () => history.replaceState({ ...history.state, scroll: scrollY }, "");
 
+/** Something was typed or pressed on this page, which starting over could lose. */
+let touched = false;
+
+function startOver() {
+  if (!touched && !document.hidden && !document.querySelector("dialog[open]") && outdated()) location.reload();
+}
+
 function go(href, { replace = false } = {}) {
+  if (!replace && outdated()) return location.assign(href);
   if (!replace) keepScroll();
   history[replace ? "replaceState" : "pushState"](replace ? history.state : {}, "", href);
   arrive(!replace);
@@ -159,6 +167,7 @@ function arrive(fresh) {
   if (place) history.replaceState(history.state, "", place);
   const route = match(location.pathname);
   const first = !page;
+  touched = false;
   const moved = !page || page.id !== route.id;
   if (moved) {
     page?.end();
@@ -277,6 +286,8 @@ async function begin() {
   mountTips();
   history.scrollRestoration = "manual";
   document.addEventListener("click", followLink);
+  document.addEventListener("input", () => { touched = true; }, true);
+  document.addEventListener("click", (event) => { if (event.target.closest?.(".page button")) touched = true; }, true);
   addEventListener("popstate", () => { document.querySelector("dialog[open]")?.close(); arrive(false); });
   addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
@@ -290,7 +301,7 @@ async function begin() {
   setInterval(refreshTimes, 30_000);
   getSession().catch(() => {});
   arrive(true);
-  counts = watch("/api/inbox/count", drawRail, { shape: shape({ unread: num, waiting: num }), every: 30_000 });
+  counts = watch("/api/inbox/count", () => { drawRail(); startOver(); }, { shape: shape({ unread: num, waiting: num }), every: 30_000 });
 }
 
 begin();

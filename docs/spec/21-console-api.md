@@ -7,6 +7,8 @@ All paths here are under `/api`. Authentication, CSRF and origin rules are in do
 - **Owner only.** Every endpoint, reads included. No owner → 401 `{"error":"signed_out"}`. A write without valid CSRF → 403 `{"error":"csrf"}`. The check runs before routing, so an anonymous caller cannot learn which paths exist.
 - Bearer keys do not work here, not even the owner key.
 - Every response carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, errors included.
+- Every response carries `x-crabwire-pages`: a digest of the pages this program serves. An open page from another digest loads itself again
+  at its next change of page, or at once when nothing was typed or pressed on it.
 - Error body: `{"error":"<code>"}`, sometimes with `"detail":"<sentence>"`.
 - Generic errors: 404 `not_found`, 405 `method_not_allowed`, 413 `request_too_large`, any other HTTP error `request_failed`.
 - **Writes** need `Content-Type: application/json` (parameters allowed). The body is validated strictly: no type coercion, unknown fields refused. Failure → 400 `invalid_request`, unless stated otherwise.

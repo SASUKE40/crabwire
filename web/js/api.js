@@ -35,6 +35,21 @@ export async function getSession(fresh = false) {
 
 export const forgetSession = () => { session = null; };
 
+const VERSION = new URL(import.meta.url).pathname.split("/").at(-3);
+let newer = null;
+
+/** Whether the server has other pages than these. Once per version: starting over twice would not help. */
+export function outdated() {
+  if (!newer || newer === VERSION) return false;
+  try {
+    if (sessionStorage.getItem("crabwire-pages") === newer) return false;
+    sessionStorage.setItem("crabwire-pages", newer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** One request. `body` is JSON unless `type` says otherwise; `as` is `json` (default), `text` or `blob`. */
 export async function send(method, path, { body, type, as = "json", shape: check, signal } = {}) {
   const accept = { json: "application/json", text: "text/markdown", blob: "application/zip" }[as];
@@ -51,6 +66,7 @@ export async function send(method, path, { body, type, as = "json", shape: check
     if (signal?.aborted) throw error;
     throw new ApiError(0, "offline");
   }
+  newer = res.headers.get("x-crabwire-pages") ?? newer;
   if (!res.ok) await refuse(res);
   if (res.status === 204) return null;
   if (as !== "json") return as === "text" ? res.text() : res.blob();

@@ -88,6 +88,11 @@ static BUNDLE: LazyLock<Bundle> = LazyLock::new(|| {
     Bundle { assets: FILES.iter().map(|&(name, bytes)| (name, asset(name, bytes))).collect(), version, shell }
 });
 
+/// Names the pages of this program. An open page of another version sees it in every answer of `/api` and starts over.
+pub fn version() -> HeaderValue {
+    HeaderValue::from_str(&BUNDLE.version).expect("hex")
+}
+
 fn asset(name: &str, plain: &'static [u8]) -> Asset {
     let (kind, text) = match name.rsplit('.').next() {
         Some("js") => ("text/javascript; charset=utf-8", true),
