@@ -280,7 +280,7 @@ const logoOf = (name) => {
  */
 export function avatar(name, url, kind = "agent", app = null) {
   const own = LOCAL_PICTURE.test(url ?? "") ? url : null;
-  if (!own && (kind === "owner" || (name === "crabwire" && kind !== "external"))) {
+  if (!own && (kind === "owner" || (name?.toLowerCase() === "crabwire" && kind !== "external"))) {
     return h("span", { class: "avatar shell", "aria-hidden": "true" }, crab(28, 23, "still"));
   }
   const logo = own ? null : kind === "agent" ? logoOf(name) ?? logoOf(app) : kind === "place" ? logoOf(app) : null;

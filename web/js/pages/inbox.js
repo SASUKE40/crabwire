@@ -49,11 +49,12 @@ const plainName = (from) => from.label ?? from.user_name ?? from.name ?? from.ag
 /** `crabwire` itself keeps its small letter. */
 const nameOf = (from) => (side(from) === "agent" ? titled : String)(plainName(from));
 
-/** The title without "Muse asks: " in front: the line above it names both ends. */
+/** The title without "Muse asks: " or "Muse (agent) asks: " in front: the line above it names both ends. */
 function subject(c) {
   const title = said(c, "title");
-  const start = `${plainName(c.first_sender ?? {})} asks: `;
-  return title.startsWith(start) && title.length > start.length ? title.slice(start.length) : title;
+  const name = plainName(c.first_sender ?? {});
+  const start = [`${name} asks: `, `${name} (agent) asks: `].find((words) => title.startsWith(words) && title.length > words.length);
+  return start ? title.slice(start.length) : title;
 }
 
 /** A state worth a word. That a message was sent or delivered is no news. */
