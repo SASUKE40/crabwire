@@ -434,7 +434,11 @@ async fn companions(app: &SharedApp, who: &Caller) -> (Value, Option<Value>) {
 }
 
 fn visible_agents(app: &SharedApp, who: &Caller) -> Result<Vec<String>> {
-    let mut all = agents::known(app)?;
+    let mut all = agents::connected(app)?;
+    if !all.contains(&who.agent) {
+        all.push(who.agent.clone());
+        all.sort();
+    }
     if let (false, Some(targets)) = (who.owner, &who.limits.targets) {
         let named: BTreeSet<&str> = targets.iter().map(|t| t.strip_prefix("agent:").unwrap_or(t)).collect();
         all.retain(|a| *a == who.agent || named.contains(a.as_str()));

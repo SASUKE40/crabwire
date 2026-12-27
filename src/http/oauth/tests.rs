@@ -369,3 +369,26 @@ async fn grant_links_and_consent_posts_need_the_owner() {
     assert_eq!(site.post(path, &[("decision", "once")]).await.status, 401);
     assert_eq!(site.post("/authorize", &[("decision", "approve")]).await.error(), "signed_out");
 }
+
+#[tokio::test]
+async fn a_renamed_app_keeps_its_name() {
+    let site = Site::new(json!({}));
+    let token = site.exchange(&site.code(BASE), &[]).await.json();
+    let access = token["access_token"].as_str().unwrap().to_string();
+    let agent = |token: &str| access::authenticate(&site.app, token).unwrap().unwrap().agent;
+    assert_eq!(agent(&access), "demo");
+    let owner = access::owner_session("t");
+    let args = json!({"old": "demo", "new": "grok-bot"});
+    crate::core::pairing::call(&site.app, &owner, "agent_rename", args).await.unwrap();
+    assert_eq!(agent(&access), "grok-bot", "it stays signed in");
+    let fresh = site.refresh(token["refresh_token"].as_str().unwrap(), &[]).await.json();
+    assert_eq!(agent(fresh["access_token"].as_str().unwrap()), "grok-bot");
+    for (id, redirect, want) in [
+        ("demo", "https://a.example/cb", "grok-bot"),
+        ("demo", "https://claude.ai/cb", "grok-bot"),
+        ("other", "https://a.example/cb", "demo"),
+    ] {
+        let name = crate::core::agents::name_for_client(&site.app, id, Some("Demo"), redirect).unwrap();
+        assert_eq!(name, want, "{id} {redirect}");
+    }
+}

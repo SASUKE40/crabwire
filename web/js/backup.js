@@ -3,6 +3,7 @@
 import { changed, get, post, send } from "./api.js";
 import { h } from "./dom.js";
 import { date, duration, t } from "./i18n.js";
+import { safeClaim } from "./links.js";
 import { any, bool, maybe, shape, str } from "./shape.js";
 import { button, confirm, facts, field, form, input, lamp, loaded, save, section, time, toast, toggle } from "./ui.js";
 
@@ -18,14 +19,6 @@ function hint(error) {
   if (/credential|auth|denied|permission|key/i.test(error)) return "backup.error.credential";
   if (/branch|reject|fast-forward|diverg|history|commit/i.test(error)) return "backup.error.changed";
   return "backup.error.connection";
-}
-
-/** Only pages of this kind may be opened for the credential. */
-function safeClaim(text) {
-  const url = URL.canParse(text ?? "") ? new URL(text) : null;
-  const local = url && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  const secure = url && (url.protocol === "https:" || (url.protocol === "http:" && local));
-  return secure && /^\/(routines\/)?claim\//.test(url.pathname) ? url.href : null;
 }
 
 const counts = (done) => ["created", "updated", "unchanged", "conflict", "skipped"]

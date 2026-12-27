@@ -2,8 +2,12 @@
 
 import { h } from "./dom.js";
 import { has, rich, t } from "./i18n.js";
+import { titled } from "./names.js";
 
 const OUTCOMES = { refused: "refused", error: "failed", failed: "failed", duplicate: "duplicate", dropped: "dropped", queued: "queued" };
+
+/** Actions whose target is an agent, by its bare name. */
+const ABOUT_AGENTS = /^(agent_|connect_|routine_|register$|send$|delegate$|fire$|reply$|listen_note$)/;
 
 const words = (code) => code.replaceAll("_", " ");
 const strong = (text) => h("b", {}, text);
@@ -11,7 +15,9 @@ const strong = (text) => h("b", {}, text);
 /** What the row is about. Structured metadata wins; older rows have only their texts. */
 function subject(row) {
   const m = row.metadata ?? {};
-  return m.target_label ?? m.target_name ?? m.agent ?? (row.target || row.destination || "");
+  const said = m.target_label ?? m.target_name ?? m.agent ?? (row.target || row.destination || "");
+  const agent = /^agent:(.+)$/.exec(said)?.[1];
+  return agent || ABOUT_AGENTS.test(row.action) ? titled(agent ?? said) : said;
 }
 
 /** One row as a sentence. An unknown action is its name, target and outcome. */

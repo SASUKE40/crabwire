@@ -169,6 +169,9 @@ pub(super) fn insert(c: &Connection, mut v: Conversation) -> Result<Conversation
     }
     v.root.get_or_insert_with(|| v.handle.clone());
     write(c, &v)?;
+    // The thread moves up with every message in it.
+    c.prepare_cached("UPDATE conversations SET updated_at=max(updated_at, ?2) WHERE handle=?1")?
+        .execute(params![v.root, v.updated_at])?;
     Ok(v)
 }
 

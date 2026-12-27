@@ -37,6 +37,7 @@ pub fn routes() -> Router<SharedApp> {
         .route("/api/routines/{name}/remove", post(remove_routine))
         .route("/api/routines/{name}/primary", post(make_primary))
         .route("/api/grok-routines/{name}/remove", post(remove_grok))
+        .route("/api/grok-routines/{name}/webhook", post(grok_webhook))
 }
 
 // ---- Rows ----
@@ -397,6 +398,12 @@ async fn make_primary(State(app): App, owner: Owner, Path(name): Path<String>, p
 
 async fn remove_grok(State(app): App, owner: Owner, Path(name): Path<String>, params: Params) -> Answer {
     routine_done(grok_routine::console_remove(&app, &owner.caller(), &name, params.text("block")))
+}
+
+async fn grok_webhook(State(app): App, owner: Owner, Path(name): Path<String>, params: Params) -> Answer {
+    let mut made = grok_routine::console_webhook(&app, &owner.caller(), &name, params.text("block"))?;
+    made["link"] = json!(local_url(&app, made["link"].as_str()));
+    Ok(Json(made))
 }
 
 fn routine_done(done: Result<Value>) -> Answer {

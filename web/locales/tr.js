@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Henüz ajan yok", "agents.connect": "Bağla", "agents.connected": "Bağlı", "agents.unknown": "Böyle bir ajan yok",
   "kind.client": "İstemci", "kind.key": "İstemci", "kind.mailbox": "Posta kutusu", "kind.routine": "Rutin", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Bekliyor",
-  block: "Blok", routine: "Rutin", "routine.primary": "Ana rutin yap", "agent.test": "Durum", address: "Adres",
+  block: "Blok", routine: "Rutin", "routine.primary": "Ana rutin yap", "routine.webhook": "Webhook ekle", "agent.test": "Durum", address: "Adres",
   "setup.agent": "Ajanla", "setup.first": "Uygulamalar", "setup.third": "Ajanlar", "setup.any": "Herhangi bir ajan", "setup.sources": "Sohbetler ve olaylar", "setup.coding": "Elle",
   keys: "Anahtarlar", "key.change": "Erişimi değiştir", "key.make": "Kod oluştur", "key.new": "Yeni erişim", "key.once": "Yalnızca bir kez gösterilir. Ajana verin.",
   "key.delivered": "Ajan için {name} adıyla saklandı.", "key.revoke.old": "Eski anahtarı iptal et", "key.keep": "İkisini de tut",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Bağlam", "item.conversation": "Konuşma", "item.count_one": "{count} olay", "item.count_other": "{count} olay",
   "item.trust": "güven: {level}", "item.thread": "konu {id}", "item.message.id": "mesaj {id}", "item.answers": "bunu yanıtlıyor",
   "side.owner": "Sahip", "side.agent": "Ajan", "side.external": "Dışarıdan", "side.system": "crabwire",
+  "write.new": "Yeni mesaj", "write.to": "Alıcı: {name}", "write.sent": "Gönderildi", "error.send_refused": "Gönderilmedi.",
   "write.waits": "{who} şuraya yazmak istiyor:", "pause.why": "{count} tur sonra duraklatıldı", "pause.resume": "Devam ettir", "pause.resumed": "Devam ediyor",
   "notice.approved": "Onaylandı ve gönderildi", "notice.rejected": "Reddedildi", "notice.send-failed": "Onaylandı ama Slack kabul etmedi",
   "notice.decide-refused": "Zaten karar verilmiş veya süresi dolmuş", "notice.avatar-saved": "Resim kaydedildi", "notice.avatar-refused": "Resim kabul edilmedi",

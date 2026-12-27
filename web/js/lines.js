@@ -3,6 +3,7 @@
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
+import { titled } from "./names.js";
 import { avatar, lamp } from "./ui.js";
 
 const jack = () => h("svg", { class: "socket", viewBox: "-22 -22 48 50", "aria-hidden": "true" },
@@ -23,6 +24,6 @@ const cord = (on) => h("svg", { class: on ? "wire on" : "wire", viewBox: "0 0 80
 export const lines = (agents) => h("ul", { class: "strand" }, agents.map((agent, i) => {
   const on = agent.state === "on";
   return h("li", { key: agent.id, class: `k${i % 6} n${Math.min(i, 7)}` }, h("a", { href: `/agents/${encodeURIComponent(agent.id)}` },
-    lamp(agent.state), jack(), cord(on), avatar(agent.name, agent.picture, "agent", agent.app), h("b", {}, agent.name)));
+    lamp(agent.state), jack(), cord(on), avatar(agent.name, agent.picture, "agent", agent.app), h("b", {}, titled(agent.name))));
 }), h("li", { key: "free", class: "free" }, h("a", { href: "/agents?view=setup" },
   lamp("off", ""), jack(), h("span", { class: "avatar" }, icon("plus")), h("b", {}, t("agents.connect")))));

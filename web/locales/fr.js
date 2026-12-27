@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Aucun agent pour l’instant", "agents.connect": "Connecter", "agents.connected": "Connecté", "agents.unknown": "Agent introuvable",
   "kind.client": "Client", "kind.key": "Client", "kind.mailbox": "Boîte aux lettres", "kind.routine": "Routine", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "En attente",
-  block: "Module", routine: "Routine", "routine.primary": "Définir comme principale", "agent.test": "Statut", address: "Adresse",
+  block: "Module", routine: "Routine", "routine.primary": "Définir comme principale", "routine.webhook": "Ajouter le webhook", "agent.test": "Statut", address: "Adresse",
   "setup.agent": "Avec un agent", "setup.first": "Applis", "setup.third": "Agents", "setup.any": "Tout agent", "setup.sources": "Discussions et événements", "setup.coding": "À la main",
   keys: "Clés", "key.change": "Modifier l’accès", "key.make": "Créer un code", "key.new": "Nouvel accès", "key.once": "Affiché une seule fois. Donnez-le à l’agent.",
   "key.delivered": "Enregistré pour l’agent sous le nom {name}.", "key.revoke.old": "Révoquer l’ancienne clé", "key.keep": "Garder les deux",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Contexte", "item.conversation": "Conversation", "item.count_one": "{count} événement", "item.count_many": "{count} événements", "item.count_other": "{count} événements",
   "item.trust": "confiance : {level}", "item.thread": "fil {id}", "item.message.id": "message {id}", "item.answers": "en réponse à ceci",
   "side.owner": "Propriétaire", "side.agent": "Agent", "side.external": "Externe", "side.system": "crabwire",
+  "write.new": "Nouveau message", "write.to": "Écrire à {name}", "write.sent": "Envoyé", "error.send_refused": "Non envoyé.",
   "write.waits": "{who} veut publier dans", "pause.why": "En pause après {count} tours", "pause.resume": "Reprendre", "pause.resumed": "C’est reparti",
   "notice.approved": "Approuvé et envoyé", "notice.rejected": "Refusé", "notice.send-failed": "Approuvé, mais Slack l’a refusé",
   "notice.decide-refused": "Déjà décidé, ou expiré", "notice.avatar-saved": "Image enregistrée", "notice.avatar-refused": "L’image a été refusée",

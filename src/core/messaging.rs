@@ -13,6 +13,7 @@ mod relay;
 mod sending;
 mod stuck;
 mod subject;
+mod thread;
 mod trace;
 mod turns;
 
@@ -21,6 +22,7 @@ pub use presence::State;
 pub(crate) use presence::{Channel, Reading};
 pub use sending::{block_for, target_allowed};
 pub use stuck::stuck_handles;
+pub use thread::{partners, write};
 pub use turns::{count_turn, pauses, resume, turn_cap};
 
 /// Tables of this module; idempotent.

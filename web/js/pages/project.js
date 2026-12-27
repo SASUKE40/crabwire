@@ -3,8 +3,9 @@
 import { get, path } from "../api.js";
 import { board } from "../board.js";
 import { h } from "../dom.js";
-import { said, t } from "../i18n.js";
-import { agentHref, conversationHref } from "../links.js";
+import { t } from "../i18n.js";
+import { titled } from "../names.js";
+import { agentHref, conversationHref, detailOfEnd, nameOfEnd } from "../links.js";
 import { modeTable } from "../modes.js";
 import { sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
@@ -20,12 +21,12 @@ const PROJECT = shape({
   memory: list(shape({ id: any, key: maybe(str), title: maybe(str), updated_at: maybe(str), by: any })),
 });
 
-const name = (by) => (by && typeof by === "object" ? by.label ?? by.name : by);
+const name = (by) => titled(by && typeof by === "object" ? by.label ?? by.name : by);
 
 const rows = (items, row) => h("ul", { class: "rows" }, items.map(row));
 
 const member = (agent) => h("li", { key: agent.id }, h("a", { href: agentHref(agent.id) },
-  avatar(said(agent, "label"), agent.avatar_url, "agent", agent.kind), h("b", {}, said(agent, "label")), agent.detail && h("small", {}, said(agent, "detail")), agent.state && lamp(agent.state)));
+  avatar(nameOfEnd(agent), agent.avatar_url, "agent", agent.kind), h("b", {}, nameOfEnd(agent)), detailOfEnd(agent) && h("small", {}, detailOfEnd(agent)), agent.state && lamp(agent.state)));
 
 function details(slug, d) {
   const scope = encodeURIComponent(`project:${slug}`);
@@ -35,7 +36,7 @@ function details(slug, d) {
     d.routes.length > 0 && board(d.routes),
     section(t("conversations"), d.conversations.length > 0 && rows(d.conversations, (c) =>
       h("li", { key: c.handle }, h("a", { href: conversationHref(c.handle) }, h("b", {}, c.title),
-        h("small", {}, c.endpoint?.label), time(c.at))))),
+        h("small", {}, c.endpoint && nameOfEnd(c.endpoint)), time(c.at))))),
     section(t("nav.memory"), d.memory.length > 0 && rows(d.memory, (m) =>
       h("li", { key: m.id }, h("a", { href: `/memory?scope=${scope}&id=${encodeURIComponent(m.id)}` }, h("b", {}, m.title || m.key),
         h("small", {}, name(m.by)), time(m.updated_at))))),

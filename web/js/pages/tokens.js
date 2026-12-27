@@ -3,6 +3,7 @@
 import { getSession, path, post } from "../api.js";
 import { h } from "../dom.js";
 import { t } from "../i18n.js";
+import { titled } from "../names.js";
 import { any, list, maybe, shape, str } from "../shape.js";
 import { button, confirm, empty, field, heading, input, loaded, registrant, run, save, section, table, time } from "../ui.js";
 
@@ -21,25 +22,25 @@ export async function revokeKey(id, label) {
 
 
 async function removeScope(row, scope) {
-  if (!(await confirm(t("tokens.scope.ask", { name: row.label, scope }), t("remove")))) return;
+  if (!(await confirm(t("tokens.scope.ask", { name: titled(row.label), scope }), t("remove")))) return;
   await save(post(path`/api/pairing/keys/${row.revoke_id}/memory/remove`, { scope }), t("removed"), "/api/tokens");
 }
 
-const who = (name, row) => (name === "you" ? t("you") : name) ?? registrant(row.registrant);
-const label = (row) => [h("b", {}, row.label ?? row.name), row.label && h("small", {}, row.name)];
+const who = (name, row) => (name === "you" ? t("you") : titled(name)) ?? registrant(row.registrant);
+const label = (row) => [h("b", {}, titled(row.label ?? row.name)), row.label && h("small", {}, row.name)];
 
 const waiting = (rows) => table([t("name"), t("tokens.for"), t("tokens.asked"), t("tokens.expires")], rows.map((row) => ({
-  key: row.id, cells: [label(row), row.used_by.join(", "), [who(row.asked_by, row), " ", time(row.requested_at)], time(row.expires_at)],
+  key: row.id, cells: [label(row), row.used_by.map(titled).join(", "), [who(row.asked_by, row), " ", time(row.requested_at)], time(row.expires_at)],
 })));
 
 const stored = (rows) => table([t("name"), t("tokens.for"), t("tokens.added"), t("tokens.scopes"), ""], rows.map((row) => ({
   key: `${row.id}\n${row.routine_block ?? ""}`, cells: [
-    label(row), row.used_by.join(", "), [who(row.added_by, row), " ", time(row.added_at)],
+    label(row), row.used_by.map(titled).join(", "), [who(row.added_by, row), " ", time(row.added_at)],
     row.revoke_id && (row.memory_scopes ?? []).map((scope) =>
       h("span", { class: "chip", key: scope }, scope, h("button", {
         type: "button", "aria-label": `${t("remove")}: ${scope}`, onclick: (event) => run(event.currentTarget, () => removeScope(row, scope)),
       }, "×"))),
-    row.revoke_id ? button(t("tokens.revoke"), () => revokeKey(row.revoke_id, row.label ?? row.name), { kind: "danger small" })
+    row.revoke_id ? button(t("tokens.revoke"), () => revokeKey(row.revoke_id, titled(row.label ?? row.name)), { kind: "danger small" })
       : row.routine_block && button(t("remove"), () => removeRoutine({ name: row.label, block: row.routine_block }), { kind: "danger small" }),
   ],
 })));

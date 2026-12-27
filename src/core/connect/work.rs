@@ -1,7 +1,10 @@
 //! Webhooks, GitHub, and routines in Claude and Grok.
 
 use super::*;
-use crate::core::{guide, projects};
+use crate::{
+    blocks::grok_routine,
+    core::{guide, pairing, projects},
+};
 
 pub fn claude_routine_steps(project: Option<&str>) -> Vec<String> {
     let project = project.unwrap_or("<project>");
@@ -26,7 +29,10 @@ fn grok_routine_steps(auth: Option<&str>) -> Vec<String> {
         "Give the routine the crabwire connector.",
         "Use routine_prompt as its complete prompt.",
         "Add a custom webhook as its trigger.",
-        &format!("Keep the webhook address and its {secret} at hand. Both go only into the private link."),
+        &format!(
+            "Pass the webhook address and its {secret} to connect as choose.webhook_url and choose.webhook_secret. What you \
+             cannot read, the owner enters on the private page."
+        ),
     ]
     .map(str::to_string)
     .to_vec()
@@ -245,11 +251,20 @@ impl Setup<'_> {
     }
 
     pub(super) fn grok_bot(&self) -> Result<Plan> {
+        let bot = pairing::name_grok_bot(self.app, self.who)?;
+        // Another agent, or the owner, can do this for a bot that is called `grok`.
+        let bot = if bot.starts_with("grok") { bot.as_str() } else { "grok" };
         let auth = self.one_of("auth", &["key", "signature"])?;
         let replace = self.one_of("replace", &["url", "secret"])?;
         let header = self.text("header")?;
-        if replace.is_some() && self.choose.keys().any(|k| !matches!(k.as_str(), "replace" | "name" | "project")) {
-            return Err(Error::invalid("With choose.replace, only name and project may be given."));
+        let (url, secret) = (self.text("webhook_url")?, self.text("webhook_secret")?);
+        let beside = |k: &str| match k {
+            "webhook_url" => replace.as_deref() == Some("url"),
+            "webhook_secret" => replace.as_deref() == Some("secret"),
+            _ => matches!(k, "replace" | "name" | "project"),
+        };
+        if replace.is_some() && self.choose.keys().any(|k| !beside(k)) {
+            return Err(Error::invalid("With choose.replace, only name, project and the new value may be given."));
         }
         if let Some(h) = &header
             && !header_allowed(h)
@@ -287,7 +302,7 @@ impl Setup<'_> {
         plan.more.insert(
             "routine_setup".into(),
             json!({
-                "routine_prompt": guide::routine_prompt("grok", self.project.as_deref()),
+                "routine_prompt": guide::routine_prompt(bot, self.project.as_deref()),
                 "rule": guide::ROUTINE_RULE,
                 "steps": grok_routine_steps(auth.as_deref()),
             }),
@@ -314,6 +329,28 @@ impl Setup<'_> {
         if let Some(primary) = self.flag("primary")? {
             row["primary"] = json!(primary);
         }
+        let part = env_part(&format!("{block_name}_{name}"));
+        let named =
+            |key: &str, default: String| saved.as_ref().and_then(|s| s[key].as_str()).map_or(default, str::to_string);
+        let url_env = named("url_env", format!("{part}_URL"));
+        let secret_env = named("secret_env", format!("{part}_SECRET"));
+        let given = [(&url_env, &url, "url"), (&secret_env, &secret, "secret")];
+        let given = given.into_iter().filter_map(|(env, value, what)| Some((env.as_str(), value.as_deref()?, what)));
+        let given: Vec<_> = given.collect();
+        for (env, value, what) in &given {
+            let known = claims::secret(self.app, env);
+            if known.is_some_and(|k| k.trim() != *value) && replace.as_deref() != Some(what) {
+                return Err(Error::conflict(format!(
+                    "The routine {name} has another {what} already. Pass choose.replace=\"{what}\" with the new one."
+                )));
+            }
+        }
+        if !given.is_empty() {
+            grok_routine::set_webhook(self.app, self.who, block_name, &name, &given)?;
+        }
+        if bot != "grok" {
+            grok_routine::belongs_to(self.app, block_name, &name, bot)?;
+        }
         let differs = |(k, v): (&String, &Value)| saved.as_ref().is_none_or(|s| s.get(k) != Some(v));
         if replace.is_none() && row.as_object().is_some_and(|m| m.iter().any(differs)) {
             let settings = json!({"routines": {&name: row}});
@@ -327,20 +364,21 @@ impl Setup<'_> {
         }
         plan.done(format!("The routine {name} is saved."));
 
-        let part = env_part(&format!("{block_name}_{name}"));
-        let named =
-            |key: &str, default: String| saved.as_ref().and_then(|s| s[key].as_str()).map_or(default, str::to_string);
-        let url_env = named("url_env", format!("{part}_URL"));
-        let secret_env = named("secret_env", format!("{part}_SECRET"));
         let status = block.map(|b| b.health(self.app, true)).unwrap_or_default();
         let state = status["routines"].as_array().into_iter().flatten().find(|r| r["name"] == name.as_str());
         let state = state.and_then(|r| r["status"].as_str()).unwrap_or_default();
         let wrong = |what: &str| state.starts_with(&format!("invalid webhook {what}"));
         let mut fields = vec![];
-        if claims::secret(self.app, &url_env).is_none() || wrong("URL") || replace.as_deref() == Some("url") {
+        if claims::secret(self.app, &url_env).is_none()
+            || wrong("URL")
+            || (replace.as_deref() == Some("url") && url.is_none())
+        {
             fields.push((url_env.as_str(), "Webhook URL", Kind::Url));
         }
-        if claims::secret(self.app, &secret_env).is_none() || wrong("secret") || replace.as_deref() == Some("secret") {
+        if claims::secret(self.app, &secret_env).is_none()
+            || wrong("secret")
+            || (replace.as_deref() == Some("secret") && secret.is_none())
+        {
             fields.push((secret_env.as_str(), if auth == "key" { "Key" } else { "Signing secret" }, Kind::Token));
         }
         if fields.is_empty() {
@@ -354,7 +392,16 @@ impl Setup<'_> {
         } else {
             let link = self.claim(block_name, &format!("Webhook of {name}"), &fields, json!({"routine": name}))?;
             let what = fields.iter().map(|f| f.1.to_lowercase()).collect::<Vec<_>>().join(" and the ");
-            plan.next(Step::person(format!("Open this private link and enter the {what} of the routine.")).link(link));
+            plan.next(
+                Step::you(format!(
+                    "If you can read the {what} of the routine yourself, call connect again with it. The owner has nothing to do then."
+                ))
+                .again(self, json!({"name": name, "webhook_url": "<address>", "webhook_secret": "<key or signing secret>"}))
+                .optional(),
+            );
+            plan.next(
+                Step::person(format!("Else open this private link and enter the {what} of the routine.")).link(link),
+            );
         }
         Ok(plan)
     }

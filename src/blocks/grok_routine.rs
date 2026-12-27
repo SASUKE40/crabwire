@@ -17,14 +17,20 @@ use crate::{
     util,
 };
 use reqwest::{Client, Url, header};
+use rusqlite::Transaction;
 use serde_json::{Map, Value, json};
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 #[cfg(test)]
 mod tests;
 
-/// Tables of this module; idempotent. Its routines live in the block's settings.
-pub const SCHEMA: &str = "";
+/// Tables of this module; idempotent. Its routines live in the block's settings. The table has the routines that belong
+/// to an agent of another name than `grok`: a Grok Bot signs in under a name of its own.
+pub const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS grok_routine_agents (
+    block TEXT NOT NULL, routine TEXT NOT NULL, agent TEXT NOT NULL, PRIMARY KEY (block, routine)
+) WITHOUT ROWID;
+";
 
 const KIND_NAME: &str = "grok-routine";
 const AGENT: &str = "grok";
@@ -80,6 +86,8 @@ impl Auth {
 #[derive(Debug, Clone)]
 struct Entry {
     name: String,
+    /// Whose mailbox it wakes for.
+    agent: String,
     project: Option<String>,
     auth: Auth,
     header: Option<String>,
@@ -94,9 +102,74 @@ struct Entry {
 fn configured(cfg: &BlockCfg) -> Result<Vec<Entry>> {
     let rows = routines::rows(cfg)?.into_iter().map(|(name, path, row)| read_entry(cfg, name, &path, &row));
     let mut out = rows.collect::<Result<Vec<_>>>()?;
-    let primary = routines::settle_primary(out.iter().map(|e| (AGENT, e.project.as_deref(), e.marked)));
-    out.iter_mut().zip(primary).for_each(|(e, primary)| e.primary = primary);
+    settle(&mut out);
     Ok(out)
+}
+
+fn settle(entries: &mut [Entry]) {
+    let marks = entries.iter().map(|e| (e.agent.as_str(), e.project.as_deref(), e.marked));
+    let primary = routines::settle_primary(marks);
+    entries.iter_mut().zip(primary).for_each(|(e, primary)| e.primary = primary);
+}
+
+/// The configured routines, each with the agent it belongs to.
+fn entries(app: &SharedApp, cfg: &BlockCfg) -> Result<Vec<Entry>> {
+    let mut out = configured(cfg)?;
+    let sql = "SELECT routine, agent FROM grok_routine_agents WHERE block=?1";
+    let agents: HashMap<String, String> = app.store.with(|c| {
+        let mut q = c.prepare(sql)?;
+        let rows = q.query_map([&cfg.name], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    })?;
+    for e in &mut out {
+        if let Some(agent) = agents.get(&e.name) {
+            e.agent.clone_from(agent);
+        }
+    }
+    settle(&mut out);
+    Ok(out)
+}
+
+/// Saves the address or the secret that the agent which sets up the routine gives: `(variable, value, "url" | "secret")`.
+/// Nothing is saved when one of them cannot be used.
+pub fn set_webhook(
+    app: &SharedApp,
+    who: &Caller,
+    block: &str,
+    routine: &str,
+    values: &[(&str, &str, &str)],
+) -> Result<()> {
+    access::require_owner(who)?;
+    for (_, value, what) in values {
+        if *what == "url" {
+            check_url(value)?;
+        } else if !secret_ok(value) {
+            return Err(Error::invalid("The secret must be one line without control characters."));
+        }
+    }
+    let address = routines::address(block, routine);
+    for (env, value, what) in values {
+        claims::store_secret(app, env, value)?;
+        audit::record(app, audit::Entry::by(who, block, "token_claim").target(&address).outcome("ok", *what));
+    }
+    notices::clear(app, &routines::rejected_key(&address));
+    routines::changed(app);
+    Ok(())
+}
+
+/// Ties a routine to the agent that sets it up, unless it has one already.
+pub fn belongs_to(app: &SharedApp, block: &str, routine: &str, agent: &str) -> Result<()> {
+    let sql = "INSERT OR IGNORE INTO grok_routine_agents (block, routine, agent) VALUES (?1,?2,?3)";
+    if app.store.with(|c| Ok(c.execute(sql, [block, routine, agent])?))? > 0 {
+        routines::changed(app);
+    }
+    Ok(())
+}
+
+/// The routines of a removed agent are left to `grok` again.
+pub fn remove_agent(tx: &Transaction, agent: &str) -> Result<()> {
+    tx.execute("DELETE FROM grok_routine_agents WHERE agent=?1", [agent])?;
+    Ok(())
 }
 
 fn read_entry(cfg: &BlockCfg, name: String, path: &str, row: &Value) -> Result<Entry> {
@@ -127,6 +200,7 @@ fn read_entry(cfg: &BlockCfg, name: String, path: &str, row: &Value) -> Result<E
         secret_env: routines::env_name(row, "secret_env", path)?.unwrap_or_else(|| format!("{part}_SECRET")),
         marked,
         primary: marked,
+        agent: AGENT.into(),
         name,
     })
 }
@@ -270,7 +344,7 @@ fn proof(e: &Entry, secret: &str, body: &str, now: i64) -> (String, String) {
 }
 
 async fn fire(app: &SharedApp, cfg: &BlockCfg, wake: &Wake) -> Fired {
-    let entry = configured(cfg).unwrap_or_default().into_iter().find(|e| e.name == wake.routine.name);
+    let entry = entries(app, cfg).unwrap_or_default().into_iter().find(|e| e.name == wake.routine.name);
     let Some(entry) = entry else { return routines::unavailable() };
     let Ok(ready) = ready(app, &entry) else { return routines::unavailable() };
     let body = body(wake).to_string();
@@ -295,7 +369,7 @@ fn report_rejected(app: &SharedApp, cfg: &BlockCfg, e: &Entry, is_url: bool) {
     let address = routines::address(&cfg.name, &e.name);
     let entry = audit::Entry {
         origin: cfg.name.clone(),
-        source: AGENT.into(),
+        source: e.agent.clone(),
         destination: cfg.name.clone(),
         action: "credential_rejected".into(),
         target: address.clone(),
@@ -368,7 +442,7 @@ fn listed(cfg: &BlockCfg, e: &Entry) -> Listed {
     let routine = Routine {
         block: cfg.name.clone(),
         name: e.name.clone(),
-        agent: AGENT.into(),
+        agent: e.agent.clone(),
         project: e.project.clone(),
         primary: e.marked,
     };
@@ -383,8 +457,8 @@ fn target_rows(cfg: &BlockCfg, entries: &[Entry]) -> Vec<Target> {
 
 #[async_trait::async_trait]
 impl Waker for GrokRoutine {
-    fn routines(&self, _app: &SharedApp) -> Result<Vec<Routine>> {
-        Ok(configured(&self.cfg)?.iter().map(|e| listed(&self.cfg, e).routine).collect())
+    fn routines(&self, app: &SharedApp) -> Result<Vec<Routine>> {
+        Ok(entries(app, &self.cfg)?.iter().map(|e| listed(&self.cfg, e).routine).collect())
     }
     async fn fire(&self, app: &SharedApp, wake: &Wake) -> Fired {
         fire(app, &self.cfg, wake).await
@@ -422,7 +496,7 @@ impl Block for GrokRoutine {
     }
 
     fn health(&self, app: &SharedApp, owner: bool) -> Value {
-        let entries = configured(&self.cfg).unwrap_or_default();
+        let entries = entries(app, &self.cfg).unwrap_or_default();
         let next_step = entries.is_empty().then_some(
             "Add a routine with connect(what=\"grok-bot\"). It explains how to make the webhook in Grok and gives a page \
              for its address and secret.",
@@ -440,12 +514,12 @@ impl Block for GrokRoutine {
         json!({"online": true, "configured": true, "next_step": next_step, "problems": problems, "routines": rows})
     }
 
-    async fn targets(&self, _app: &SharedApp) -> Result<Vec<Target>> {
-        Ok(target_rows(&self.cfg, &configured(&self.cfg)?))
+    async fn targets(&self, app: &SharedApp) -> Result<Vec<Target>> {
+        Ok(target_rows(&self.cfg, &entries(app, &self.cfg)?))
     }
 
     async fn send(&self, app: &SharedApp, who: &Caller, out: Outgoing) -> Result<Value> {
-        let entries = configured(&self.cfg)?;
+        let entries = entries(app, &self.cfg)?;
         let all: Vec<_> = entries.iter().map(|e| (listed(&self.cfg, e).routine, e.primary)).collect();
         let routine = routines::choose(&all, AGENT, &out)?
             .ok_or_else(|| Error::invalid("There is no Grok routine for this project."))?;
@@ -466,10 +540,10 @@ impl Block for GrokRoutine {
 pub fn console_rows(app: &SharedApp) -> Result<Vec<Value>> {
     let mut out = vec![];
     for cfg in routines::of_kind(app, KIND_NAME) {
-        let entries = configured(&cfg)?;
+        let entries = entries(app, &cfg)?;
         for (e, target) in entries.iter().zip(target_rows(&cfg, &entries)) {
             let mut row = json!({
-                "block": cfg.name, "name": e.name, "agent": AGENT, "project": e.project,
+                "block": cfg.name, "name": e.name, "agent": e.agent, "project": e.project,
                 "kind": if e.project.is_some() { "project" } else { "general" }, "routine_id": null,
                 "claude_project": null, "source": if is_stored(app, &cfg, &e.name)? { "stored" } else { "config" },
                 "primary": e.primary, "created_by": null, "created_at": null, "registrant": null,
@@ -508,10 +582,42 @@ pub fn console_remove(app: &SharedApp, who: &Caller, name: &str, block: Option<&
             }
         }
     }
+    let sql = "DELETE FROM grok_routine_agents WHERE block=?1 AND routine=?2";
+    app.store.with(|c| Ok(c.execute(sql, [&cfg.name, name])?))?;
     let address = routines::address(&cfg.name, name);
     routines::forget_status(app, &address)?;
     notices::clear(app, &routines::rejected_key(&address));
     audit::record(app, audit::Entry::by(who, &cfg.name, "routine_remove").target(address));
     routines::changed(app);
     Ok(json!({"name": name, "removed": true}))
+}
+
+/// A private page for what the webhook of a routine lacks: `{link}`. The codes are those of [`console_remove`], and
+/// `webhook_complete` when nothing is missing.
+pub fn console_webhook(app: &SharedApp, who: &Caller, name: &str, block: Option<&str>) -> Result<Value> {
+    access::require_owner(who)?;
+    let find = |cfg: &BlockCfg| Ok(configured(cfg)?.into_iter().find(|e| e.name == name));
+    let cfg = routines::owner_of(app, KIND_NAME, block, |cfg| find(cfg).map(|e| e.is_some()))?;
+    let e = find(&cfg)?.ok_or_else(|| Error::not_found("There is no such routine."))?;
+    let fields = lacking(app, &e);
+    if fields.is_empty() {
+        return Err(Error::new(409, "webhook_complete", "The webhook has its address and its secret."));
+    }
+    let then = claims::Then { owner: cfg.name.clone(), data: json!({"routine": e.name}) };
+    let (link, _) = claims::create_link(app, &format!("Webhook of {}", e.name), fields, then)?;
+    Ok(json!({"link": link}))
+}
+
+/// The values that are missing or cannot be used.
+fn lacking(app: &SharedApp, e: &Entry) -> Vec<claims::Field> {
+    let field = |env: &str, label: &str, kind| claims::Field { name: env.into(), label: label.into(), kind };
+    let mut out = vec![];
+    if claims::secret(app, &e.url_env).is_none_or(|url| check_url(url.trim()).is_err()) {
+        out.push(field(&e.url_env, "Webhook URL", claims::Kind::Url));
+    }
+    if claims::secret(app, &e.secret_env).is_none_or(|secret| !secret_ok(secret.trim())) {
+        let label = if e.auth == Auth::Key { "Key" } else { "Signing secret" };
+        out.push(field(&e.secret_env, label, claims::Kind::Token));
+    }
+    out
 }

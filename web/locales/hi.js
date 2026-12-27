@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "अभी कोई एजेंट नहीं", "agents.connect": "कनेक्ट करें", "agents.connected": "कनेक्टेड", "agents.unknown": "ऐसा कोई एजेंट नहीं है",
   "kind.client": "क्लाइंट", "kind.key": "क्लाइंट", "kind.mailbox": "मेलबॉक्स", "kind.routine": "रूटीन", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "इंतज़ार में",
-  block: "मॉड्यूल", routine: "रूटीन", "routine.primary": "मुख्य बनाएं", "agent.test": "स्थिति", address: "पता",
+  block: "मॉड्यूल", routine: "रूटीन", "routine.primary": "मुख्य बनाएं", "routine.webhook": "वेबहुक जोड़ें", "agent.test": "स्थिति", address: "पता",
   "setup.agent": "एजेंट से", "setup.first": "ऐप्लिकेशन", "setup.third": "एजेंट", "setup.any": "कोई भी एजेंट", "setup.sources": "चैट और इवेंट", "setup.coding": "खुद करें",
   keys: "कुंजियां", "key.change": "एक्सेस बदलें", "key.make": "कोड बनाएं", "key.new": "नया एक्सेस", "key.once": "यह एक ही बार दिखेगा। इसे एजेंट को दें।",
   "key.delivered": "एजेंट के लिए {name} नाम से सेव किया गया।", "key.revoke.old": "पुरानी कुंजी का एक्सेस हटाएं", "key.keep": "दोनों रखें",
@@ -78,6 +78,7 @@ export default {
   "item.context": "संदर्भ", "item.conversation": "बातचीत", "item.count_one": "{count} इवेंट", "item.count_other": "{count} इवेंट",
   "item.trust": "भरोसा: {level}", "item.thread": "थ्रेड {id}", "item.message.id": "मैसेज {id}", "item.answers": "इसका जवाब",
   "side.owner": "मालिक", "side.agent": "एजेंट", "side.external": "बाहरी", "side.system": "crabwire",
+  "write.new": "नया संदेश", "write.to": "{name} को लिखें", "write.sent": "भेज दिया", "error.send_refused": "नहीं भेजा गया।",
   "write.waits": "{who} को यहां पोस्ट करना है:", "pause.why": "{count} टर्न के बाद रोकी गई", "pause.resume": "जारी रखें", "pause.resumed": "फिर से जारी",
   "notice.approved": "मंज़ूरी देकर भेज दिया गया", "notice.rejected": "नामंज़ूर किया गया", "notice.send-failed": "मंज़ूरी मिली, लेकिन Slack ने इसे नहीं लिया",
   "notice.decide-refused": "फ़ैसला पहले ही हो चुका है या समय खत्म हो गया", "notice.avatar-saved": "फ़ोटो सेव हो गई", "notice.avatar-refused": "फ़ोटो स्वीकार नहीं हुई",

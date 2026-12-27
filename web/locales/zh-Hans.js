@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "还没有智能体", "agents.connect": "连接", "agents.connected": "已连接", "agents.unknown": "没有这个智能体",
   "kind.client": "客户端", "kind.key": "客户端", "kind.mailbox": "信箱", "kind.routine": "例行任务", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "待配对",
-  block: "模块", routine: "例行任务", "routine.primary": "设为主要", "agent.test": "状态", address: "地址",
+  block: "模块", routine: "例行任务", "routine.primary": "设为主要", "routine.webhook": "添加 Webhook", "agent.test": "状态", address: "地址",
   "setup.agent": "通过智能体", "setup.first": "应用", "setup.third": "智能体", "setup.any": "任意智能体", "setup.sources": "聊天与事件", "setup.coding": "手动",
   keys: "密钥", "key.change": "更改权限", "key.make": "生成配对码", "key.new": "新权限", "key.once": "仅显示一次，请交给智能体。",
   "key.delivered": "已为智能体保存，名称为 {name}。", "key.revoke.old": "撤销旧密钥", "key.keep": "两个都保留",
@@ -78,6 +78,7 @@ export default {
   "item.context": "上下文", "item.conversation": "对话", "item.count_other": "{count} 个事件",
   "item.trust": "信任级别：{level}", "item.thread": "话题 {id}", "item.message.id": "消息 {id}", "item.answers": "所回复的消息",
   "side.owner": "所有者", "side.agent": "智能体", "side.external": "外部", "side.system": "crabwire",
+  "write.new": "新消息", "write.to": "写给 {name}", "write.sent": "已发送", "error.send_refused": "没有发送。",
   "write.waits": "{who} 想发布到", "pause.why": "已满 {count} 轮，暂停中", "pause.resume": "让它继续", "pause.resumed": "已继续",
   "notice.approved": "已批准并发送", "notice.rejected": "已拒绝", "notice.send-failed": "已批准，但 Slack 未接受",
   "notice.decide-refused": "已处理或已过期", "notice.avatar-saved": "头像已保存", "notice.avatar-refused": "头像未被接受",

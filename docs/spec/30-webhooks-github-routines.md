@@ -1003,7 +1003,11 @@ Authentication:
 
 ### F.3 Routing and status
 
-Selection is as in E.4 with agent `grok`; aliases are `grok-<project>` for a project's primary and `grok` for the general primary, unless a
+A routine belongs to the Grok Bot that set it up with `connect(what="grok-bot")`: messages for the routine go to its mailbox. A
+Grok Bot signs in exactly as Cursor does, so its name is `cursor` or `cursor-<hash>` at first; that call renames it to `grok-bot`, or
+`grok-bot-2` and so on. A routine that another agent, the owner or the config file set up belongs to `grok`.
+
+Selection is as in E.4 with the agent of the routine, below `grok`; aliases are `grok-<project>` for a project's primary and `grok` for the general primary, unless a
 routine has that name.
 
 Status rows: `name`, `project`, `auth`, `header`, `primary`, `source`, `url_env`, `secret_env`, `status`, `url_present`, `secret_present`.
@@ -1011,9 +1015,10 @@ Status rows: `name`, `project`, `auth`, `header`, `primary`, `source`, `url_env`
 `untested`, `tested` or a failure as in E.5, followed by ` (last success: <ISO time>)` once there was one. A new URL or secret resets it to
 `untested`.
 
-`connect(what="grok-bot", choose={name, project, auth, header, primary, replace})`: gives routine-creation steps and the prompt (as E.5 with
+`connect(what="grok-bot", choose={name, project, auth, header, primary, webhook_url, webhook_secret, replace})`: gives routine-creation steps and the prompt (as E.5 with
 `grok`), saves a routine when name, project and auth are known, links for the missing or rejected value, then a test `send`.
-`replace` is `url` or `secret` and allows only `name` and `project` beside it. Changing `auth` or `header` of an existing routine is refused.
+`webhook_url` and `webhook_secret` save the values at once, so that the bot can finish without the owner; another value than the saved one needs `replace`.
+`replace` is `url` or `secret` and allows only `name`, `project` and the new value beside it. Changing `auth` or `header` of an existing routine is refused.
 
 ---
 

@@ -200,17 +200,27 @@ The owner's own mailbox and conversations the owner archived are left out.
 | `destination_kind` | block type |
 | `source_block?`, `source_kind?`, `space?`, `channel?`, `channel_label?` | where a chat or GitHub message came from |
 | `for_owner?`, `resolved_by?` | set when a message was for the owner; `active`, `project` or `global` says how the receiving agent was chosen |
-| `unread` | boolean |
+| `unread` | boolean: some message of the thread was read neither by its agent nor by the owner; the owner's own messages do not count |
 
 **Sender:** `kind`, `name` and, when known, `label, agent, auth, origin, trust, workspace, channel, channel_name, user, user_name, thread_id, thread_ts, ts, message_id, author, title, dot, block, space, repo, topic, topic_name, root, message, avatar_url`. Copy scalars only.
 
 **Pending write:** `platform` (`slack`), `id, workspace, identity, action, key_id`, `channel?, thread_ts?, ts?, timestamp?, text?, name?`, `persona`, `sender`, `created_at`, `expires_at`.
 
+### `GET /inbox/count`
+
+`{"unread":2,"waiting":1}`: conversations that are unread, and pauses plus Slack writes that wait for the owner.
+
 ### `GET /conversations/{handle}`
 
 Params `cursor` (≥ 0, default 0: items after this one) and `limit` (1–200, default 100). A handle inside a thread resolves to its root. Unknown or hidden → 404 `conversation not found`. Reading does not change the read state.
 
-`{conversation, items:[…], cursor}`. Item: `cursor, handle, kind, at, text, status, final, in_reply_to, trust, project, target, target_kind, event_id, slack_kind, count, from`; absent fields are left out.
+`{conversation, items:[…], cursor, partners:[{agent, name}]}`. `partners` are the agents of the thread that can read what the owner writes, the one that spoke last first; empty for work of a block. Item: `cursor, handle, kind, at, text, status, final, in_reply_to, trust, project, target, target_kind, event_id, slack_kind, count, from`; absent fields are left out.
+
+### `POST /conversations/{handle}/messages`
+
+`{"text":"…","to":"claude"}` → the fields of `POST /send`. The owner writes to an agent of the thread (`to`, else the first partner). The message joins the thread, wakes the agent, and its answer comes back to the owner. It is a reply (`in_reply_to`) to what the agent last told the owner; otherwise the item has `follows` with a handle of the thread that the agent knows, so that no other agent takes it for an answer. It does not count towards the turn cap.
+
+Errors: 400 `invalid_request` for a blank text; 400 `send_refused` when the agent is not part of the thread; 404 `conversation not found`.
 
 ### `POST /send`
 
@@ -228,6 +238,7 @@ Params `cursor` (≥ 0, default 0: items after this one) and `limit` (1–200, d
 - `action` is only `read`. 1–50 handles, each 1–256 characters. Duplicates are merged.
 - With `cursor` (≥ 1): exactly one handle; marks read up to that item. `count` (≥ 0) needs `cursor` and applies to digest items.
 - Without `cursor`: marks up to the latest item of each handle.
+- The answers of a conversation are marked with it.
 - `updated` lists only the handles that changed. Unknown handles are skipped.
 - This marks items as read in the console only. The position of the agent that owns the mailbox does not move, so it still gets them. Only the owner's own mailbox moves for real.
 
@@ -318,6 +329,7 @@ With no public URL, snippets use the local URL or the placeholder `<public_url>/
 | `POST /routines/{name}/remove?block=` | `{name, removed:true}` | 400 `routine_not_removed`; 404 `routine_not_found` |
 | `POST /routines/{name}/primary?block=` | `{name, primary:true}` | 400 `routine_not_saved`; 404 `routine_not_found` |
 | `POST /grok-routines/{name}/remove?block=` | `{name, removed:true}` | the same codes |
+| `POST /grok-routines/{name}/webhook?block=` | `{link}`, a path: the private page for the address and secret that the webhook lacks | 404 `routine_not_found`; 409 `webhook_complete` |
 
 - `recall`: `always`, `proactive`, `lazy`. `save`: `proactive`, `on-request`, `off`. Both default to `proactive`. An omitted field keeps its value.
 - `burst_count` and `daily` are both required; each is null (no limit) or 1 to 2,147,483,647.

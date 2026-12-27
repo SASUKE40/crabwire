@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Belum ada agen", "agents.connect": "Hubungkan", "agents.connected": "Terhubung", "agents.unknown": "Agen tidak ditemukan",
   "kind.client": "Klien", "kind.key": "Klien", "kind.mailbox": "Kotak surat", "kind.routine": "Rutinitas", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Menunggu",
-  block: "Blok", routine: "Rutinitas", "routine.primary": "Jadikan utama", "agent.test": "Status", address: "Alamat",
+  block: "Blok", routine: "Rutinitas", "routine.primary": "Jadikan utama", "routine.webhook": "Tambahkan webhook", "agent.test": "Status", address: "Alamat",
   "setup.agent": "Lewat agen", "setup.first": "Aplikasi", "setup.third": "Agen", "setup.any": "Agen apa saja", "setup.sources": "Chat dan peristiwa", "setup.coding": "Manual",
   keys: "Kunci", "key.change": "Ubah akses", "key.make": "Buat kode", "key.new": "Akses baru", "key.once": "Hanya ditampilkan sekali. Berikan ke agen.",
   "key.delivered": "Disimpan untuk agen sebagai {name}.", "key.revoke.old": "Cabut kunci lama", "key.keep": "Simpan keduanya",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Konteks", "item.conversation": "Percakapan", "item.count_other": "{count} peristiwa",
   "item.trust": "kepercayaan: {level}", "item.thread": "utas {id}", "item.message.id": "pesan {id}", "item.answers": "menjawab ini",
   "side.owner": "Pemilik", "side.agent": "Agen", "side.external": "Luar", "side.system": "crabwire",
+  "write.new": "Pesan baru", "write.to": "Tulis ke {name}", "write.sent": "Terkirim", "error.send_refused": "Tidak terkirim.",
   "write.waits": "{who} ingin memposting ke", "pause.why": "Dijeda setelah {count} giliran", "pause.resume": "Lanjutkan", "pause.resumed": "Berlanjut",
   "notice.approved": "Disetujui dan dikirim", "notice.rejected": "Ditolak", "notice.send-failed": "Disetujui, tetapi Slack tidak menerimanya",
   "notice.decide-refused": "Sudah diputuskan atau kedaluwarsa", "notice.avatar-saved": "Gambar disimpan", "notice.avatar-refused": "Gambar tidak diterima",

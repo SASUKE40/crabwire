@@ -145,7 +145,8 @@ mod tests {
         let mut got = vec![];
         SealedFile::open(&path, &[1; 32], "f_1", want.len() as u64).unwrap().read_to_end(&mut got).unwrap();
         assert!(got == want);
-        assert!(!std::fs::read(&path).unwrap().windows(4).any(|w| w == b"abcd"), "stored in the clear");
+        // Long enough that sealed bytes are never the same by chance.
+        assert!(!std::fs::read(&path).unwrap().windows(16).any(|w| w == &want[..16]), "stored in the clear");
     }
 
     #[test]

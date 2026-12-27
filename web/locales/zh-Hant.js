@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "還沒有代理人", "agents.connect": "連線", "agents.connected": "已連線", "agents.unknown": "沒有這個代理人",
   "kind.client": "用戶端", "kind.key": "用戶端", "kind.mailbox": "信箱", "kind.routine": "例行任務", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "待配對",
-  block: "模組", routine: "例行任務", "routine.primary": "設為主要", "agent.test": "狀態", address: "位址",
+  block: "模組", routine: "例行任務", "routine.primary": "設為主要", "routine.webhook": "新增 Webhook", "agent.test": "狀態", address: "位址",
   "setup.agent": "透過代理人", "setup.first": "應用程式", "setup.third": "代理人", "setup.any": "任何代理人", "setup.sources": "聊天與事件", "setup.coding": "手動",
   keys: "金鑰", "key.change": "變更權限", "key.make": "產生配對碼", "key.new": "新權限", "key.once": "只會顯示一次，請交給代理人。",
   "key.delivered": "已為代理人儲存，名稱為 {name}。", "key.revoke.old": "撤銷舊金鑰", "key.keep": "兩把都保留",
@@ -78,6 +78,7 @@ export default {
   "item.context": "上下文", "item.conversation": "對話", "item.count_other": "{count} 個事件",
   "item.trust": "信任等級：{level}", "item.thread": "討論串 {id}", "item.message.id": "訊息 {id}", "item.answers": "所回覆的訊息",
   "side.owner": "擁有者", "side.agent": "代理人", "side.external": "外部", "side.system": "crabwire",
+  "write.new": "新訊息", "write.to": "寫給 {name}", "write.sent": "已傳送", "error.send_refused": "沒有傳送。",
   "write.waits": "{who} 想發佈到", "pause.why": "已達 {count} 輪，暫停中", "pause.resume": "讓它繼續", "pause.resumed": "已繼續",
   "notice.approved": "已核准並傳送", "notice.rejected": "已拒絕", "notice.send-failed": "已核准，但 Slack 未接受",
   "notice.decide-refused": "已處理或已過期", "notice.avatar-saved": "大頭貼已儲存", "notice.avatar-refused": "大頭貼未被接受",

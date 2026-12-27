@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Chưa có agent", "agents.connect": "Kết nối", "agents.connected": "Đã kết nối", "agents.unknown": "Không có agent này",
   "kind.client": "Ứng dụng", "kind.key": "Ứng dụng", "kind.mailbox": "Hòm thư", "kind.routine": "Quy trình", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Đang chờ",
-  block: "Thành phần", routine: "Quy trình", "routine.primary": "Đặt làm chính", "agent.test": "Trạng thái", address: "Địa chỉ",
+  block: "Thành phần", routine: "Quy trình", "routine.primary": "Đặt làm chính", "routine.webhook": "Thêm webhook", "agent.test": "Trạng thái", address: "Địa chỉ",
   "setup.agent": "Nhờ agent", "setup.first": "Ứng dụng", "setup.third": "Agent", "setup.any": "Agent bất kỳ", "setup.sources": "Chat và sự kiện", "setup.coding": "Thủ công",
   keys: "Khóa", "key.change": "Đổi quyền truy cập", "key.make": "Tạo mã", "key.new": "Quyền truy cập mới", "key.once": "Chỉ hiện một lần. Hãy đưa cho agent.",
   "key.delivered": "Đã lưu cho agent với tên {name}.", "key.revoke.old": "Thu hồi khóa cũ", "key.keep": "Giữ cả hai",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Ngữ cảnh", "item.conversation": "Hội thoại", "item.count_other": "{count} sự kiện",
   "item.trust": "độ tin cậy: {level}", "item.thread": "chuỗi {id}", "item.message.id": "tin nhắn {id}", "item.answers": "trả lời tin này",
   "side.owner": "Chủ sở hữu", "side.agent": "Agent", "side.external": "Bên ngoài", "side.system": "crabwire",
+  "write.new": "Tin nhắn mới", "write.to": "Viết cho {name}", "write.sent": "Đã gửi", "error.send_refused": "Chưa gửi được.",
   "write.waits": "{who} muốn đăng vào", "pause.why": "Đã tạm dừng sau {count} lượt", "pause.resume": "Cho tiếp tục", "pause.resumed": "Đang tiếp tục",
   "notice.approved": "Đã duyệt và gửi", "notice.rejected": "Đã từ chối", "notice.send-failed": "Đã duyệt nhưng Slack không nhận",
   "notice.decide-refused": "Đã được quyết định hoặc đã hết hạn", "notice.avatar-saved": "Đã lưu ảnh", "notice.avatar-refused": "Ảnh không được chấp nhận",

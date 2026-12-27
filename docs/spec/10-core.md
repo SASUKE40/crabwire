@@ -604,6 +604,7 @@ A private polling link for hosts that can run a hook but not hold a stream.
 - `query` matches part of the address, name or a slug, ignoring case.
 - Each block's list is cached for 60 s. `refresh` skips the cache. When a block fails, its last good list is used and
   `errors[block]` has the message (at most 300 characters).
+- Only agents with a key or a sign-in, and `owner`, are listed (also in `switchboard_status` and in errors that name the agents). A preset that never connected can still be written to by its name.
 - Agents that are chat platforms or local plumbing (`slack`, `local`, `discord`, `telegram`, `lark`, `matrix`, `wechat`, `imessage`) are not listed.
 - Order: config `targets.priority` patterns first, in their order; then blocks, agents, projects; ties by address.
 - A slug claimed by several targets belongs to the highest-ranked one.
@@ -1043,7 +1044,8 @@ removes the override. Omitted `target` keeps the current binding; an empty strin
 - `connect_revoke(key_id | agent)`: `{"revoked":1}`. Neither: error. Unknown id: error. Memory and conversations stay.
 - `agent_rename(old REQ, new REQ)`: `{"old":"codex","new":"codex-laptop","keys":1}`. Moves keys, codes, routes, conversations,
   inbox and positions, memory scope, grants, visibility, event subscriptions, targets and senders of webhooks, all in one
-  transaction. Refused for agents that sign in with a static key or OAuth or are named in config, and for names in use.
+  transaction. Refused for agents that sign in with a static key or are named in config, and for names in use.
+  An app that signed in with OAuth keeps the new name when it signs in again (20-http-auth 5.9).
 
 ### 13.2 `secrets_get`
 

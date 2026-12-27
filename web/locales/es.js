@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Aún no hay agentes", "agents.connect": "Conectar", "agents.connected": "Conectados", "agents.unknown": "Ese agente no existe",
   "kind.client": "Cliente", "kind.key": "Cliente", "kind.mailbox": "Buzón", "kind.routine": "Rutina", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "En espera",
-  block: "Módulo", routine: "Rutina", "routine.primary": "Hacer principal", "agent.test": "Estado", address: "Dirección",
+  block: "Módulo", routine: "Rutina", "routine.primary": "Hacer principal", "routine.webhook": "Añadir webhook", "agent.test": "Estado", address: "Dirección",
   "setup.agent": "Con un agente", "setup.first": "Apps", "setup.third": "Agentes", "setup.any": "Cualquier agente", "setup.sources": "Chats y eventos", "setup.coding": "A mano",
   keys: "Claves", "key.change": "Cambiar acceso", "key.make": "Crear código", "key.new": "Nuevo acceso", "key.once": "Solo se muestra una vez. Dáselo al agente.",
   "key.delivered": "Guardado para el agente como {name}.", "key.revoke.old": "Revocar la clave anterior", "key.keep": "Conservar ambas",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Contexto", "item.conversation": "Conversación", "item.count_one": "{count} evento", "item.count_many": "{count} de eventos", "item.count_other": "{count} eventos",
   "item.trust": "confianza: {level}", "item.thread": "hilo {id}", "item.message.id": "mensaje {id}", "item.answers": "en respuesta a este",
   "side.owner": "Propietario", "side.agent": "Agente", "side.external": "Externo", "side.system": "crabwire",
+  "write.new": "Nuevo mensaje", "write.to": "Escribe a {name}", "write.sent": "Enviado", "error.send_refused": "No se envió.",
   "write.waits": "{who} quiere publicar en", "pause.why": "En pausa tras {count} turnos", "pause.resume": "Dejar que continúe", "pause.resumed": "Continúa",
   "notice.approved": "Aprobado y enviado", "notice.rejected": "Rechazado", "notice.send-failed": "Aprobado, pero Slack no lo aceptó",
   "notice.decide-refused": "Ya se decidió o ha caducado", "notice.avatar-saved": "Imagen guardada", "notice.avatar-refused": "La imagen no fue aceptada",

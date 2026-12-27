@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Nie ma jeszcze agentów", "agents.connect": "Połącz", "agents.connected": "Połączono", "agents.unknown": "Nie ma takiego agenta",
   "kind.client": "Klient", "kind.key": "Klient", "kind.mailbox": "Skrzynka", "kind.routine": "Rutyna", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Oczekuje",
-  block: "Moduł", routine: "Rutyna", "routine.primary": "Ustaw jako główną", "agent.test": "Stan", address: "Adres",
+  block: "Moduł", routine: "Rutyna", "routine.primary": "Ustaw jako główną", "routine.webhook": "Dodaj webhook", "agent.test": "Stan", address: "Adres",
   "setup.agent": "Przez agenta", "setup.first": "Aplikacje", "setup.third": "Agenci", "setup.any": "Dowolny agent", "setup.sources": "Czaty i zdarzenia", "setup.coding": "Ręcznie",
   keys: "Klucze", "key.change": "Zmień dostęp", "key.make": "Utwórz kod", "key.new": "Nowy dostęp", "key.once": "Widoczny tylko raz. Przekaż go agentowi.",
   "key.delivered": "Zapisano dla agenta jako {name}.", "key.revoke.old": "Unieważnij stary klucz", "key.keep": "Zachowaj oba",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Kontekst", "item.conversation": "Rozmowa", "item.count_one": "{count} zdarzenie", "item.count_few": "{count} zdarzenia", "item.count_many": "{count} zdarzeń", "item.count_other": "{count} zdarzenia",
   "item.trust": "zaufanie: {level}", "item.thread": "wątek {id}", "item.message.id": "wiadomość {id}", "item.answers": "odpowiedź na to",
   "side.owner": "Właściciel", "side.agent": "Agent", "side.external": "Z zewnątrz", "side.system": "crabwire",
+  "write.new": "Nowa wiadomość", "write.to": "Napisz do: {name}", "write.sent": "Wysłano", "error.send_refused": "Nie wysłano.",
   "write.waits": "{who} chce napisać w", "pause.why": "Pauza, liczba tur: {count}", "pause.resume": "Wznów", "pause.resumed": "Wznowiono",
   "notice.approved": "Zatwierdzono i wysłano", "notice.rejected": "Odrzucono", "notice.send-failed": "Zatwierdzono, ale Slack nie przyjął wiadomości",
   "notice.decide-refused": "Decyzja już zapadła albo termin minął", "notice.avatar-saved": "Zapisano awatar", "notice.avatar-refused": "Awatar nie został przyjęty",

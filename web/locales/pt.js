@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Nenhum agente ainda", "agents.connect": "Conectar", "agents.connected": "Conectados", "agents.unknown": "Este agente não existe",
   "kind.client": "Cliente", "kind.key": "Cliente", "kind.mailbox": "Caixa postal", "kind.routine": "Rotina", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Em espera",
-  block: "Módulo", routine: "Rotina", "routine.primary": "Tornar principal", "agent.test": "Status", address: "Endereço",
+  block: "Módulo", routine: "Rotina", "routine.primary": "Tornar principal", "routine.webhook": "Adicionar webhook", "agent.test": "Status", address: "Endereço",
   "setup.agent": "Com um agente", "setup.first": "Apps", "setup.third": "Agentes", "setup.any": "Qualquer agente", "setup.sources": "Chats e eventos", "setup.coding": "Manualmente",
   keys: "Chaves", "key.change": "Alterar acesso", "key.make": "Criar código", "key.new": "Novo acesso", "key.once": "Exibido só uma vez. Entregue ao agente.",
   "key.delivered": "Salvo para o agente como {name}.", "key.revoke.old": "Revogar a chave antiga", "key.keep": "Manter as duas",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Contexto", "item.conversation": "Conversa", "item.count_one": "{count} evento", "item.count_many": "{count} de eventos", "item.count_other": "{count} eventos",
   "item.trust": "confiança: {level}", "item.thread": "thread {id}", "item.message.id": "mensagem {id}", "item.answers": "em resposta a esta",
   "side.owner": "Dono", "side.agent": "Agente", "side.external": "Externo", "side.system": "crabwire",
+  "write.new": "Nova mensagem", "write.to": "Escreva para {name}", "write.sent": "Enviada", "error.send_refused": "Não foi enviada.",
   "write.waits": "{who} quer publicar em", "pause.why": "Em pausa após {count} turnos", "pause.resume": "Deixar continuar", "pause.resumed": "Continua",
   "notice.approved": "Aprovado e enviado", "notice.rejected": "Recusado", "notice.send-failed": "Aprovado, mas o Slack não aceitou",
   "notice.decide-refused": "Já decidido ou expirado", "notice.avatar-saved": "Imagem salva", "notice.avatar-refused": "A imagem não foi aceita",

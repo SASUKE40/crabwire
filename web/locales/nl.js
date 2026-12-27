@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Nog geen agents", "agents.connect": "Verbinden", "agents.connected": "Verbonden", "agents.unknown": "Agent niet gevonden",
   "kind.client": "Client", "kind.key": "Client", "kind.mailbox": "Postvak", "kind.routine": "Routine", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "In afwachting",
-  block: "Module", routine: "Routine", "routine.primary": "Primair maken", "agent.test": "Status", address: "Adres",
+  block: "Module", routine: "Routine", "routine.primary": "Primair maken", "routine.webhook": "Webhook toevoegen", "agent.test": "Status", address: "Adres",
   "setup.agent": "Met een agent", "setup.first": "Apps", "setup.third": "Agents", "setup.any": "Elke agent", "setup.sources": "Chats en gebeurtenissen", "setup.coding": "Handmatig",
   keys: "Sleutels", "key.change": "Toegang wijzigen", "key.make": "Code maken", "key.new": "Nieuwe toegang", "key.once": "Je ziet deze code maar één keer. Geef hem aan de agent.",
   "key.delivered": "Voor de agent opgeslagen als {name}.", "key.revoke.old": "Oude sleutel intrekken", "key.keep": "Beide houden",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Context", "item.conversation": "Gesprek", "item.count_one": "{count} gebeurtenis", "item.count_other": "{count} gebeurtenissen",
   "item.trust": "vertrouwen: {level}", "item.thread": "thread {id}", "item.message.id": "bericht {id}", "item.answers": "antwoord hierop",
   "side.owner": "Eigenaar", "side.agent": "Agent", "side.external": "Extern", "side.system": "crabwire",
+  "write.new": "Nieuw bericht", "write.to": "Schrijf aan {name}", "write.sent": "Verzonden", "error.send_refused": "Niet verzonden.",
   "write.waits": "{who} wil iets plaatsen in", "pause.why": "Gepauzeerd na {count} beurten", "pause.resume": "Hervatten", "pause.resumed": "Gaat verder",
   "notice.approved": "Goedgekeurd en verzonden", "notice.rejected": "Afgewezen", "notice.send-failed": "Goedgekeurd, maar Slack accepteerde het niet",
   "notice.decide-refused": "Al besloten of verlopen", "notice.avatar-saved": "Afbeelding opgeslagen", "notice.avatar-refused": "De afbeelding is niet geaccepteerd",

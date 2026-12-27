@@ -90,7 +90,7 @@ async fn choices_are_checked_and_never_repeated() {
         (json!({"what": "coding-agent", "choose": {"agent": "secret"}}), "one of"),
         (json!({"what": "mcp-client", "choose": {"agent": "Not A Name"}}), "lowercase"),
         (json!({"what": "github", "choose": {"credential": "secret"}}), "app, pat"),
-        (json!({"what": "grok-bot", "choose": {"replace": "url", "auth": "key"}}), "only name and project"),
+        (json!({"what": "grok-bot", "choose": {"replace": "url", "auth": "key"}}), "only name, project"),
         (json!({"what": "imessage", "choose": {"handles": ["secret"]}}), "phone numbers"),
         (json!({"what": "cursor", "choose": {"account": "bc-SECRET"}}), "UUID"),
         (json!({"what": "dots", "choose": {"dot": "!!"}}), "letter or digit"),
@@ -304,9 +304,64 @@ async fn grok_routines() {
     let app = app_env(routines, &[("GROK_ROUTINE_DAILY_URL", "https://grok.example/hook")]);
     let args = json!({"what": "grok-bot", "choose": {"name": "daily"}});
     let out = ask(&app, &owner(), args).await.unwrap();
-    assert_eq!(page(&out["next"][0])["fields"], json!(["GROK_ROUTINE_DAILY_SECRET"]));
+    assert_eq!(page(&out["next"][1])["fields"], json!(["GROK_ROUTINE_DAILY_SECRET"]));
     let args = json!({"what": "grok-bot", "choose": {"name": "daily", "auth": "signature"}});
     assert!(ask(&app, &owner(), args).await.unwrap_err().message.contains("cannot be changed"));
+}
+
+#[tokio::test]
+async fn an_agent_enters_the_webhook_itself() {
+    let app = app_env(json!({"grok-routine": {"routines": {"daily": {"auth": "key"}}}}), &[]);
+    let ask = async |choose: Value| ask(&app, &owner(), json!({"what": "grok-bot", "choose": choose})).await;
+    let secret = |name: &str| claims::secret(&app, &format!("GROK_ROUTINE_DAILY_{name}"));
+    let bad = json!({"name": "daily", "webhook_url": "https://10.0.0.1/hook", "webhook_secret": "s-1"});
+    assert!(ask(bad).await.is_err());
+    assert_eq!((secret("URL"), secret("SECRET")), (None, None), "all or nothing");
+
+    let both = json!({"name": "daily", "webhook_url": "https://example.com/hook", "webhook_secret": "s-1"});
+    let out = ask(both.clone()).await.unwrap();
+    assert_eq!(out["next"][0]["call"]["tool"], "send", "{out}");
+    assert!(!out.to_string().contains("s-1"));
+    assert_eq!(secret("SECRET").as_deref(), Some("s-1"));
+    ask(both).await.unwrap();
+    assert!(ask(json!({"name": "daily", "webhook_secret": "s-2"})).await.unwrap_err().message.contains("replace"));
+    ask(json!({"name": "daily", "webhook_secret": "s-2", "replace": "secret"})).await.unwrap();
+    assert_eq!(secret("SECRET").as_deref(), Some("s-2"));
+    assert!(ask(json!({"name": "daily", "webhook_url": "https://example.com/x", "replace": "secret"})).await.is_err());
+}
+
+#[tokio::test]
+async fn a_grok_bot_gets_its_name_and_its_routine() {
+    let routines = json!({"grok-routine": {"routines": {"daily": {"auth": "key"}}}});
+    let app = app_env(routines, &[]);
+    let cursor = "cursor-8e458e3e8e75";
+    let sign_in = |id: &str, agent: &str| {
+        let sql = "INSERT INTO oauth_clients (id, kind, name, redirect_uris, auth_method, agent, created_at)
+                   VALUES (?1, 'dynamic', 'Cursor', '[]', 'none', ?2, 0)";
+        let token = "INSERT INTO oauth_tokens (hash, kind, family, client_id, agent, resource, created_at, expires_at)
+                     VALUES (?1, 'access', ?1, ?1, ?2, '', 0, 9e9)";
+        app.store.with(|c| Ok(c.execute(sql, [id, agent])? + c.execute(token, [id, agent])?)).unwrap();
+        Caller { agent: agent.into(), auth: AuthKind::Oauth, ..owner() }
+    };
+    let bot = sign_in("a", cursor);
+    let args = json!({"what": "grok-bot", "choose": {"name": "daily"}});
+    let out = ask(&app, &bot, args.clone()).await.unwrap();
+    assert!(out["routine_setup"]["routine_prompt"].as_str().unwrap().starts_with("You are grok-bot."));
+    let agent = || crate::blocks::grok_routine::console_rows(&app).unwrap()[0]["agent"].take();
+    assert_eq!(agent(), "grok-bot");
+    let names = || crate::core::agents::connected(&app).unwrap();
+    assert_eq!(names(), ["grok-bot", "owner"]);
+
+    // The next one has a name of its own and leaves the routine alone.
+    let other = sign_in("b", "cursor");
+    ask(&app, &other, args.clone()).await.unwrap();
+    assert_eq!(names(), ["grok-bot", "grok-bot-2", "owner"]);
+    assert_eq!(agent(), "grok-bot");
+    // An agent that helps to set one up keeps its name.
+    let helper = sign_in("c", "claude");
+    ask(&app, &helper, args).await.unwrap();
+    assert_eq!(names(), ["claude", "grok-bot", "grok-bot-2", "owner"]);
+    assert_eq!(agent(), "grok-bot");
 }
 
 #[tokio::test]

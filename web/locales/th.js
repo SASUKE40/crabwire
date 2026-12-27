@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "ยังไม่มีเอเจนต์", "agents.connect": "เชื่อมต่อ", "agents.connected": "เชื่อมต่อแล้ว", "agents.unknown": "ไม่มีเอเจนต์นี้",
   "kind.client": "แอป", "kind.key": "แอป", "kind.mailbox": "ตู้จดหมาย", "kind.routine": "กิจวัตร", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "รออยู่",
-  block: "ส่วนประกอบ", routine: "กิจวัตร", "routine.primary": "ตั้งเป็นหลัก", "agent.test": "สถานะ", address: "ที่อยู่",
+  block: "ส่วนประกอบ", routine: "กิจวัตร", "routine.primary": "ตั้งเป็นหลัก", "routine.webhook": "เพิ่มเว็บฮุค", "agent.test": "สถานะ", address: "ที่อยู่",
   "setup.agent": "ให้เอเจนต์ช่วย", "setup.first": "แอป", "setup.third": "เอเจนต์", "setup.any": "เอเจนต์ใดก็ได้", "setup.sources": "แชทและเหตุการณ์", "setup.coding": "ตั้งค่าเอง",
   keys: "คีย์", "key.change": "เปลี่ยนสิทธิ์เข้าถึง", "key.make": "สร้างรหัส", "key.new": "สิทธิ์เข้าถึงใหม่", "key.once": "แสดงครั้งเดียว นำไปให้เอเจนต์",
   "key.delivered": "เก็บไว้ให้เอเจนต์ในชื่อ {name} แล้ว", "key.revoke.old": "เพิกถอนคีย์เก่า", "key.keep": "เก็บไว้ทั้งคู่",
@@ -78,6 +78,7 @@ export default {
   "item.context": "บริบท", "item.conversation": "บทสนทนา", "item.count_other": "{count} เหตุการณ์",
   "item.trust": "ความน่าเชื่อถือ: {level}", "item.thread": "เธรด {id}", "item.message.id": "ข้อความ {id}", "item.answers": "ตอบข้อความนี้",
   "side.owner": "เจ้าของ", "side.agent": "เอเจนต์", "side.external": "ภายนอก", "side.system": "crabwire",
+  "write.new": "ข้อความใหม่", "write.to": "เขียนถึง {name}", "write.sent": "ส่งแล้ว", "error.send_refused": "ส่งไม่สำเร็จ",
   "write.waits": "{who} ต้องการโพสต์ใน", "pause.why": "หยุดชั่วคราวหลังครบ {count} รอบ", "pause.resume": "ให้ทำต่อ", "pause.resumed": "ทำต่อแล้ว",
   "notice.approved": "อนุมัติและส่งแล้ว", "notice.rejected": "ปฏิเสธแล้ว", "notice.send-failed": "อนุมัติแล้ว แต่ Slack ไม่รับ",
   "notice.decide-refused": "ตัดสินใจไปแล้วหรือหมดอายุ", "notice.avatar-saved": "บันทึกรูปแล้ว", "notice.avatar-refused": "รูปนี้ใช้ไม่ได้",

@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "エージェントはまだありません", "agents.connect": "接続", "agents.connected": "接続済み", "agents.unknown": "エージェントが見つかりません",
   "kind.client": "クライアント", "kind.key": "クライアント", "kind.mailbox": "メールボックス", "kind.routine": "ルーティン", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "待機中",
-  block: "モジュール", routine: "ルーティン", "routine.primary": "メインにする", "agent.test": "状態", address: "アドレス",
+  block: "モジュール", routine: "ルーティン", "routine.primary": "メインにする", "routine.webhook": "Webhook を追加", "agent.test": "状態", address: "アドレス",
   "setup.agent": "エージェントに頼む", "setup.first": "アプリ", "setup.third": "エージェント", "setup.any": "すべてのエージェント", "setup.sources": "チャットとイベント", "setup.coding": "手動",
   keys: "キー", "key.change": "アクセス権を変更", "key.make": "コードを作成", "key.new": "新しいアクセス権", "key.once": "表示されるのは一度だけです。エージェントに渡してください。",
   "key.delivered": "エージェント用に {name} として保存しました。", "key.revoke.old": "古いキーを無効にする", "key.keep": "両方残す",
@@ -78,6 +78,7 @@ export default {
   "item.context": "コンテキスト", "item.conversation": "会話", "item.count_other": "イベント {count} 件",
   "item.trust": "信頼度：{level}", "item.thread": "スレッド {id}", "item.message.id": "メッセージ {id}", "item.answers": "返信元を表示",
   "side.owner": "オーナー", "side.agent": "エージェント", "side.external": "外部", "side.system": "crabwire",
+  "write.new": "新規メッセージ", "write.to": "{name} にメッセージ", "write.sent": "送信しました", "error.send_refused": "送信できませんでした。",
   "write.waits": "{who} の投稿リクエスト：", "pause.why": "{count} ターンで一時停止しました", "pause.resume": "再開", "pause.resumed": "再開しました",
   "notice.approved": "承認して送信しました", "notice.rejected": "却下しました", "notice.send-failed": "承認しましたが、Slack に送信できませんでした",
   "notice.decide-refused": "すでに処理済みか、期限切れです", "notice.avatar-saved": "画像を保存しました", "notice.avatar-refused": "この画像は使えません",

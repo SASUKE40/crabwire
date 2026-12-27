@@ -197,11 +197,12 @@ pub const KINDS: &[KindInfo] = &[
     kind_of(
         "grok-bot",
         "a Grok routine",
-        &["name", "project", "auth", "header", "primary", "replace"],
+        &["name", "project", "auth", "header", "primary", "webhook_url", "webhook_secret", "replace"],
         "\
 - A routine in Grok with a custom webhook lets this server start Grok when a message arrives.
 - `auth` is `key` (sent in a header) or `signature` (each call is signed). `header` is only needed when Grok expects a name other than the usual one.
-- `replace` asks for a new `url` or `secret` of a saved routine.",
+- `webhook_url` and `webhook_secret` are the address and the key of the webhook. Pass them yourself when you can read them; they are stored encrypted and never shown. Otherwise the owner enters them on a private page.
+- `replace` changes the `url` or the `secret` of a saved routine.",
     ),
     kind_of(
         "capy-captain",

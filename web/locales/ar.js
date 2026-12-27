@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "لا وكلاء بعد", "agents.connect": "ربط وكيل", "agents.connected": "متصل", "agents.unknown": "هذا الوكيل غير موجود",
   "kind.client": "عميل", "kind.key": "عميل", "kind.mailbox": "صندوق بريد", "kind.routine": "روتين", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "في الانتظار",
-  block: "الوحدة", routine: "الروتين", "routine.primary": "تعيين كأساسي", "agent.test": "الحالة", address: "العنوان",
+  block: "الوحدة", routine: "الروتين", "routine.primary": "تعيين كأساسي", "routine.webhook": "إضافة الويب هوك", "agent.test": "الحالة", address: "العنوان",
   "setup.agent": "عبر وكيل", "setup.first": "التطبيقات", "setup.third": "الوكلاء", "setup.any": "أي وكيل", "setup.sources": "الدردشات والأحداث", "setup.coding": "يدويًا",
   keys: "المفاتيح", "key.change": "تغيير الوصول", "key.make": "إنشاء رمز", "key.new": "وصول جديد", "key.once": "يظهر مرة واحدة فقط. أعطه للوكيل.",
   "key.delivered": "تم حفظه للوكيل باسم {name}.", "key.revoke.old": "إبطال المفتاح القديم", "key.keep": "الاحتفاظ بكليهما",
@@ -78,6 +78,7 @@ export default {
   "item.context": "السياق", "item.conversation": "محادثة", "item.count_zero": "لا أحداث", "item.count_one": "حدث واحد", "item.count_two": "حدثان", "item.count_few": "{count} أحداث", "item.count_many": "{count} حدثًا", "item.count_other": "{count} حدث",
   "item.trust": "الثقة: {level}", "item.thread": "سلسلة {id}", "item.message.id": "رسالة {id}", "item.answers": "ردًا على هذه",
   "side.owner": "المالك", "side.agent": "وكيل", "side.external": "خارجي", "side.system": "crabwire",
+  "write.new": "رسالة جديدة", "write.to": "اكتب إلى {name}", "write.sent": "أُرسلت", "error.send_refused": "لم تُرسل.",
   "write.waits": "يريد {who} النشر في", "pause.why": "متوقفة مؤقتًا، عدد الجولات: {count}", "pause.resume": "استئناف", "pause.resumed": "تم الاستئناف",
   "notice.approved": "تمت الموافقة والإرسال", "notice.rejected": "تم الرفض", "notice.send-failed": "تمت الموافقة، لكن Slack لم يقبل الرسالة",
   "notice.decide-refused": "تم البت فيه من قبل أو انتهت صلاحيته", "notice.avatar-saved": "تم حفظ الصورة", "notice.avatar-refused": "لم تُقبل الصورة",

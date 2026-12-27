@@ -3,8 +3,9 @@
 import { get, getSession, watch } from "./api.js";
 import { crab } from "./crab.js";
 import { h, patch } from "./dom.js";
-import { start, t } from "./i18n.js";
+import { number, start, t } from "./i18n.js";
 import { icon } from "./icons.js";
+import { num, shape } from "./shape.js";
 import { mountTips } from "./tips.js";
 import { dialog, mountToasts, notFound, refreshTimes, slide, slider, uid } from "./ui.js";
 import about from "./pages/about.js";
@@ -190,11 +191,18 @@ function followLink(event) {
 
 const rail = h("nav", { class: "rail" });
 const settle = slide("[aria-current]");
+let counts;
+
+/** How many conversations are unread or wait for a decision. */
+function news() {
+  const count = (counts?.data?.unread ?? 0) + (counts?.data?.waiting ?? 0);
+  return count > 0 && h("b", { class: "count", key: "count" }, h("span", { class: "sr" }, `${t("inbox.unread")}: `), count > 99 ? `${number(99)}+` : number(count));
+}
 
 function drawRail() {
   const item = ([href, name], i) =>
     h("a", { href, key: name, class: i < ON_PHONES ? "" : "later", "data-place": name, "aria-current": page.section === name ? "page" : null },
-      h("i", { class: "jack" }), i < ON_PHONES && icon(name), h("span", {}, t(`nav.${name}`)));
+      h("i", { class: "jack" }), i < ON_PHONES && icon(name), h("span", {}, t(`nav.${name}`)), name === "inbox" && news());
   const later = SECTIONS.slice(ON_PHONES).some(([, name]) => name === page.section);
   rail.setAttribute("aria-label", t("nav.label"));
   // Dialogs and toasts are of the place they were opened in.
@@ -284,6 +292,7 @@ async function begin() {
   setInterval(refreshTimes, 30_000);
   getSession().catch(() => {});
   arrive(true);
+  counts = watch("/api/inbox/count", drawRail, { shape: shape({ unread: num, waiting: num }), every: 30_000 });
 }
 
 begin();

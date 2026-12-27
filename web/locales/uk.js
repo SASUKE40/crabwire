@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Агентів ще немає", "agents.connect": "Під’єднати", "agents.connected": "Під’єднано", "agents.unknown": "Такого агента немає",
   "kind.client": "Клієнт", "kind.key": "Клієнт", "kind.mailbox": "Скринька", "kind.routine": "Сценарій", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Очікує",
-  block: "Модуль", routine: "Сценарій", "routine.primary": "Зробити основним", "agent.test": "Стан", address: "Адреса",
+  block: "Модуль", routine: "Сценарій", "routine.primary": "Зробити основним", "routine.webhook": "Додати вебхук", "agent.test": "Стан", address: "Адреса",
   "setup.agent": "Через агента", "setup.first": "Застосунки", "setup.third": "Агенти", "setup.any": "Будь-який агент", "setup.sources": "Чати й події", "setup.coding": "Вручну",
   keys: "Ключі", "key.change": "Змінити доступ", "key.make": "Створити код", "key.new": "Новий доступ", "key.once": "Показується один раз. Передайте його агентові.",
   "key.delivered": "Збережено для агента як {name}.", "key.revoke.old": "Відкликати старий ключ", "key.keep": "Залишити обидва",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Контекст", "item.conversation": "Розмова", "item.count_one": "{count} подія", "item.count_few": "{count} події", "item.count_many": "{count} подій", "item.count_other": "{count} події",
   "item.trust": "довіра: {level}", "item.thread": "гілка {id}", "item.message.id": "повідомлення {id}", "item.answers": "відповідь на це",
   "side.owner": "Власник", "side.agent": "Агент", "side.external": "Ззовні", "side.system": "crabwire",
+  "write.new": "Нове повідомлення", "write.to": "Кому: {name}", "write.sent": "Надіслано", "error.send_refused": "Не надіслано.",
   "write.waits": "{who} хоче написати в", "pause.why": "Пауза, зроблено ходів: {count}", "pause.resume": "Продовжити", "pause.resumed": "Триває далі",
   "notice.approved": "Схвалено й надіслано", "notice.rejected": "Відхилено", "notice.send-failed": "Схвалено, але Slack не прийняв повідомлення",
   "notice.decide-refused": "Рішення вже ухвалено, або термін минув", "notice.avatar-saved": "Аватар збережено", "notice.avatar-refused": "Аватар не прийнято",

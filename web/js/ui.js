@@ -3,6 +3,7 @@
 import { crab } from "./crab.js";
 import { h, nodes, patch } from "./dom.js";
 import { ago, date, fullDate, has, t } from "./i18n.js";
+import { titled } from "./names.js";
 import { icon } from "./icons.js";
 import { changed } from "./api.js";
 
@@ -294,7 +295,7 @@ const KINDS = {
 export const PLATFORMS = ["slack", "discord", "telegram", "lark", "matrix", "wechat", "imessage", "github", "webhook"];
 export const platformName = (kind) => KINDS[kind] ?? kind;
 
-export const registrant = (who) => who && (who.kind === "owner" ? t("owner") : who.name);
+export const registrant = (who) => who && (who.kind === "owner" ? t("owner") : titled(who.name));
 
 // ---- Page parts ----
 

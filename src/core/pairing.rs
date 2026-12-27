@@ -28,9 +28,11 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use regex::Regex;
 use rusqlite::{OptionalExtension, Row, Transaction, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::sync::LazyLock;
 
 /// Tables of this module; idempotent.
 pub const SCHEMA: &str = "
@@ -705,6 +707,7 @@ pub fn remove(app: &SharedApp, who: &Caller, agent: &str) -> Result<()> {
         for table in ["pair_codes", "pair_requests", "claim_delivered", "muse_hooks"] {
             tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
         }
+        crate::blocks::grok_routine::remove_agent(tx, agent)?;
         routes::remove_agent(tx, agent)?;
         targets::remove_agent(tx, agent)
     })?;
@@ -727,8 +730,8 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
     if old == new {
         return Err(Error::invalid("The new name is the same as the old one."));
     }
-    if app.cfg.static_keys().contains_key(&old) || has_oauth(app, &old)? {
-        return Err(Error::conflict(format!("{old} signs in with a static key or OAuth, which fixes its name.")));
+    if app.cfg.static_keys().contains_key(&old) {
+        return Err(Error::conflict(format!("{old} signs in with a static key, which fixes its name.")));
     }
     if named_in_config(app, &old) || super::visibility::names_agent(app, &old) {
         return Err(Error::conflict(format!("{old} is named in the configuration file; change the name there.")));
@@ -756,6 +759,7 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
         super::modes::rename_agent(tx, &old, &new)?;
         events::rename_agent(tx, &old, &new)?;
         blocks::rename_agent(tx, &old, &new)?;
+        agents::choose_name(tx, &old, &new)?;
         for table in Store::tables_with(tx, "agent")? {
             tx.execute(&format!("UPDATE OR REPLACE \"{table}\" SET agent=?2 WHERE agent=?1"), [&old, &new])?;
         }
@@ -768,6 +772,24 @@ fn rename(app: &SharedApp, who: &Caller, old: &str, new: &str) -> Result<Value> 
         app.bus.emit(Event::Changed { topic });
     }
     Ok(json!({"old": old, "new": new, "keys": keys}))
+}
+
+/// The name of a Grok Bot. It signs in as Cursor does, so it is called `cursor` until it sets itself up: then it is
+/// renamed to `grok-bot`, or to `grok-bot-2` and so on when there is one.
+pub(super) fn name_grok_bot(app: &SharedApp, who: &Caller) -> Result<String> {
+    static TAKEN_FOR_CURSOR: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("^cursor(-[0-9a-f]{12}(-[0-9]+)?)?$").unwrap());
+    if who.auth != AuthKind::Oauth || !TAKEN_FOR_CURSOR.is_match(&who.agent) || !has_oauth(app, &who.agent)? {
+        return Ok(who.agent.clone());
+    }
+    for n in 1..100 {
+        let name = if n == 1 { "grok-bot".to_string() } else { format!("grok-bot-{n}") };
+        if !in_use(app, &name)? {
+            rename(app, who, &who.agent, &name)?;
+            return Ok(name);
+        }
+    }
+    Ok(who.agent.clone())
 }
 
 /// Moves a memory grant in every key.

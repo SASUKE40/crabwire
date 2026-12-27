@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Агентов пока нет", "agents.connect": "Подключить", "agents.connected": "Подключено", "agents.unknown": "Такого агента нет",
   "kind.client": "Клиент", "kind.key": "Клиент", "kind.mailbox": "Почтовый ящик", "kind.routine": "Сценарий", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Ожидает",
-  block: "Модуль", routine: "Сценарий", "routine.primary": "Сделать основным", "agent.test": "Статус", address: "Адрес",
+  block: "Модуль", routine: "Сценарий", "routine.primary": "Сделать основным", "routine.webhook": "Добавить вебхук", "agent.test": "Статус", address: "Адрес",
   "setup.agent": "Через агента", "setup.first": "Приложения", "setup.third": "Агенты", "setup.any": "Любой агент", "setup.sources": "Чаты и события", "setup.coding": "Вручную",
   keys: "Ключи", "key.change": "Изменить доступ", "key.make": "Создать код", "key.new": "Новый доступ", "key.once": "Показывается один раз. Передайте его агенту.",
   "key.delivered": "Сохранено для агента как {name}.", "key.revoke.old": "Отозвать старый ключ", "key.keep": "Оставить оба",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Контекст", "item.conversation": "Разговор", "item.count_one": "{count} событие", "item.count_few": "{count} события", "item.count_many": "{count} событий", "item.count_other": "{count} события",
   "item.trust": "доверие: {level}", "item.thread": "ветка {id}", "item.message.id": "сообщение {id}", "item.answers": "ответ на это",
   "side.owner": "Владелец", "side.agent": "Агент", "side.external": "Извне", "side.system": "crabwire",
+  "write.new": "Новое сообщение", "write.to": "Кому: {name}", "write.sent": "Отправлено", "error.send_refused": "Не отправлено.",
   "write.waits": "{who} хочет написать в", "pause.why": "Пауза, сделано ходов: {count}", "pause.resume": "Продолжить", "pause.resumed": "Продолжается",
   "notice.approved": "Одобрено и отправлено", "notice.rejected": "Отклонено", "notice.send-failed": "Одобрено, но Slack не принял сообщение",
   "notice.decide-refused": "Решение уже принято, или срок истёк", "notice.avatar-saved": "Аватар сохранён", "notice.avatar-refused": "Аватар не принят",

@@ -323,6 +323,77 @@ async fn send_and_dry_run() {
 }
 
 #[tokio::test]
+async fn the_owner_writes_and_counts() {
+    let app = setup();
+    let console = Console::new(&app).await;
+    let count = async || console.get("/inbox/count").await.1;
+    let (_, sent) = console.call("POST", "/send", json!({"task": "Find a table", "to": "claude"})).await;
+    let root = sent["handle"].as_str().unwrap().to_string();
+    assert_eq!(count().await, json!({"unread": 0, "waiting": 0}), "own words are no news");
+
+    let answer = async |to: &str, text: &str| {
+        messaging::reply(&app, &agent(&app, "claude"), json!({"conversation": to, "text": text})).await.unwrap();
+    };
+    answer(&root, "At eight?").await;
+    assert_eq!(count().await["unread"], 1);
+    let row = console.get("/inbox?unread=1").await.1["conversations"][0].clone();
+    assert_eq!((&row["handle"], &row["unread"]), (&json!(root), &json!(true)));
+    let thread = async || console.get(&format!("/conversations/{root}")).await.1;
+    let seen = thread().await;
+    assert_eq!(seen["partners"].as_array().unwrap().iter().map(|p| &p["agent"]).collect::<Vec<_>>(), ["claude"]);
+    let read = json!({"action": "read", "handles": [root], "cursor": seen["cursor"]});
+    assert_eq!(console.call("POST", "/inbox/actions", read).await, (200, json!({"updated": [root]})));
+    assert_eq!(count().await["unread"], 0);
+
+    let write = |body: Value| console.call("POST", format!("/conversations/{root}/messages"), body);
+    let (status, sent) = write(json!({"text": "Yes, for four"})).await;
+    assert_eq!((status, &sent["to"], &sent["delivered"]), (200, &json!("agent:claude"), &json!(true)));
+    let next = sent["handle"].as_str().unwrap().to_string();
+    let texts = |t: &Value| t["items"].as_array().unwrap().iter().map(|i| i["text"].clone()).collect::<Vec<_>>();
+    assert_eq!(texts(&thread().await), ["Find a table", "At eight?", "Yes, for four"]);
+    let later = mail(&app, "claude", "codex", "Something else").await;
+    assert_eq!(handles(&console.get("/inbox").await.1), [later.as_str(), root.as_str()], "still one conversation");
+    let got = crate::core::call(&app, &agent(&app, "claude"), "inbox", json!({})).await.unwrap().structured;
+    let last = got["items"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!((&last["handle"], &last["trust"]), (&json!(next), &json!("owner")));
+    assert!(last["in_reply_to"].is_string());
+    answer(&next, "Booked").await;
+    assert_eq!(texts(&thread().await).len(), 4);
+    assert_eq!(handles(&console.get("/inbox").await.1), [root.as_str(), later.as_str()], "an answer moves it up");
+    assert_eq!(count().await["unread"], 2);
+
+    for body in [json!({"text": " "}), json!({"text": "x", "from": "claude"}), json!({})] {
+        assert_eq!(write(body.clone()).await, (400, error("invalid_request")), "{body}");
+    }
+    let (status, got) = write(json!({"text": "x", "to": "codex"})).await;
+    assert_eq!((status, &got["error"]), (400, &json!("send_refused")));
+    let gone = console.call("POST", "/conversations/h_unknown/messages", json!({"text": "x"})).await;
+    assert_eq!(gone, (404, error("conversation not found")));
+}
+
+#[tokio::test]
+async fn the_owner_joins_a_conversation_of_agents() {
+    let app = setup();
+    let console = Console::new(&app).await;
+    let root = mail(&app, "claude", "codex", "Look at the build").await;
+    let write = |to: &str| json!({"text": format!("for {to}"), "to": to});
+    for to in ["codex", "claude"] {
+        let (status, sent) = console.call("POST", format!("/conversations/{root}/messages"), write(to)).await;
+        assert_eq!((status, &sent["to"]), (200, &json!(format!("agent:{to}"))));
+    }
+    // What the owner tells one agent is no answer for the other.
+    let wait = json!({"conversation": root});
+    let got = messaging::call(&app, &agent(&app, "claude"), "result", wait).await.unwrap().structured;
+    assert_eq!(got["replies"], json!([]));
+    let read = crate::core::call(&app, &agent(&app, "codex"), "inbox", json!({})).await.unwrap().structured;
+    let items = read["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2, "{read}");
+    assert_eq!((&items[1]["follows"], items[1].get("in_reply_to")), (&json!(root), None));
+    let (_, thread) = console.get(&format!("/conversations/{root}")).await;
+    assert_eq!((thread["items"].as_array().unwrap().len(), thread["partners"].as_array().unwrap().len()), (3, 2));
+}
+
+#[tokio::test]
 async fn marking_read() {
     let app = setup();
     let console = Console::new(&app).await;
@@ -1044,4 +1115,21 @@ async fn visibility_modes_and_main_agents() {
     assert_eq!(main(json!({"block": "discord", "space": "home", "chat": ""})).await, (400, error("invalid_request")));
     let lost = json!({"block": "nochat", "space": "home", "chat": "", "target": "ada"});
     assert_eq!(main(lost).await.1["error"], "chat_main_not_saved");
+}
+
+#[tokio::test]
+async fn a_grok_routine_asks_for_its_webhook() {
+    let mut cfg = test_config(json!({"blocks": {"grok-routine": {"routines": {"daily": {"auth": "key"}}}}}));
+    cfg.env.insert("CRABWIRE_PUBLIC_URL".into(), "https://crabwire.example.com".into());
+    let app = App::for_tests(cfg);
+    let console = Console::new(&app).await;
+    let (status, made) = console.call("POST", "/grok-routines/daily/webhook", json!({})).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(made["link"].as_str().unwrap().starts_with("/claim/"), "{made}");
+    assert_eq!(console.call("POST", "/grok-routines/other/webhook", json!({})).await.0, 404);
+    for (name, value) in [("URL", "https://example.com/hook"), ("SECRET", "s")] {
+        crate::core::claims::store_secret(&app, &format!("GROK_ROUTINE_DAILY_{name}"), value).unwrap();
+    }
+    let (status, why) = console.call("POST", "/grok-routines/daily/webhook", json!({})).await;
+    assert_eq!((status, &why["error"]), (409, &json!("webhook_complete")));
 }

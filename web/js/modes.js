@@ -3,6 +3,7 @@
 import { post, put } from "./api.js";
 import { h } from "./dom.js";
 import { said, t } from "./i18n.js";
+import { titled } from "./names.js";
 import { any, bool, dict, list, maybe, num, shape, str } from "./shape.js";
 import { button, empty, errorText, loaded, outside, project, save, select, table, time, toast, toggle } from "./ui.js";
 
@@ -35,7 +36,7 @@ function ownsOverride(row, rows) {
   return !row.channel || rows.filter((r) => r.block === row.block && r.space === row.space).length === 1;
 }
 
-const targetOptions = (targets) => targets.filter((x) => x.kind !== "project").map((x) => [x.address, x.name]);
+const targetOptions = (targets) => targets.filter((x) => x.kind !== "project").map((x) => [x.address, titled(x.name)]);
 
 /** Options with the bound agent first when it is no longer in the list. */
 function withBound(options, bound) {
@@ -165,11 +166,11 @@ const CHATS = shape({ blocks: list(CHAT_BLOCK), targets: maybe(list(shape({ slug
 /** "Who answers here": each choice is saved at once. */
 export function answerers(page, wanted) {
   return () => loaded(page.read("/api/chat-routing", { shape: CHATS, stale: 15_000 }), ({ blocks, targets }) => {
-    const options = (targets ?? []).filter((x) => x.kind !== "project").map((x) => [x.slug, x.name]);
+    const options = (targets ?? []).filter((x) => x.kind !== "project").map((x) => [x.slug, titled(x.name)]);
     const rows = blocks.filter((b) => wanted(b.block)).flatMap((b) => b.spaces.flatMap((s) => {
       const row = (chat, label, note, main) => {
         const own = main && (main.level === (chat ? "chat" : "space")) ? main.target : "";
-        const inherited = main && !own ? `${t("inherit")}: ${main.name}` : t("nobody");
+        const inherited = main && !own ? `${t("inherit")}: ${titled(main.name)}` : t("nobody");
         const change = async (target) => {
           await save(put("/api/chat-routing", { block: b.block, space: s.space, chat, target }), t("saved"), "/api/chat-routing", "/api/modes");
         };

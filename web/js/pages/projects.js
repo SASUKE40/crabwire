@@ -2,8 +2,8 @@
 
 import { post } from "../api.js";
 import { h } from "../dom.js";
-import { said, t } from "../i18n.js";
-import { agentHref, sourceHref } from "../links.js";
+import { t } from "../i18n.js";
+import { agentHref, detailOfEnd, nameOfEnd, sourceHref } from "../links.js";
 import { PLATFORMS, avatar, button, colour, empty, field, formDialog, heading, input, lamp, loaded, platformName, save } from "../ui.js";
 import { BOARD } from "./overview.js";
 
@@ -14,16 +14,16 @@ const projectFacts = (p) => [
 export const card = (p) => h("li", { key: p.slug },
   h("article", { class: `card ${colour(p.slug)}` },
     h("h3", {}, h("a", { href: `/projects/${encodeURIComponent(p.slug)}` }, p.name || p.slug)),
-    p.sources.length > 0 && h("p", { class: "sources" }, p.sources.map((s) => said(s, "label")).join(", ")),
+    p.sources.length > 0 && h("p", { class: "sources" }, p.sources.map((s) => nameOfEnd(s)).join(", ")),
     h("div", { class: "stand" },
-      h("ul", {}, p.agents.map((a) => h("li", { key: a.id, title: said(a, "label") }, avatar(said(a, "label"), a.avatar_url, "agent", a.kind),
-        h("span", { class: "sr" }, said(a, "label"))))),
+      h("ul", {}, p.agents.map((a) => h("li", { key: a.id, title: nameOfEnd(a) }, avatar(nameOfEnd(a), a.avatar_url, "agent", a.kind),
+        h("span", { class: "sr" }, nameOfEnd(a))))),
       h("p", {}, projectFacts(p)))));
 
 const loose = (item) => {
   const href = agentHref(item.id) ?? sourceHref(item);
-  const inside = [avatar(said(item, "label"), item.avatar_url, agentHref(item.id) ? "agent" : "place", item.kind), h("b", {}, said(item, "label")),
-    h("small", {}, [PLATFORMS.includes(item.kind) && platformName(item.kind), said(item, "detail") ?? item.kind].filter(Boolean).join(" · ")), item.state && lamp(item.state)];
+  const inside = [avatar(nameOfEnd(item), item.avatar_url, agentHref(item.id) ? "agent" : "place", item.kind), h("b", {}, nameOfEnd(item)),
+    h("small", {}, [PLATFORMS.includes(item.kind) && platformName(item.kind), detailOfEnd(item) ?? (item.detail ? null : item.kind)].filter(Boolean).join(" · ")), item.state && lamp(item.state)];
   return h("li", { key: item.id }, href ? h("a", { href }, inside) : h("div", {}, inside));
 };
 

@@ -5,6 +5,7 @@ import { backup } from "../backup.js";
 import { crab } from "../crab.js";
 import { h } from "../dom.js";
 import { number, t } from "../i18n.js";
+import { titled } from "../names.js";
 import { icon } from "../icons.js";
 import { markdown } from "../markdown.js";
 import { any, dict, list, maybe, num, shape, str } from "../shape.js";
@@ -28,12 +29,14 @@ function rootOf(scope) {
 }
 
 const count = (namespaces) => Object.values(namespaces ?? {}).reduce((sum, n) => sum + n, 0);
-const writerOf = (note) => (typeof note.writer === "object" ? note.writer?.name ?? note.writer?.label : note.writer);
+const writerOf = (note) => titled(typeof note.writer === "object" ? note.writer?.name ?? note.writer?.label : note.writer);
 
 function scopePicker(scopes, scope, choose) {
-  const names = Object.keys(scopes);
+  // An agent without notes has nothing to show.
+  const names = Object.keys(scopes).filter((name) => !name.startsWith("agent:") || count(scopes[name]));
   if (!names.includes(scope)) names.push(scope);
-  const option = (name) => [name, `${name === "general" ? t("scope.general") : name.split(":")[1]} (${number(count(scopes[name]))})`];
+  const label = (name) => (name.startsWith("agent:") ? titled(name.slice(6)) : name.split(":")[1]);
+  const option = (name) => [name, `${name === "general" ? t("scope.general") : label(name)} (${number(count(scopes[name]))})`];
   const group = (label, prefix) => {
     const found = names.filter((name) => name.startsWith(prefix)).sort();
     return found.length > 0 && { group: label, options: found.map(option) };
@@ -114,7 +117,7 @@ function theNote(page, state, id) {
         button(t("delete"), () => remove(page, note), { kind: "danger" })),
       h("div", { class: "text note", dir: "auto" }, markdown(note.body)),
       note.tags?.length > 0 && h("div", { class: "chips" }, note.tags.map((tag) => h("span", { class: "chip" }, tag))),
-      facts([[t("note.writer"), writerOf(note)], [t("note.author"), note.created_by], [t("note.source"), note.sync_source], [t("note.updated"), time(note.updated_at)]]),
+      facts([[t("note.writer"), writerOf(note)], [t("note.author"), titled(note.created_by)], [t("note.source"), note.sync_source], [t("note.updated"), time(note.updated_at)]]),
       note.history?.length > 0 && h("details", {}, h("summary", {}, t("history")), h("ul", { class: "rows" }, note.history.map((r, i) =>
         h("li", { key: r.rev }, h("div", {}, h("b", {}, `#${r.rev}`), h("span", {}, r.action), h("small", {}, r.source), time(r.at),
           i > 0 && button(t("note.restore"), () => restore(note, r.rev), { kind: "small" })))))),

@@ -3,6 +3,8 @@
 import { del, patch, path, post, put, query } from "../api.js";
 import { h } from "../dom.js";
 import { arrow, t } from "../i18n.js";
+import { safeClaim } from "../links.js";
+import { mailbox, titled } from "../names.js";
 import { TARGETS } from "../modes.js";
 import { remark, sentence } from "../sentences.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
@@ -11,6 +13,7 @@ import {
   platformName, project, registrant, save, section, select, time, toast, toggle,
 } from "../ui.js";
 import { AGENTS, removeAgent, removeRoutine, routineState } from "./agents.js";
+import { writer } from "../write.js";
 import { PROJECTS, revokeKey } from "./tokens.js";
 
 const DETAIL = shape({
@@ -39,6 +42,13 @@ function address(id) {
   return query("/api/agents/detail", { kind, block: rest[0], id: rest.slice(1).join(":") });
 }
 
+/** Where a message to it goes. */
+function mailTo(id, row) {
+  if (row.agent) return `agent:${row.agent}`;
+  const [kind, block, ...rest] = id.split(":");
+  return ["routine", "captain", "dot"].includes(kind) ? [block, kind, ...rest].join(":") : null;
+}
+
 /** The app behind an agent, for its picture. */
 function appOf(kind, row) {
   if (kind === "dot") return "dots";
@@ -56,9 +66,9 @@ function stateOf(kind, row, keys) {
 // ---- Dialogs ----
 
 const rename = (page, name) => formDialog(t("rename"),
-  field(t("name"), input("name", { value: name, required: true, maxlength: 100, autofocus: true })), t("rename"), async (v) => {
-    const done = await save(post(path`/api/agents/${name}/rename`, { name: v.name.trim() }), t("saved"), ...TOUCHED, "/api/tokens");
-    page.go(`/agents/${encodeURIComponent(done?.agent ?? done?.new ?? v.name.trim())}`, { replace: true });
+  field(t("name"), input("name", { value: titled(name), required: true, maxlength: 100, autofocus: true })), t("rename"), async (v) => {
+    const done = await save(post(path`/api/agents/${name}/rename`, { name: mailbox(v.name) }), t("saved"), ...TOUCHED, "/api/tokens");
+    page.go(`/agents/${encodeURIComponent(done?.agent ?? done?.new ?? mailbox(v.name))}`, { replace: true });
   });
 
 const addAlias = (target) => formDialog(t("alias.add"),
@@ -78,7 +88,7 @@ function addRoute(page, agent, own) {
     const failed = targets.error ?? projects.error;
     if (!targets.data || !projects.data) throw failed;
     const rows = targets.data.targets;
-    const choices = [["", t("choose")], ...rows.map((x) => [x.address, `${x.name} · ${x.kind}`])];
+    const choices = [["", t("choose")], ...rows.map((x) => [x.address, `${titled(x.name)} · ${x.kind}`])];
     return formDialog(t("route.add"), [
       field(t("route.from"), input("agent", { value: agent ?? "", placeholder: t("route.any") })),
       field(t("project"), h("select", { name: "project" }, h("option", { value: "" }, t("all")),
@@ -117,6 +127,13 @@ async function changeAccess(page, key) {
 }
 
 // ---- Sections ----
+
+/** Opens the private page for the address and the secret that the webhook lacks. */
+async function webhook(row) {
+  const { link: made } = await post(query(path`/api/grok-routines/${row.name}/webhook`, block(row)));
+  const page = safeClaim(new URL(made, location.origin).href);
+  if (page) location.assign(page);
+}
 
 const setVisibility = (row) => (visibility) =>
   save(post("/api/visibility", { resource: row.visibility_resource, visibility }), t("saved"), ...TOUCHED)
@@ -174,7 +191,7 @@ function policy(page, agent) {
 }
 
 const routeLine = (route) => h("li", { key: route.id }, h("div", {},
-  h("span", {}, h("b", {}, route.agent ?? t("route.any")), arrow(), h("b", {}, route.target.name ?? route.target.id)), project(route.project),
+  h("span", {}, h("b", {}, titled(route.agent) ?? t("route.any")), arrow(), h("b", {}, titled(route.target.name) ?? route.target.id)), project(route.project),
   button(t("remove"), () => removeRoutes([route], t("route.remove.ask")), { kind: "danger small" })));
 
 const keyLine = (page) => (key) => h("li", { key: key.id }, h("div", {},
@@ -196,6 +213,7 @@ function details(page, data) {
       [t("registrant"), registrant(row.registrant)], [t("project.fact.created"), time(row.created_at)],
       [t("seen"), time(row.last_seen_at ?? row.last_used_at)],
     ]),
+    kind === "routine" && /^(missing|invalid) webhook/.test(row.status ?? "") && h("div", { class: "actions" }, button(t("routine.webhook"), () => webhook(row), { kind: "main" })),
     section(t("routes"), routes.length > 0 && h("ul", { class: "rows" }, routes.map(routeLine)), h("div", { class: "actions" },
       button(t("route.add"), () => addRoute(page, null, target), { icon: "plus" }),
       kind === "captain" && routes.length > 1 && button(t("route.remove.all"), () => removeRoutes(routes, t("route.remove.all.ask")), { kind: "danger" }))),
@@ -237,19 +255,22 @@ function removal(page, data) {
 export default (page) => {
   const [id] = page.args;
   if (id.startsWith("pending:")) {
-    page.title = id.slice(8);
-    return () => [heading(page.title), pending(page, page.title)];
+    const name = id.slice(8);
+    page.title = titled(name);
+    return () => [heading(page.title), pending(page, name)];
   }
   const read = page.read(address(id), { shape: DETAIL, retry: false });
   page.read("/api/projects", { shape: PROJECTS, stale: 60_000 });
   return () => {
     if ([400, 404].includes(read.error?.status) && !read.data) return notFound(t("agents.unknown"));
     const row = read.data?.agent ?? {};
-    page.title = row.name ?? row.agent ?? id.split(":").at(-1);
+    const name = row.name ?? row.agent ?? id.split(":").at(-1);
+    page.title = titled(name);
     const gone = removal(page, read.data);
+    const to = mailTo(id, row);
     return [
-      heading([avatar(page.title, row.avatar_url, "agent", appOf(read.data?.kind, row)), page.title],
-        h("div", { class: "actions" }, row.agent && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" }), gone && button(t("remove"), gone, { kind: "danger" }))),
+      heading([avatar(name, row.avatar_url, "agent", appOf(read.data?.kind, row)), page.title],
+        h("div", { class: "actions" }, to && writer(page, { to }), row.agent && read.data.kind !== "routine" && button(t("rename"), () => rename(page, row.agent), { kind: "quiet" }), gone && button(t("remove"), gone, { kind: "danger" }))),
       loaded(read, (data) => details(page, data)),
     ];
   };

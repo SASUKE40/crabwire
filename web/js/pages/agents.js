@@ -3,6 +3,7 @@
 import { changed, path, post, query } from "../api.js";
 import { h } from "../dom.js";
 import { date, t } from "../i18n.js";
+import { titled } from "../names.js";
 import { icon } from "../icons.js";
 import { setup } from "../setup.js";
 import { bool, list, maybe, shape, str } from "../shape.js";
@@ -28,7 +29,7 @@ export function routineState(status) {
 
 /** Asks, removes, and leaves `page` when it shows what is gone. */
 async function drop(name, text, address, page) {
-  if (!(await confirm(t("remove.ask", { name }), t("remove"), text))) return;
+  if (!(await confirm(t("remove.ask", { name: titled(name) }), t("remove"), text))) return;
   await save(post(address), t("removed"), ...TOUCHED);
   page?.go("/agents");
   await changed("/api/agents");
@@ -100,10 +101,10 @@ function lines(data) {
   return table(columns, rows.map((row) => ({
     key: row.id, href: `/agents/${encodeURIComponent(row.id)}`,
     cells: [
-      [avatar(row.name, row.picture, "agent", row.app), h("b", {}, row.name), lamp(row.state), row.primary && h("small", {}, t("primary"))],
+      [avatar(row.name, row.picture, "agent", row.app), h("b", {}, titled(row.name)), lamp(row.state), row.primary && h("small", {}, t("primary"))],
       ...(plain ? [] : [[row.kind, row.claim && [" ", h("a", { class: "btn small", href: row.claim }, t("claim"))]]]),
       row.projects.size || row.projects.length ? [...row.projects].map(project) : none(), ...(others ? [registrant(row.who)] : []), time(row.seen),
-      row.remove && h("button", { type: "button", class: "ghost bin", title: t("remove"), "aria-label": `${t("remove")}: ${row.name}`, onclick: (event) => run(event.currentTarget, row.remove) }, icon("trash")),
+      row.remove && h("button", { type: "button", class: "ghost bin", title: t("remove"), "aria-label": `${t("remove")}: ${titled(row.name)}`, onclick: (event) => run(event.currentTarget, row.remove) }, icon("trash")),
     ],
   })));
 }

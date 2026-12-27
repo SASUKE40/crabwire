@@ -1,8 +1,8 @@
 // The route map of a project, drawn as a switchboard: sources on the left, agents on the right, a cord per route.
 
 import { h } from "./dom.js";
-import { arrow, said, t } from "./i18n.js";
-import { agentHref, sourceHref } from "./links.js";
+import { arrow, t } from "./i18n.js";
+import { agentHref, nameOfEnd, sourceHref } from "./links.js";
 import { avatar, lamp, registrant, time } from "./ui.js";
 
 /** One cord per pair of ends; a reply along the same way makes it a two-way cord. */
@@ -23,7 +23,7 @@ const unique = (ends) => [...new Map(ends.map((end) => [end.id, end])).values()]
 
 const end = (side, state) => (item) => {
   const href = agentHref(item.id) ?? sourceHref(item);
-  const name = [avatar(said(item, "label"), item.avatar_url, agentHref(item.id) ? "agent" : "place", item.kind), h("span", {}, said(item, "label"))];
+  const name = [avatar(nameOfEnd(item), item.avatar_url, agentHref(item.id) ? "agent" : "place", item.kind), h("span", {}, nameOfEnd(item))];
   return h("li", { key: item.id }, href ? h("a", { href }, name) : h("span", { class: "end" }, name),
     h("span", { class: "port" }, side === "right" && lamp(state(item)), h("i", { class: "jack", "data-jack": `${side} ${item.id}` })));
 };
@@ -67,9 +67,9 @@ export function board(routes) {
       const route = c.route ?? c.reply;
       return h("li", { key: c.id }, h("i", { class: `swatch cord${i % 5}` }),
         h("span", {}, c.route
-          ? [said(c.left, "label"), c.reply ? " ⇄ " : arrow(), said(c.right, "label")]
-          : [said(c.right, "label"), arrow(), said(c.left, "label")]),
-        h("small", {}, [route.delivery, route.by && (registrant(route.by.identity) ?? said(route.by, "label"))].filter(Boolean).join(" · "),
+          ? [nameOfEnd(c.left), c.reply ? " ⇄ " : arrow(), nameOfEnd(c.right)]
+          : [nameOfEnd(c.right), arrow(), nameOfEnd(c.left)]),
+        h("small", {}, [route.delivery, route.by && (registrant(route.by.identity) ?? nameOfEnd(route.by))].filter(Boolean).join(" · "),
           route.at && [" ", time(route.at)]));
     })),
   ];

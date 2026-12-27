@@ -138,7 +138,7 @@ fn complete(mut row: Target, block: &str, level: Option<&str>) -> Target {
 
 fn agent_rows(app: &SharedApp) -> Result<Vec<Target>> {
     let labels: BTreeMap<String, String> = agents::registry(app).into_iter().map(|a| (a.name, a.label)).collect();
-    let names = agents::known(app)?.into_iter().filter(|n| !is_plumbing(n));
+    let names = agents::connected(app)?.into_iter().filter(|n| !is_plumbing(n));
     Ok(names
         .map(|name| {
             let avatar = avatar(app, &name);
@@ -390,10 +390,10 @@ fn no_target(to: &str) -> Error {
 
 /// Fails with the known names when no agent of this name has a mailbox.
 pub(super) fn require_agent(app: &SharedApp, name: &str) -> Result<()> {
-    let known: Vec<String> = agents::known(app)?.into_iter().filter(|n| !is_plumbing(n)).collect();
-    if known.iter().any(|n| n == name) {
+    if !is_plumbing(name) && agents::is_known(app, name)? {
         return Ok(());
     }
+    let known: Vec<String> = agents::connected(app)?.into_iter().filter(|n| !is_plumbing(n)).collect();
     Err(Error::not_found(format!("There is no agent '{name}'. Known agents: {}", known.join(", "))))
 }
 

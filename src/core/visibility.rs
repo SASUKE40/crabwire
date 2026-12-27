@@ -205,6 +205,8 @@ async fn known(app: &SharedApp, who: &Caller) -> Result<BTreeSet<String>> {
     for target in targets::all(app, false).await?.0 {
         out.extend(target_names(&target, None));
     }
+    // An agent that has not connected yet is in no list, but can have a rule.
+    out.extend(super::agents::known(app)?.iter().map(|name| format!("target:agent:{name}")));
     for project in projects::all(app, true)? {
         out.extend(project["scope"].as_str().map(|s| format!("memory:{s}")));
     }

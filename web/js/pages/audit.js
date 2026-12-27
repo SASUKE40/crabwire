@@ -3,6 +3,7 @@
 import { query } from "../api.js";
 import { h } from "../dom.js";
 import { saying, t } from "../i18n.js";
+import { titled } from "../names.js";
 import { icon } from "../icons.js";
 import { forget, paged } from "../paged.js";
 import { remark, sentence } from "../sentences.js";
@@ -29,7 +30,7 @@ const STATE = { "": "on", ok: "on", refused: "fault", error: "fault", failed: "f
 const CELLS = {
   when: (row) => time(row.at),
   project: (row) => project(row.project) || none(),
-  who: (row) => row.source && h("b", {}, row.source === "owner" ? t("owner") : row.source),
+  who: (row) => row.source && h("b", {}, row.source === "owner" ? t("owner") : titled(row.source)),
   what: (row) => h("span", { class: "said" }, lamp(STATE[row.outcome ?? ""] ?? "off", row.outcome || "ok"), h("span", {}, sentence(row), remark(row) && h("small", {}, remark(row)))),
   via: (row) => row.origin && h("small", {}, row.origin[0].toUpperCase() + platformName(row.origin).slice(1)),
 };

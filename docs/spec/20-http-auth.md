@@ -238,6 +238,7 @@ Access token b64url(32), default 3600 s. Refresh token b64url(48), default 30 da
 
 First match wins:
 
+0. The name the owner gave this client with `agent_rename`, unless another agent has it by now.
 1. `auth.source_names` (domain → agent name): suffix match on the HTTPS redirect host or metadata-document host, or a loopback host.
 2. The agent registry: first an exact metadata-document pattern, then redirect host or document host (host equals or is a subdomain of the entry).
 3. A slug of `client_name` (≤ 40 characters), if the slug is free.

@@ -382,10 +382,28 @@ pub(super) fn mark_read(app: &SharedApp, handle: &str, cursor: Option<i64>, coun
     })
 }
 
+/// What the owner wrote is no news to them, nor is what already went out to a chat.
+const FOR_THE_CONSOLE: &str =
+    "COALESCE(json_extract(i.body, '$.from.agent'), '')<>'owner' AND i.owner NOT LIKE 'block:%'";
+
 pub(super) fn is_unread(app: &SharedApp, handle: &str) -> Result<bool> {
     app.store.with(|c| {
-        let sql = format!("SELECT EXISTS (SELECT 1 FROM inbox_items i WHERE i.handle=?1 AND {UNSEEN})");
+        let sql =
+            format!("SELECT EXISTS (SELECT 1 FROM inbox_items i WHERE i.handle=?1 AND {UNSEEN} AND {FOR_THE_CONSOLE})");
         Ok(c.prepare_cached(&sql)?.query_row([handle], |r| r.get(0))?)
+    })
+}
+
+/// Conversations the console lists as unread.
+pub(super) fn unread_threads(app: &SharedApp) -> Result<u64> {
+    app.store.with(|c| {
+        let sql = format!(
+            "SELECT count(DISTINCT c.root) FROM inbox_items i JOIN conversations c ON c.handle=i.handle
+             JOIN conversations r ON r.handle=c.root
+             WHERE c.archived=0 AND r.archived=0 AND NOT (r.destination='mailbox' AND r.owner='owner')
+             AND {UNSEEN} AND {FOR_THE_CONSOLE}"
+        );
+        Ok(c.prepare_cached(&sql)?.query_row([], |r| r.get(0))?)
     })
 }
 

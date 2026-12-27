@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "Noch keine Agenten", "agents.connect": "Verbinden", "agents.connected": "Verbunden", "agents.unknown": "Agent nicht gefunden",
   "kind.client": "Client", "kind.key": "Client", "kind.mailbox": "Postfach", "kind.routine": "Routine", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Ausstehend",
-  block: "Modul", routine: "Routine", "routine.primary": "Als primär festlegen", "agent.test": "Status", address: "Adresse",
+  block: "Modul", routine: "Routine", "routine.primary": "Als primär festlegen", "routine.webhook": "Webhook hinzufügen", "agent.test": "Status", address: "Adresse",
   "setup.agent": "Mit einem Agenten", "setup.first": "Apps", "setup.third": "Agenten", "setup.any": "Beliebiger Agent", "setup.sources": "Chats und Ereignisse", "setup.coding": "Von Hand",
   keys: "Schlüssel", "key.change": "Zugriff ändern", "key.make": "Code erstellen", "key.new": "Neuer Zugriff", "key.once": "Wird nur einmal angezeigt. Gib ihn dem Agenten.",
   "key.delivered": "Für den Agenten als {name} gespeichert.", "key.revoke.old": "Alten Schlüssel widerrufen", "key.keep": "Beide behalten",
@@ -78,6 +78,7 @@ export default {
   "item.context": "Kontext", "item.conversation": "Unterhaltung", "item.count_one": "{count} Ereignis", "item.count_other": "{count} Ereignisse",
   "item.trust": "Vertrauen: {level}", "item.thread": "Thread {id}", "item.message.id": "Nachricht {id}", "item.answers": "Antwort hierauf",
   "side.owner": "Eigentümer", "side.agent": "Agent", "side.external": "Extern", "side.system": "crabwire",
+  "write.new": "Neue Nachricht", "write.to": "An {name} schreiben", "write.sent": "Gesendet", "error.send_refused": "Nicht gesendet.",
   "write.waits": "{who} möchte posten in", "pause.why": "Pausiert nach {count} Runden", "pause.resume": "Fortsetzen", "pause.resumed": "Geht weiter",
   "notice.approved": "Genehmigt und gesendet", "notice.rejected": "Abgelehnt", "notice.send-failed": "Genehmigt, aber von Slack nicht angenommen",
   "notice.decide-refused": "Schon entschieden oder abgelaufen", "notice.avatar-saved": "Bild gespeichert", "notice.avatar-refused": "Das Bild wurde nicht angenommen",

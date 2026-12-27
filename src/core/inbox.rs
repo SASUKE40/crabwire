@@ -121,6 +121,10 @@ pub fn unread(app: &SharedApp, agent: &str) -> Result<u64> {
 pub fn is_unread(app: &SharedApp, handle: &str) -> Result<bool> {
     items::is_unread(app, handle)
 }
+/// Conversations with something unread in them, answers included.
+pub fn unread_threads(app: &SharedApp) -> Result<u64> {
+    items::unread_threads(app)
+}
 /// Marks a handle's items read in the console, up to `cursor` or all of them. Their agents still get them. A digest is
 /// marked only while it still has `count` events. True when something changed.
 pub fn mark_read(app: &SharedApp, handle: &str, cursor: Option<i64>, count: Option<u64>) -> Result<bool> {

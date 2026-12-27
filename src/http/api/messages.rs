@@ -31,9 +31,11 @@ const TITLE_CHARS: usize = 120;
 pub fn routes() -> Router<SharedApp> {
     Router::new()
         .route("/api/inbox", get(list))
+        .route("/api/inbox/count", get(count))
         .route("/api/inbox/actions", post(act))
         .route("/api/inbox/pauses/{root}/resume", post(resume))
         .route("/api/conversations/{handle}", get(conversation))
+        .route("/api/conversations/{handle}/messages", post(write))
         .route("/api/send", post(send))
         .route("/api/slack/requests/{rid}/{verb}", post(decide))
 }
@@ -139,6 +141,10 @@ impl Thread {
         let (c, first, from) = (&self.root, &self.first, self.from());
         let address = c.target.clone().unwrap_or_default();
         let target = names.get(&address);
+        let mut unread = false;
+        for handle in &self.handles {
+            unread = unread || inbox::is_unread(app, handle)?;
+        }
         let kind_of = |block: &str| app.block(block).map_or(block.to_string(), |b| b.cfg().kind.clone());
         let sending = c.ref_.as_deref().filter(|_| c.is_mailbox()).unwrap_or(&c.owner);
         let mut row = json!({
@@ -147,7 +153,7 @@ impl Thread {
             "created_at": util::iso(c.created_at), "updated_at": util::iso(c.updated_at),
             "first_sender": sender(app, from, names), "first_target": target_name(app, target, &address),
             "target_kind": target.map_or_else(|| address_kind(&address), |t| Some(t.kind.as_str())),
-            "destination_kind": kind_of(&c.destination), "unread": inbox::is_unread(app, &c.handle)?,
+            "destination_kind": kind_of(&c.destination), "unread": unread,
         });
         let mut put = |key: &str, value: Option<Value>| {
             if let Some(value) = value {
@@ -249,7 +255,12 @@ impl Filters {
 
     fn fits(&self, app: &SharedApp, thread: &Thread, row: &Value) -> Result<bool> {
         let any = |wanted: &Option<String>, places: &[&Value]| {
-            let has = |w: &String| places.iter().any(|v| v.as_str().is_some_and(|s| s.to_lowercase().contains(w)));
+            // The dashboard shows `grok-bot` as "Grok Bot".
+            let has = |w: &String| {
+                let name = w.replace(' ', "-");
+                let mut texts = places.iter().filter_map(|v| v.as_str()).map(str::to_lowercase);
+                texts.any(|s| s.contains(w) || s.contains(&name))
+            };
             wanted.as_ref().is_none_or(has)
         };
         let from = &row["first_sender"];
@@ -335,6 +346,12 @@ async fn list(State(app): App, params: Params) -> Answer {
     })))
 }
 
+/// For the menu: unread conversations, and what waits for a decision of the owner.
+async fn count(State(app): App) -> Answer {
+    let waiting = messaging::pauses(&app)?.len() + slack::pending_writes(&app)?.len();
+    Ok(Json(json!({"unread": inbox::unread_threads(&app)?, "waiting": waiting})))
+}
+
 // ---- One conversation ----
 
 const ITEM: &[&str] = &[
@@ -372,27 +389,53 @@ fn item(app: &SharedApp, item: &Value, names: &Names) -> Value {
     out.into()
 }
 
-async fn conversation(State(app): App, owner: Owner, Path(handle): Path<String>, params: Params) -> Answer {
-    let after = params.int("cursor", 0, 0..=i64::MAX)?;
-    let limit = params.int("limit", 100, 1..=200)?;
+/// The first message of the thread that a handle belongs to.
+fn root_of(app: &SharedApp, owner: &Owner, handle: &str) -> Result<Conversation, Failure> {
     let missing = || Failure::new(404, "conversation not found");
     let who = owner.caller();
-    let open = |handle: &str| match conversations::readable(&app, &who, handle) {
+    let open = |handle: &str| match conversations::readable(app, &who, handle) {
         Ok(c) => Ok(c),
         Err(e) if e.status == 404 => Err(missing()),
         Err(e) => Err(e.into()),
     };
-    let given = open(&handle)?;
+    let given = open(handle)?;
     let root = if given.root() == given.handle { given } else { open(given.root())? };
-    if is_owners_own(&root) {
-        return Err(missing());
-    }
+    if is_owners_own(&root) { Err(missing()) } else { Ok(root) }
+}
+
+async fn conversation(State(app): App, owner: Owner, Path(handle): Path<String>, params: Params) -> Answer {
+    let after = params.int("cursor", 0, 0..=i64::MAX)?;
+    let limit = params.int("limit", 100, 1..=200)?;
+    let root = root_of(&app, &owner, &handle)?;
+    let partners: Vec<Value> = messaging::partners(&app, &root)?
+        .iter()
+        .map(|agent| json!({"agent": agent, "name": agents::label(&app, agent)}))
+        .collect();
     let names = Names::load(&app).await?;
     let thread = Thread::load(&app, root)?;
     let items = inbox::items_of(&app, &thread.handles, after, limit as u32)?;
     let cursor = items.last().and_then(|i| i["cursor"].as_i64()).unwrap_or(after);
     let items: Vec<Value> = items.iter().map(|i| item(&app, i, &names)).collect();
-    Ok(Json(json!({"conversation": thread.row(&app, &names)?, "items": items, "cursor": cursor})))
+    Ok(Json(json!({"conversation": thread.row(&app, &names)?, "items": items, "cursor": cursor, "partners": partners})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Write {
+    text: String,
+    to: Option<String>,
+}
+
+/// The owner writes to an agent of the thread.
+async fn write(State(app): App, owner: Owner, Path(handle): Path<String>, Body(w): Body<Write>) -> Answer {
+    if w.text.trim().is_empty() {
+        return Err(Failure::invalid());
+    }
+    let root = root_of(&app, &owner, &handle)?;
+    let sent = messaging::write(&app, &owner.caller(), &root, w.to.as_deref(), &w.text).await;
+    let sent = sent.map_err(Failure::refused("send_refused"))?;
+    let applies = |key: &&&str| sent.get(**key).is_some_and(|v| !v.is_null());
+    Ok(Json(SENT.iter().filter(applies).map(|k| (k.to_string(), sent[*k].clone())).collect()))
 }
 
 // ---- Sending ----
@@ -480,7 +523,15 @@ async fn act(State(app): App, Body(a): Body<Act>) -> Answer {
     let mut updated = vec![];
     for handle in handles {
         let known = conversations::get(&app, &handle)?.is_some_and(|c| !is_owners_own(&c));
-        if known && !conversations::is_archived(&app, &handle)? && inbox::mark_read(&app, &handle, a.cursor, a.count)? {
+        if !known || conversations::is_archived(&app, &handle)? {
+            continue;
+        }
+        // The answers belong to it.
+        let mut moved = false;
+        for part in conversations::linked(&app, &handle)? {
+            moved |= inbox::mark_read(&app, &part, a.cursor, a.count)?;
+        }
+        if moved {
             updated.push(handle);
         }
     }

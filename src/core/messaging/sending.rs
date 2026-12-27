@@ -321,8 +321,8 @@ async fn check(app: &SharedApp, who: &Caller, address: &Address, project: Option
         return Err(Error::forbidden("This key has no access to that target."));
     }
     if let Address::Agent { name, .. } = address {
-        let known = agents::known(app)?;
-        if !known.contains(name) {
+        if !agents::is_known(app, name)? {
+            let known = agents::connected(app)?;
             return Err(Error::not_found(format!("unknown agent '{name}'; known agents: {}", known.join(", "))));
         }
         if *name == who.agent {

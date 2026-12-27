@@ -47,7 +47,7 @@ export default {
 
   "agents.none": "아직 에이전트가 없어요", "agents.connect": "연결하기", "agents.connected": "연결됨", "agents.unknown": "에이전트를 찾을 수 없어요",
   "kind.client": "클라이언트", "kind.key": "클라이언트", "kind.mailbox": "메시지함", "kind.routine": "루틴", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "대기 중",
-  block: "모듈", routine: "루틴", "routine.primary": "기본으로 설정", "agent.test": "상태", address: "주소",
+  block: "모듈", routine: "루틴", "routine.primary": "기본으로 설정", "routine.webhook": "웹훅 추가", "agent.test": "상태", address: "주소",
   "setup.agent": "에이전트에게 맡기기", "setup.first": "앱", "setup.third": "에이전트", "setup.any": "모든 에이전트", "setup.sources": "채팅 및 이벤트", "setup.coding": "직접 설정",
   keys: "키", "key.change": "접근 권한 변경", "key.make": "코드 만들기", "key.new": "새 접근 권한", "key.once": "한 번만 표시돼요. 에이전트에게 전달해 주세요.",
   "key.delivered": "에이전트용 키를 {name} 이름으로 저장했어요.", "key.revoke.old": "이전 키 폐기", "key.keep": "둘 다 유지",
@@ -78,6 +78,7 @@ export default {
   "item.context": "맥락", "item.conversation": "대화", "item.count_other": "이벤트 {count}개",
   "item.trust": "신뢰도: {level}", "item.thread": "스레드 {id}", "item.message.id": "메시지 {id}", "item.answers": "원본 보기",
   "side.owner": "소유자", "side.agent": "에이전트", "side.external": "외부", "side.system": "crabwire",
+  "write.new": "새 메시지", "write.to": "{name}에게 메시지 쓰기", "write.sent": "보냈습니다", "error.send_refused": "보내지 못했습니다.",
   "write.waits": "{who}의 게시 요청:", "pause.why": "{count}턴 후 일시 정지됨", "pause.resume": "재개", "pause.resumed": "재개했어요",
   "notice.approved": "승인하고 보냈어요", "notice.rejected": "거절했어요", "notice.send-failed": "승인했지만 Slack에 보내지 못했어요",
   "notice.decide-refused": "이미 처리됐거나 만료됐어요", "notice.avatar-saved": "이미지를 저장했어요", "notice.avatar-refused": "사용할 수 없는 이미지예요",

@@ -19,6 +19,7 @@ pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS client_agents (
     client_id TEXT PRIMARY KEY, agent TEXT NOT NULL UNIQUE, at REAL NOT NULL
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS chosen_names (client_id TEXT PRIMARY KEY, agent TEXT NOT NULL) WITHOUT ROWID;
 ";
 
 #[derive(Debug, Clone, Default)]
@@ -205,6 +206,16 @@ pub fn known(app: &SharedApp) -> Result<Vec<String>> {
     Ok(out.into_iter().collect())
 }
 
+/// The agents to show in a list: those with a key or a sign-in, and the owner. A preset can be written to by name before
+/// it connects, but it is no choice to offer.
+pub fn connected(app: &SharedApp) -> Result<Vec<String>> {
+    let mut out: BTreeSet<String> = keyed(app).collect();
+    out.insert("owner".into());
+    out.extend(pairing::agents(app)?);
+    out.extend(oauth::clients(app)?.iter().filter_map(|c| c.get("agent")?.as_str().map(str::to_string)));
+    Ok(out.into_iter().collect())
+}
+
 /// Agents that static keys belong to.
 pub(super) fn keyed(app: &SharedApp) -> impl Iterator<Item = String> {
     let mapped = app.cfg.inbox_keys();
@@ -226,6 +237,9 @@ pub fn name_for_client(
     client_name: Option<&str>,
     redirect_uri: &str,
 ) -> Result<String> {
+    if let Some(name) = chosen_name(app, client_id)? {
+        return Ok(name);
+    }
     let redirect = plain_url(redirect_uri);
     let document = plain_url(client_id).filter(|u| u.scheme() == "https");
     if let Some(name) = from_source_names(app, redirect.as_ref(), document.as_ref()) {
@@ -260,6 +274,24 @@ pub fn name_for_client(
         }
         Err(Error::internal("no free agent name for this client"))
     })
+}
+
+/// The name the owner gave a client that signs in with OAuth, unless someone else has it by now.
+fn chosen_name(app: &SharedApp, client_id: &str) -> Result<Option<String>> {
+    let sql = "SELECT agent FROM chosen_names WHERE client_id=?1";
+    let chosen: Option<String> = app.store.with(|c| Ok(c.query_row(sql, [client_id], |r| r.get(0)).optional()?))?;
+    let Some(name) = chosen else { return Ok(None) };
+    let names = Names::of(app, client_id)?;
+    Ok(Some(name).filter(|n| names.own.contains(n) || !names.taken.contains(n)))
+}
+
+/// Notes the new name of an agent for all of its clients. The rename itself is the caller's.
+pub(super) fn choose_name(c: &rusqlite::Connection, agent: &str, name: &str) -> Result<()> {
+    c.execute(
+        "INSERT OR REPLACE INTO chosen_names SELECT id, ?2 FROM oauth_clients WHERE agent=?1",
+        params![agent, name],
+    )?;
+    Ok(())
 }
 
 /// The slug, then `<slug>-<hash>`, `<slug>-<hash>-2`, ... each cut to the 40 characters of an agent name.

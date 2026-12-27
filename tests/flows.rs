@@ -245,8 +245,11 @@ async fn an_app_signs_in_and_out() {
     let (access, second) = (text(&renewed, "access_token"), text(&renewed, "refresh_token"));
     site.tool(&access, "inbox", json!({})).await;
 
-    site.refused(OWNER, "agent_rename", json!({"old": "note-taker", "new": "notes"})).await;
-    assert!(consent().await.text.contains("agent:note-taker"), "a client keeps its name");
+    site.tool(OWNER, "agent_rename", json!({"old": "note-taker", "new": "notes"})).await;
+    site.tool(&access, "send", json!({"to": "codex", "task": "again"})).await;
+    let seen = site.tool(CODEX, "inbox", json!({})).await;
+    assert_eq!(seen["items"][0]["from"]["agent"], "notes", "it stays signed in");
+    assert!(consent().await.text.contains("agent:notes"), "a client keeps the name it was given");
 
     // A stolen refresh token used late ends the whole grant.
     site.app

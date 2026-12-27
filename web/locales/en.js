@@ -48,7 +48,7 @@ export default {
 
   "agents.none": "No agents yet", "agents.connect": "Connect", "agents.connected": "Connected", "agents.unknown": "No such agent",
   "kind.client": "Client", "kind.key": "Client", "kind.mailbox": "Mailbox", "kind.routine": "Routine", "kind.captain": "Captain", "kind.dot": "Dot", "kind.pending": "Waiting",
-  block: "Block", routine: "Routine", "routine.primary": "Make primary", "agent.test": "Status", address: "Address",
+  block: "Block", routine: "Routine", "routine.primary": "Make primary", "routine.webhook": "Add webhook", "agent.test": "Status", address: "Address",
   "setup.agent": "With an agent", "setup.first": "Apps", "setup.third": "Agents", "setup.any": "Any Agent", "setup.sources": "Chats and events", "setup.coding": "By hand",
   keys: "Keys", "key.change": "Change access", "key.make": "Make a code", "key.new": "New access", "key.once": "Shown once. Give it to the agent.",
   "key.delivered": "Stored for the agent as {name}.", "key.revoke.old": "Revoke the old key", "key.keep": "Keep both",
@@ -79,6 +79,7 @@ export default {
   "item.context": "Context", "item.conversation": "Conversation", "item.count_one": "{count} event", "item.count_other": "{count} events",
   "item.trust": "trust: {level}", "item.thread": "thread {id}", "item.message.id": "message {id}", "item.answers": "answers this",
   "side.owner": "Owner", "side.agent": "Agent", "side.external": "Outside", "side.system": "crabwire",
+  "write.new": "New message", "write.to": "Write to {name}", "write.sent": "Sent", "error.send_refused": "Not sent.",
   "write.waits": "{who} wants to post to", "pause.why": "Paused after {count} turns", "pause.resume": "Let it continue", "pause.resumed": "Continues",
   "notice.approved": "Approved and sent", "notice.rejected": "Rejected", "notice.send-failed": "Approved, but Slack did not take it",
   "notice.decide-refused": "Already decided, or expired", "notice.avatar-saved": "Picture saved", "notice.avatar-refused": "The picture was not accepted",
