@@ -406,16 +406,34 @@ fn rename_entry(tx: &Transaction, list: &str, from: &str, to: &str) -> Result<()
     Ok(())
 }
 
-/// Ends running calls that still use the old slug of a renamed project.
-pub(super) fn project_renamed(app: &SharedApp, slug: &str) -> Result<()> {
-    let agents: Vec<String> = app.store.with(|c| {
+/// Takes a deleted project out of the limits of all agents. A limit that is empty now still allows nothing.
+pub(super) fn remove_project(tx: &Transaction, slug: &str) -> Result<()> {
+    for list in ["scopes", "targets"] {
+        tx.execute(
+            &format!(
+                "UPDATE agent_access SET {list}=(SELECT json_group_array(value) FROM json_each({list}) WHERE lower(value)<>?1)
+                 WHERE EXISTS (SELECT 1 FROM json_each({list}) WHERE lower(value)=?1)"
+            ),
+            [format!("project:{slug}")],
+        )?;
+    }
+    Ok(())
+}
+
+/// Agents whose key or limits name the project.
+pub(super) fn project_users(app: &SharedApp, slug: &str) -> Result<Vec<String>> {
+    app.store.with(|c| {
         let mut q = c.prepare(
             "SELECT agent FROM pair_keys WHERE project=?1 AND revoked_at IS NULL
              UNION SELECT agent FROM agent_access, json_each(scopes) WHERE value='project:'||?1",
         )?;
         Ok(q.query_map([slug], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
-    })?;
-    agents.into_iter().for_each(|agent| app.bus.emit(Event::Access { agent }));
+    })
+}
+
+/// Ends running calls that still use the old slug of a renamed project.
+pub(super) fn project_renamed(app: &SharedApp, slug: &str) -> Result<()> {
+    project_users(app, slug)?.into_iter().for_each(|agent| app.bus.emit(Event::Access { agent }));
     Ok(())
 }
 

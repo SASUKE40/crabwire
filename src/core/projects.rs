@@ -348,6 +348,44 @@ fn rename(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     Ok(())
 }
 
+/// Deletes a project with its notes, and everything that depends on it. Messages, agents and what wakes them stay, no
+/// longer tied to a project. The owner does this in the console; no tool does.
+pub fn delete(app: &SharedApp, who: &Caller, slug: &str) -> Result<()> {
+    access::require_owner(who)?;
+    let slug = normalise(slug);
+    let users = access::project_users(app, &slug)?;
+    let notes = app.store.tx(|tx| {
+        if tx.execute("DELETE FROM projects WHERE slug=?1", [&slug])? == 0 {
+            return Err(missing(&slug));
+        }
+        let address = format!("project:{slug}");
+        let notes = memory::delete_scope(tx, &address, &who.agent)?;
+        visibility::remove_project(tx, &slug)?;
+        targets::remove_project(tx, &slug)?;
+        super::modes::remove_project(tx, &slug)?;
+        pairing::remove_project(tx, &slug)?;
+        access::remove_project(tx, &slug)?;
+        // The seeds stay, or the next start would bring back a route of the configuration for a project that is gone.
+        for table in Store::tables_with(tx, "project")?.iter().filter(|table| *table != "route_seeds") {
+            let sql = "SELECT \"notnull\" FROM pragma_table_info(?1) WHERE name='project'";
+            let change = if tx.query_row(sql, [table], |r| r.get(0))? {
+                format!("DELETE FROM \"{table}\"")
+            } else {
+                format!("UPDATE \"{table}\" SET project=NULL")
+            };
+            tx.execute(&format!("{change} WHERE project=?1"), [&slug])?;
+        }
+        Ok(notes)
+    })?;
+    announce(app, who, "project_delete", &slug, format!("with {notes} notes"));
+    targets::invalidate(app);
+    users.into_iter().for_each(|agent| app.bus.emit(Event::Access { agent }));
+    for topic in ["routes", "memory", "connections", "visibility"] {
+        app.bus.emit(Event::Changed { topic });
+    }
+    Ok(())
+}
+
 /// True when some block still has to find its counterpart of this project.
 fn has_open_links(app: &SharedApp, project: &Value) -> bool {
     app.blocks().values().flat_map(|b| block_link_keys(b.as_ref())).any(|key| project["links"].get(&key).is_none())
@@ -769,5 +807,46 @@ mod tests {
         assert_eq!(routes::list(&app).unwrap()[0]["project"], "globe");
         assert_eq!(visibility::overrides(&app).unwrap()[0].0, "memory:project:globe");
         assert_eq!(targets::aliases(&app).unwrap()[0]["target"], "project:globe");
+    }
+
+    #[tokio::test]
+    async fn deleting_takes_the_notes_and_keeps_the_rest() {
+        let (app, _) = setup();
+        make(&app, "atlas", Value::Null, false);
+        make(&app, "web", Value::Null, false);
+        let note = async |slug: &str| {
+            let args =
+                json!({"scope": format!("project:{slug}"), "namespace": "facts", "title": "Colour", "body": "Blue"});
+            memory::call(&app, &owner(), "memory_write", args).await.unwrap();
+        };
+        note("atlas").await;
+        note("web").await;
+        routes::set(&app, &owner(), json!({"target": "alpha:captain:c", "project": "atlas"})).unwrap();
+        visibility::put(&app, "memory:project:atlas", Some("shared".into())).unwrap();
+        targets::set_alias(&app, &owner(), "main", "project:atlas").await.unwrap();
+        let sql = "CREATE TABLE other (project TEXT); INSERT INTO other VALUES ('atlas'), ('web');
+            INSERT INTO pair_codes (code, agent, project, created_by, expires_at) VALUES ('c', 'cue', 'atlas', 'owner', 9e9);
+            INSERT INTO pair_keys (id, token, agent, project, grants, created_by, created_at)
+                VALUES ('k', 't', 'cue', 'atlas', '[\"agent:cue\",\"project:atlas\"]', 'owner', 0);
+            INSERT INTO agent_access (agent, scopes, updated_at, updated_by) VALUES ('hark', '[\"project:atlas\"]', 0, 'owner')";
+        app.store.with(|c| Ok(c.execute_batch(sql)?)).unwrap();
+        let count = |sql: &str| app.store.with(|c| Ok(c.query_row(sql, [], |r| r.get::<_, i64>(0))?)).unwrap();
+
+        let guest = Caller { owner: false, ..owner() };
+        assert!(delete(&app, &guest, "atlas").is_err());
+        assert!(get(&app, "atlas").unwrap().is_some());
+
+        delete(&app, &owner(), "atlas").unwrap();
+        assert!(get(&app, "atlas").unwrap().is_none() && get(&app, "web").unwrap().is_some());
+        assert_eq!(count("SELECT count(*) FROM memory_entries WHERE deleted_at IS NULL AND scope='project:web'"), 1);
+        assert_eq!(count("SELECT count(*) FROM memory_entries WHERE deleted_at IS NULL"), 1);
+        assert_eq!(count("SELECT count(*) FROM other WHERE project IS NULL"), 1);
+        assert!(routes::list(&app).unwrap().is_empty() && targets::aliases(&app).unwrap().is_empty());
+        assert!(visibility::overrides(&app).unwrap().is_empty());
+        // A code for this project must not turn into one for everything, nor a limit into no limit.
+        assert_eq!(count("SELECT count(*) FROM pair_codes"), 0);
+        assert_eq!(count("SELECT count(*) FROM pair_keys WHERE project IS NULL AND grants='[\"agent:cue\"]'"), 1);
+        assert_eq!(count("SELECT count(*) FROM agent_access WHERE scopes='[]'"), 1);
+        assert_eq!(delete(&app, &owner(), "atlas").unwrap_err().code, "not_found");
     }
 }

@@ -308,8 +308,8 @@ async fn setup(State(app): App) -> Answer {
         "Connect yourself to crabwire, the relay between my agents. Add {mcp_url} to your MCP servers (streamable \
          HTTP) and sign in with OAuth. If you cannot sign in, ask me for a pairing code and exchange it with \
          POST {}/connect. Then call connect with what=\"mcp-client\", do the steps it returns, and finish with \
-         setup_test. Then listen to crabwire until I tell you to stop: read inbox, subscribe to its MCP events, or keep \
-         calling wait if you have none, and answer what arrives.",
+         setup_test. Then listen to crabwire and answer what arrives: through its MCP events, else through a webhook that \
+         starts you (connect with what=\"wake\"), else by calling wait.",
         mcp_url.trim_end_matches("/mcp"),
     );
     Ok(Json(json!({

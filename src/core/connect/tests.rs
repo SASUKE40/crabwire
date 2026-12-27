@@ -350,6 +350,49 @@ async fn an_agent_enters_the_webhook_itself() {
 }
 
 #[tokio::test]
+async fn any_agent_can_save_the_webhook_that_wakes_it() {
+    let app = app_env(json!({"grok-routine": {"routines": {}}}), &[]);
+    let who = Caller { agent: "hark".into(), ..owner() };
+    let connect = async |choose: Value| ask(&app, &who, json!({"what": "wake", "choose": choose})).await.unwrap();
+    let out = connect(json!({})).await;
+    assert_eq!((&out["complete"], &out["next"][0]["call"]["arguments"]["what"]), (&json!(false), &json!("wake")));
+    assert!(out["routine_setup"].is_null());
+
+    let url = json!({"webhook_url": "https://example.com/start"});
+    connect(url.clone()).await;
+    let saved = |app: &SharedApp| serde_json::to_string(&config::stored_blocks(&app.store).unwrap()).unwrap();
+    assert!(saved(&app).contains("hark"), "{}", saved(&app));
+
+    // After the reload that follows.
+    let row = json!({"routines": {"hark": {"auth": "key"}}});
+    let app = app_env(json!({"grok-routine": row}), &[]);
+    config::save_block(&app, "grok-routine", row).unwrap();
+    let out = ask(&app, &who, json!({"what": "wake", "choose": url})).await.unwrap();
+    let woken = |agent: &str| crate::core::wakes::routine_for(&app, agent, Some("site")).unwrap().map(|r| r.name);
+    assert_eq!((woken("hark").as_deref(), woken("grok")), (Some("hark"), None), "{out}");
+    assert_eq!(out["next"][0]["call"]["arguments"]["to"], "agent:hark");
+    assert!(claims::secret(&app, "GROK_ROUTINE_HARK_SECRET").is_some_and(|key| key.len() == 32), "a key of its own");
+
+    let private = json!({"what": "wake", "choose": {"webhook_url": "http://127.0.0.1/x", "replace": "url"}});
+    assert!(ask(&app, &who, private).await.is_err());
+    let guest = Caller { owner: false, ..who.clone() };
+    let out = ask(&app, &guest, json!({"what": "wake"})).await.unwrap();
+    assert!(out["next"][0]["do"].as_str().unwrap().contains("owner access"));
+
+    app.store
+        .with(|c| {
+            let sql =
+                "INSERT INTO oauth_tokens (hash, kind, family, client_id, agent, resource, created_at, expires_at)
+                       VALUES ('h', 'access', 'h', 'h', 'hark', '', 0, 9e9)";
+            Ok(c.execute(sql, [])?)
+        })
+        .unwrap();
+    crate::core::pairing::remove(&app, &owner(), "hark").unwrap();
+    assert!(woken("hark").is_none() && !saved(&app).contains("hark"));
+    assert!(claims::secret(&app, "GROK_ROUTINE_HARK_URL").is_none());
+}
+
+#[tokio::test]
 async fn a_grok_bot_gets_its_name_and_its_routine() {
     let routines = json!({"grok-routine": {"routines": {"daily": {"auth": "key"}}}});
     let app = app_env(routines, &[]);

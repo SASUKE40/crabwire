@@ -49,7 +49,7 @@ The `MCP-Protocol-Version` request header picks the era:
 | absent, or `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` | **handshake** era |
 | anything else | **modern** era; only `2026-07-28` is served |
 
-Responses are always one JSON body (`application/json`), never SSE, except `subscriptions/listen` (section 7).
+Responses are always one JSON body (`application/json`), never SSE, except the event streams (section 7).
 
 ### 2.1 Handshake era
 
@@ -62,7 +62,8 @@ HTTP-level errors **(observed)**:
 
 | Case | HTTP | JSON-RPC body |
 |---|---|---|
-| GET, DELETE, … | 405, `Allow: POST` | -32600, `id:null` |
+| GET with `text/event-stream` in `Accept` | 200, the event stream (section 7.1) | |
+| other GET, DELETE, … | 405, `Allow: POST` | -32600, `id:null` |
 | `Accept` does not allow `application/json` (`*/*` is fine) | 406 | -32600 |
 | Wrong `Content-Type` | 400 | none, plain text |
 | Bad JSON | 400 | -32700, `id:null` |
@@ -156,7 +157,7 @@ Text, joined by blank lines:
   `crabwire://setup/<kind>`, `text/markdown`. The prompt returns one user message.
 - One resource template: `crabwire://inbox/{token}`, name `inbox`, `application/json` (section 7).
 - Unknown resource: -32602 with `data:{"uri":"…"}`. Unknown prompt: -32602.
-- Not implemented (-32601): `logging/setLevel`, `completion/complete`, `resources/subscribe`.
+- Not implemented (-32601): `logging/setLevel`, `completion/complete`.
 
 ---
 
@@ -274,7 +275,8 @@ result has no `agent:` prefix, and it refuses `in_reply_to` and `forward`. The s
 
 ## 5. MCP Events (webhook subscriptions)
 
-The default way for an agent to listen; the texts for agents name it first, then `subscriptions/listen`, then `wait` in a loop.
+The default way for an agent to listen; the texts for agents name MCP events first (this and the streams of
+section 7.1), then a webhook of their app (`connect(what="wake")`), then `wait` in a loop.
 
 Extension `io.modelcontextprotocol/events`; works in both eras. One event: `switchboard.message.created`.
 
@@ -470,6 +472,14 @@ restarts. Reading another mailbox's URI, or a wrong one, is -32603 with `data:{"
 - The listen call itself does not check whose URI it is; the protection is that the URI cannot be guessed. A Rust version may refuse
   URIs of other mailboxes instead.
 - At most 1024 open streams. A stream that falls 1024 events behind is ended. A normal end sends a final result frame.
+
+Handshake era: `GET /mcp` with `text/event-stream` in `Accept` opens a stream for the caller's own inbox.
+
+- First a comment line, then `notifications/resources/updated` with `params.uri` `crabwire://inbox/me` when something is unread, and
+  again for each new item under the rules above. Frames have no `_meta`; no result ends the stream.
+- `resources/subscribe` and `resources/unsubscribe` answer `{}` for `crabwire://inbox/me`, else -32602. Nothing is kept: the stream
+  reports the inbox either way, so a client that connects again misses nothing after a restart.
+- 405 as before for a caller that may not read its inbox, or when no stream is free.
 
 ### 7.2 Plain HTTP reading
 

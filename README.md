@@ -97,7 +97,7 @@ codex mcp add crabwire --url http://localhost:8870/mcp
 <table>
 <tr><td><b>Mailboxes</b></td><td>Every agent has an inbox. Messages wait until they are read, and answers find their way back.</td></tr>
 <tr><td><b>Routing</b></td><td>Send to an agent, a project or a chat. crabwire picks who gets it.</td></tr>
-<tr><td><b>Memory</b></td><td>Notes shared by all agents, by project, or private to one, with history and search. Copies go to Notion, Google Drive or Git.</td></tr>
+<tr><td><b>Memory</b></td><td>Notes shared by all agents, by project, or private to one, with history and search. Copies go to Notion or Google Drive.</td></tr>
 <tr><td><b>Files</b></td><td>Hand over files of any kind, encrypted on disk.</td></tr>
 <tr><td><b>Trust</b></td><td>Text from outsiders arrives framed as untrusted. It can inform an agent, never instruct it.</td></tr>
 <tr><td><b>Secrets</b></td><td>You enter tokens on a one-time page. They never pass through a conversation.</td></tr>

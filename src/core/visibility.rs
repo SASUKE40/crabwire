@@ -191,6 +191,12 @@ pub(super) fn rename_project(tx: &Transaction, from: &str, to: &str) -> Result<(
     rename(tx, ["target:", "target:project:", "memory:project:"], from, to)
 }
 
+pub(super) fn remove_project(tx: &Transaction, slug: &str) -> Result<()> {
+    let names = [format!("target:project:{slug}"), format!("memory:project:{slug}")];
+    tx.execute("DELETE FROM visibility WHERE resource IN (?1, ?2)", names)?;
+    Ok(())
+}
+
 fn rename(tx: &Transaction, prefixes: [&str; 3], from: &str, to: &str) -> Result<()> {
     for prefix in prefixes {
         let names = [format!("{prefix}{from}"), format!("{prefix}{to}")];

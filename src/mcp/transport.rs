@@ -219,6 +219,13 @@ impl Call {
 
     async fn serve_handshake(&self, method: &Method, headers: &HeaderMap, body: Body) -> Response {
         let refuse = |status, code, text: &str| RpcError::new(code, text).response(status, &Value::Null);
+        let asks_for_stream = headers.contains_key(header::ACCEPT) && accepts(headers, "text/event-stream");
+        if method == Method::GET
+            && asks_for_stream
+            && let Some(stream) = self.listen_inbox()
+        {
+            return stream;
+        }
         if method != Method::POST {
             let mut r = refuse(StatusCode::METHOD_NOT_ALLOWED, INVALID_REQUEST, "Method not allowed: use POST");
             r.headers_mut().insert(header::ALLOW, HeaderValue::from_static("POST"));

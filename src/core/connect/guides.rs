@@ -52,7 +52,9 @@ pub const KINDS: &[KindInfo] = &[
     kind_of("grok", "Grok", &["agent"], "\
 - Grok reaches the server as a custom connector. That needs a public HTTPS address.
 - For Grok to act on messages by itself, set up `grok-bot` afterwards."),
-    kind_of("muse", "Muse", &["agent"], "- Muse reaches the server as an MCP connection. That needs a public HTTPS address."),
+    kind_of("muse", "Muse", &["agent"], "\
+- Muse reaches the server as a custom connector, which it makes when it is asked in a new chat. That needs a public HTTPS address.
+- Muse has no webhook. A resident listener of its own keeps the MCP event stream open: a `GET` on the MCP address with `Accept: text/event-stream`."),
     kind_of(
         "coding-agent",
         "a coding agent",
@@ -203,6 +205,17 @@ pub const KINDS: &[KindInfo] = &[
 - `auth` is `key` (sent in a header) or `signature` (each call is signed). `header` is only needed when Grok expects a name other than the usual one.
 - `webhook_url` and `webhook_secret` are the address and the key of the webhook. Pass them yourself when you can read them; they are stored encrypted and never shown. Otherwise the owner enters them on a private page.
 - One webhook wakes the bot for every message, whatever project it is about.
+- `replace` changes the `url` or the `secret` that is saved.",
+    ),
+    kind_of(
+        "wake",
+        "a webhook that wakes you",
+        &["auth", "header", "webhook_url", "webhook_secret", "replace"],
+        "\
+- For an agent whose client has no MCP events, in an app that can start it with a webhook. The agent sets this up for itself.
+- `webhook_url` is the address of the webhook, `webhook_secret` its key. Leave the key out when the webhook has none.
+- The key goes into the header `Authorization: Bearer`, or as it is into the one named in `header`. With `auth` as `signature` each call is signed instead.
+- One webhook wakes the agent for every message. The call has the message and its handle.
 - `replace` changes the `url` or the `secret` that is saved.",
     ),
     kind_of(

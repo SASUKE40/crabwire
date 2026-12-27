@@ -7,7 +7,7 @@ import { titled } from "./names.js";
 const OUTCOMES = { refused: "refused", error: "failed", failed: "failed", duplicate: "duplicate", dropped: "dropped", queued: "queued" };
 
 /** Actions whose target is an agent, by its bare name. */
-const ABOUT_AGENTS = /^(agent_|connect_|routine_|register$|send$|delegate$|fire$|reply$|listen_note$)/;
+const ABOUT_AGENTS = /^(agent_|connect_|routine_|register$|send$|delegate$|fire$|reply$|listen_note$|owner_delivery$)/;
 
 const words = (code) => code.replaceAll("_", " ");
 const strong = (text) => h("b", {}, text);

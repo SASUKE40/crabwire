@@ -114,6 +114,19 @@ pub fn rename_scope(tx: &rusqlite::Transaction, from: &str, to: &str) -> Result<
     Ok(())
 }
 
+/// Deletes the entries of a scope, which the history keeps like any others. Runs inside the caller's transaction.
+pub fn delete_scope(tx: &rusqlite::Transaction, scope: &str, by: &str) -> Result<usize> {
+    let mut q = tx.prepare("SELECT * FROM memory_entries WHERE scope=?1 AND deleted_at IS NULL")?;
+    let entries: Vec<entry::Entry> = q.query_map([scope], entry::Entry::from_row)?.collect::<rusqlite::Result<_>>()?;
+    let count = entries.len();
+    for mut e in entries {
+        e.deleted_at = Some(crate::util::now());
+        e.deleted_by = Some(by.to_string());
+        e.save(tx, "delete", by)?;
+    }
+    Ok(count)
+}
+
 /// How much an agent reads and saves without being asked.
 struct Levels {
     recall: String,

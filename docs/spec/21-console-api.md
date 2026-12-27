@@ -152,6 +152,11 @@ Derived Slack routes have ids `listen:<source>:<target>` and `reply:<target>:<so
 - `links` holds only safe reference values (no `://`, no line breaks) and `repos` as `owner/name` strings.
 - `systems` maps a system name to its reference for that project; `repos` and `slack channels` are comma-separated.
 
+### `DELETE /projects/{slug}`
+
+`{deleted: slug}`; unknown → 404 `project not found`. Its notes are deleted (the history keeps them), as are its routes, aliases,
+rules and open codes. Messages, keys, webhooks and routines stay without a project. No tool does this.
+
 ### `POST /projects`
 
 `{name}` → `{slug}`. The slug comes from the ASCII letters and digits of the name (`Trip to Porto!` → `trip-to-porto`, at most 48 characters); a name that gives no valid slug gets `project-<n>`. A name that is empty or whose slug is taken → 400 `project_not_created` + `detail`.

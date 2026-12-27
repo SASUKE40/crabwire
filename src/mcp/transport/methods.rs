@@ -28,6 +28,7 @@ impl Call {
                 "mimeType": "application/json",
             }]}),
             "resources/read" => self.resources_read(params)?,
+            "resources/subscribe" | "resources/unsubscribe" if !modern => self.resources_subscribe(params)?,
             _ => self.extension(method, params).await?,
         };
         Ok(Reply::Result(result))
@@ -82,7 +83,7 @@ impl Call {
         let live = self.era == Era::Modern;
         let mut out = json!({
             "prompts": {"listChanged": live},
-            "resources": {"listChanged": live, "subscribe": live},
+            "resources": {"listChanged": live, "subscribe": true},
             "tools": {"listChanged": live},
             "extensions": {EVENTS: {}},
             "events": {},
@@ -158,8 +159,9 @@ impl Call {
         let uri = params["uri"].as_str().ok_or_else(RpcError::params)?;
         let data = json!({"uri": uri});
         if let Some(token) = uri.strip_prefix("crabwire://inbox/") {
-            let own = self.inbox_uri();
-            let readable = token == "me" || crate::util::ct_eq(uri, &own);
+            // Clients of the handshake hear about `me` on their stream.
+            let own = if self.era == Era::Modern { self.inbox_uri() } else { listen::INBOX.to_string() };
+            let readable = token == "me" || crate::util::ct_eq(uri, self.inbox_uri());
             if !readable || !self.may_read_inbox() {
                 return Err(RpcError::new(INTERNAL, "This inbox is not yours to read").data(data));
             }
@@ -174,6 +176,16 @@ impl Call {
             .find(|(name, ..)| resource_uri(name) == uri)
             .ok_or_else(|| RpcError::new(INVALID_PARAMS, "Resource not found").data(data))?;
         Ok(json!({"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]}))
+    }
+
+    /// `resources/subscribe` and its opposite. The stream reports the caller's inbox anyway, so nothing is kept.
+    fn resources_subscribe(&self, params: &Value) -> Result<Value, RpcError> {
+        let uri = params["uri"].as_str().ok_or_else(RpcError::params)?;
+        let own = uri == listen::INBOX || crate::util::ct_eq(uri, self.inbox_uri());
+        if own && self.may_read_inbox() {
+            return Ok(json!({}));
+        }
+        Err(RpcError::new(INVALID_PARAMS, "Only crabwire://inbox/me can be subscribed to").data(json!({"uri": uri})))
     }
 
     /// Private address of the caller's own mailbox. Nobody else can derive it, and it changes with every start.

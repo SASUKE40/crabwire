@@ -82,7 +82,8 @@ fn accept_and_bearer_parsing() {
 async fn handshake_http_errors() {
     let headers = header_map(&[JSON, BOTH]);
     let call = call_as(caller("codex"), &headers);
-    let response = call.serve(&Method::GET, &headers, Body::empty()).await;
+    let plain = header_map(&[("accept", "application/json")]);
+    let response = call.serve(&Method::GET, &plain, Body::empty()).await;
     assert_eq!(response.headers()[header::ALLOW], "POST");
     let answer = read(response).await;
     assert_eq!(code(&answer), (405, INVALID_REQUEST));
@@ -251,7 +252,7 @@ async fn prompts_and_resources() {
 
 #[test]
 fn an_inbox_is_readable_by_its_owner_only() {
-    let mut call = call_as(caller("codex"), &HeaderMap::new());
+    let mut call = call_as(caller("codex"), &header_map(&[("mcp-protocol-version", MODERN)]));
     let read = |call: &Call, uri: &str| {
         let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         match runtime.block_on(call.dispatch("resources/read", &json!({"uri": uri}))) {
@@ -343,6 +344,44 @@ async fn a_stream_reports_new_messages_and_ends_with_a_result() {
     let last = frames.next().await.unwrap();
     assert_eq!((&last["id"], &last["result"]["resultType"]), (&json!(7), &json!("complete")));
     assert!(frames.next().await.is_none());
+}
+
+#[tokio::test]
+async fn a_plain_get_reports_new_messages() {
+    let headers = header_map(&[("accept", "text/event-stream"), ("mcp-protocol-version", "2025-06-18")]);
+    let mut call = call_as(caller("codex"), &headers);
+    let get = async |call: &Call| call.serve(&Method::GET, &headers, Body::empty()).await;
+    let response = get(&call).await;
+    assert_eq!(
+        (response.status().as_u16(), &response.headers()[header::CONTENT_TYPE]),
+        (200, &"text/event-stream".parse().unwrap())
+    );
+    let mut body = response.into_body().into_data_stream();
+    assert_eq!(body.next().await.unwrap().unwrap(), ": ping\n\n");
+    let mut frames = Frames(body);
+    for (owner, kind) in [("claude", "message"), ("codex", "context"), ("codex", "message")] {
+        call.app.bus.emit(Event::Item { owner: owner.into(), cursor: 1, handle: "h_1".into(), kind: kind.into() });
+    }
+    let update = json!({"jsonrpc": "2.0", "method": "notifications/resources/updated", "params": {"uri": "crabwire://inbox/me"}});
+    assert_eq!(frames.next().await.unwrap(), update);
+    call.app.bus.emit(Event::Reload);
+    assert!(frames.next().await.is_none(), "no result ends it");
+
+    // What came while nobody listened is reported at once.
+    crate::core::messaging::call(&call.app, &caller("codex"), "setup_test", json!({})).await.unwrap();
+    let mut body = get(&call).await.into_body().into_data_stream();
+    body.next().await.unwrap().unwrap();
+    assert_eq!(Frames(body).next().await.unwrap(), update);
+
+    for (uri, known) in [("crabwire://inbox/me", true), ("crabwire://inbox/0123", false)] {
+        assert_eq!(call.dispatch("resources/subscribe", &json!({"uri": uri})).await.is_ok(), known, "{uri}");
+    }
+    let all = call.app.mcp.transport.streams.clone().acquire_many_owned(MAX_STREAMS as u32 - 1).await.unwrap();
+    let _last = get(&call).await;
+    assert_eq!(get(&call).await.status(), 405);
+    drop(all);
+    call.who.limits = Limits { tools: Some(vec!["memory_search".into()]), ..Limits::default() };
+    assert_eq!(get(&call).await.status(), 405);
 }
 
 #[tokio::test]

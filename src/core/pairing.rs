@@ -3,7 +3,7 @@
 use crate::{
     Error, Result,
     app::SharedApp,
-    blocks,
+    blocks::{self, grok_routine},
     bus::Event,
     core::{
         access, agents, audit,
@@ -691,6 +691,7 @@ pub fn remove(app: &SharedApp, who: &Caller, agent: &str) -> Result<()> {
             format!("The key of {agent} is in the settings of the server."),
         ));
     }
+    let webhooks = grok_routine::webhooks_of(app, agent)?;
     app.store.tx(|tx| {
         let sql = "UPDATE pair_keys SET revoked_at=?2 WHERE revoked_at IS NULL AND agent=?1";
         let keys = tx.execute(sql, params![agent, util::now()])?;
@@ -701,10 +702,13 @@ pub fn remove(app: &SharedApp, who: &Caller, agent: &str) -> Result<()> {
         for table in ["pair_codes", "pair_requests", "claim_delivered", "muse_hooks"] {
             tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
         }
-        crate::blocks::grok_routine::remove_agent(tx, agent)?;
+        grok_routine::remove_agent(tx, agent)?;
         routes::remove_agent(tx, agent)?;
         targets::remove_agent(tx, agent)
     })?;
+    for (block, name) in webhooks {
+        grok_routine::console_remove(app, who, &name, Some(&block))?;
+    }
     audit::record(app, audit::Entry::by(who, "core", "agent_remove").target(agent));
     targets::invalidate(app);
     app.bus.emit(Event::Access { agent: agent.into() });
@@ -797,6 +801,19 @@ pub(super) fn rename_grant(tx: &Transaction, from: &str, to: &str) -> Result<()>
             tx.execute("UPDATE pair_keys SET grants=?2 WHERE id=?1", [&id, &serde_json::to_string(&grants)?])?;
         }
     }
+    Ok(())
+}
+
+/// Takes a deleted project out of every key. Open codes and requests for it go, because without a project they would
+/// give a key for everything.
+pub(super) fn remove_project(tx: &Transaction, slug: &str) -> Result<()> {
+    tx.execute("DELETE FROM pair_codes WHERE project=?1 AND used_at IS NULL", [slug])?;
+    tx.execute("DELETE FROM pair_requests WHERE project=?1", [slug])?;
+    tx.execute(
+        "UPDATE pair_keys SET grants=(SELECT json_group_array(value) FROM json_each(grants) WHERE value<>?1)
+         WHERE EXISTS (SELECT 1 FROM json_each(grants) WHERE value=?1)",
+        [format!("project:{slug}")],
+    )?;
     Ok(())
 }
 

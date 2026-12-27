@@ -78,7 +78,7 @@ export function setup(page, agents) {
     const fill = (text) => text.replace(EXAMPLES, origin);
     const names = [
       ...known.keys.map((k) => k.agent), ...known.keys.map((k) => k.client), ...(known.clients ?? []).map((c) => c.agent),
-      ...known.routines.map((r) => (/grok/.test(r.block) ? "grok-bot" : "claude-project")),
+      ...known.routines.map((r) => (!/grok/.test(r.block) ? "claude-project" : r.agent === "grok" ? "grok-bot" : r.agent)),
       ...(known.dots.length ? ["dots", "dot"] : []), ...(known.captains.length ? ["captain", "capy"] : []),
     ];
     const tick = (name, mine) => names.some((known) => known === name || mine?.test(known))
@@ -91,7 +91,7 @@ export function setup(page, agents) {
     const group = (title, found) => section(title, found.length > 0 && h("ul", { class: "tiles" }, found.map(tile)));
     const personal = new Set(PERSONAL.map(([name]) => name));
     const place = ([name]) => (COMMON.indexOf(name) + COMMON.length + 1) % (COMMON.length + 1);
-    const others = Object.entries(data.prompts).filter(([name]) => !personal.has(name)).sort((a, b) => place(a) - place(b));
+    const others = Object.entries(data.prompts).filter(([name]) => !personal.has(name) && name !== "wake").sort((a, b) => place(a) - place(b));
     const { chatgpt } = data;
     const byHand = [
       ...(chatgpt?.connector_url ? [["chatgpt", "ChatGPT", [

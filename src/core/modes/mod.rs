@@ -435,6 +435,14 @@ pub fn rename_project(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     rename_target(tx, &format!("project:{from}"), &format!("project:{to}"))
 }
 
+/// Places that the project answered keep their mode.
+pub fn remove_project(tx: &Transaction, slug: &str) -> Result<()> {
+    let target = format!("project:{slug}");
+    tx.execute("UPDATE mode_overrides SET target=NULL WHERE target=?1", [&target])?;
+    tx.execute("DELETE FROM chat_mains WHERE target=?1", [&target])?;
+    Ok(())
+}
+
 fn rename_target(tx: &Transaction, from: &str, to: &str) -> Result<()> {
     for table in ["mode_overrides", "chat_mains"] {
         tx.execute(&format!("UPDATE {table} SET target=?2 WHERE target=?1"), [from, to])?;

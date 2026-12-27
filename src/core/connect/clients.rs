@@ -114,6 +114,11 @@ const CLIENTS: &[Client] = &[
 const GENERIC: &str = "{\"mcpServers\": {\"crabwire\": {\"type\": \"http\", \"url\": \"{url}\", \"headers\": {\"Authorization\": \"Bearer <key>\"}}}}";
 const OPENCLAW: &str = "openclaw mcp set crabwire '{\"transport\":\"streamable-http\",\"url\":\"{url}\",\"headers\":{\"Authorization\":\"Bearer ${CRABWIRE_KEY}\"}}'";
 
+const MUSE_LISTENER: &str = "\
+    Create a resident listener for the crabwire connector. It keeps the MCP event stream open: after initialize, a GET on \
+    the MCP address with Accept: text/event-stream. On each notifications/resources/updated, call inbox and answer what \
+    is there. When the stream ends, open it again.";
+
 pub fn is_coding_agent(name: &str) -> bool {
     CLIENTS.iter().any(|c| c.name == name && name != "other")
 }
@@ -174,7 +179,8 @@ impl Setup<'_> {
             }
             _ => (
                 "Muse",
-                "In the Meta AI app, open Settings, then Connections, add an MCP server and paste this address",
+                "In a new chat, ask Muse to create a custom connector named crabwire for this remote MCP server, with \
+                 Streamable HTTP and OAuth, and to open the sign-in page",
             ),
         };
         if !self.oauth_ready(false) {
@@ -184,7 +190,11 @@ impl Setup<'_> {
             ))));
         }
         if self.signed_in(&self.what)? {
-            return Ok(Plan { done: vec![format!("{title} is signed in as {}.", self.what)], ..Plan::default() });
+            let mut plan = Plan { done: vec![format!("{title} is signed in as {}.", self.what)], ..Plan::default() };
+            if self.what == "muse" {
+                plan.next(Step::you(MUSE_LISTENER).optional());
+            }
+            return Ok(plan);
         }
         let mut plan = Plan::default();
         plan.done(format!("MCP URL: {}.", self.mcp_url()));
@@ -193,7 +203,7 @@ impl Setup<'_> {
         );
         plan.next(
             Step::person(format!(
-                "Start a new chat in {title}, turn crabwire on in it, and say: \"Call setup_test, read inbox and keep listening.\""
+                "Start a new chat in {title}, turn crabwire on in it, and say: \"Check my crabwire inbox.\""
             ))
             .optional(),
         );
@@ -295,8 +305,8 @@ impl Setup<'_> {
             plan.next(self.use_key(client.place, client.bearer));
         }
         let wait = Step::person(format!(
-            "In {title}, say: \"Call crabwire_guide, then listen to crabwire through MCP events, or by calling wait again and \
-             again if you have none.\" It sees new messages only while it listens."
+            "In {title}, say: \"Call crabwire_guide, then listen to crabwire through MCP events, else through a webhook, else \
+             by calling wait.\" It sees new messages only while it listens."
         ));
         plan.next(if connected { wait.optional() } else { wait });
         self.companion_steps(&mut plan, &agent)?;

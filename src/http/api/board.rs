@@ -26,7 +26,7 @@ pub fn routes() -> Router<SharedApp> {
     Router::new()
         .route("/api/board", get(board))
         .route("/api/projects", get(all_projects).post(add_project))
-        .route("/api/projects/{slug}", get(project))
+        .route("/api/projects/{slug}", get(project).delete(delete_project))
         .route("/api/board/projects/{slug}", get(project))
 }
 
@@ -546,6 +546,14 @@ fn slug_of(name: &str) -> Option<String> {
 }
 
 /// A name without a usable slug, such as one in another script, gets a numbered one.
+async fn delete_project(State(app): App, owner: Owner, Path(slug): Path<String>) -> Answer {
+    projects::delete(&app, &owner.caller(), &slug).map_err(|e| match e.status {
+        404 => Failure::new(404, "project not found"),
+        _ => e.into(),
+    })?;
+    Ok(Json(json!({"deleted": slug})))
+}
+
 async fn add_project(State(app): App, owner: Owner, Body(new): Body<New>) -> Answer {
     let slug = match slug_of(&new.name) {
         Some(slug) => slug,

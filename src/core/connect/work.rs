@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     blocks::grok_routine,
     core::{guide, pairing, projects},
+    util,
 };
 
 pub fn claude_routine_steps() -> Vec<String> {
@@ -234,11 +235,23 @@ impl Setup<'_> {
     pub(super) fn grok_bot(&self) -> Result<Plan> {
         let bot = pairing::name_grok_bot(self.app, self.who)?;
         // Another agent, or the owner, can do this for a bot that is called `grok`.
-        let bot = if bot.starts_with("grok") { bot.as_str() } else { "grok" };
+        self.wake_webhook(if bot.starts_with("grok") { bot.as_str() } else { "grok" })
+    }
+
+    /// The webhook of the agent that asks, whatever app it lives in.
+    pub(super) fn wake(&self) -> Result<Plan> {
+        if matches!(self.who.auth, AuthKind::Key | AuthKind::Oauth | AuthKind::Connect) && self.who.agent != "owner" {
+            return self.wake_webhook(&self.who.agent);
+        }
+        Ok(Plan::one(Step::person("Let the agent that is to be woken call connect(what=\"wake\") itself.")))
+    }
+
+    fn wake_webhook(&self, bot: &str) -> Result<Plan> {
+        let grok = bot.starts_with("grok");
         let auth = self.one_of("auth", &["key", "signature"])?;
         let replace = self.one_of("replace", &["url", "secret"])?;
         let header = self.text("header")?;
-        let (url, secret) = (self.text("webhook_url")?, self.text("webhook_secret")?);
+        let (url, mut secret) = (self.text("webhook_url")?, self.text("webhook_secret")?);
         let beside = |k: &str| match k {
             "webhook_url" => replace.as_deref() == Some("url"),
             "webhook_secret" => replace.as_deref() == Some("secret"),
@@ -279,14 +292,32 @@ impl Setup<'_> {
         let auth = saved.as_ref().map(|r| r["auth"].as_str().unwrap_or("key").to_string()).or(auth);
 
         let mut plan = Plan::default();
-        plan.more.insert(
-            "routine_setup".into(),
-            json!({
-                "routine_prompt": guide::routine_prompt(bot, None),
-                "rule": guide::ROUTINE_RULE,
-                "steps": grok_routine_steps(auth.as_deref()),
-            }),
-        );
+        if grok {
+            plan.more.insert(
+                "routine_setup".into(),
+                json!({
+                    "routine_prompt": guide::routine_prompt(bot, None),
+                    "rule": guide::ROUTINE_RULE,
+                    "steps": grok_routine_steps(auth.as_deref()),
+                }),
+            );
+        } else if saved.is_none() && url.is_none() {
+            plan.next(
+                Step::you(
+                    "If your app can start you with a webhook, create one whose task is: \"Read my crabwire inbox and answer \
+                     what is there.\" Then call connect again with its address, and with its key if it has one.",
+                )
+                .again(self, json!({"webhook_url": "<address>", "webhook_secret": "<key>"})),
+            );
+            plan.next(
+                Step::you(
+                    "If your app has no webhooks, leave it at that: listen through MCP events, else keep calling wait.",
+                )
+                .optional(),
+            );
+            return Ok(plan);
+        }
+        let auth = auth.or_else(|| (!grok).then(|| "key".to_string()));
         let Some(auth) = auth else {
             plan.next(Step::person("Create the routine in Grok with the steps in routine_setup."));
             plan.next(
@@ -312,6 +343,10 @@ impl Setup<'_> {
             |key: &str, default: String| saved.as_ref().and_then(|s| s[key].as_str()).map_or(default, str::to_string);
         let url_env = named("url_env", format!("{part}_URL"));
         let secret_env = named("secret_env", format!("{part}_SECRET"));
+        // Not every webhook has a key. One that has none ignores what is sent.
+        if !grok && url.is_some() && secret.is_none() && claims::secret(self.app, &secret_env).is_none() {
+            secret = Some(util::b64(util::random_bytes::<24>()));
+        }
         let given = [(&url_env, &url, "url"), (&secret_env, &secret, "secret")];
         let given = given.into_iter().filter_map(|(env, value, what)| Some((env.as_str(), value.as_deref()?, what)));
         let given: Vec<_> = given.collect();
@@ -335,7 +370,7 @@ impl Setup<'_> {
             if block.is_none() {
                 let mut settings = settings;
                 settings["use"] = json!("grok-routine");
-                plan.next(self.enable("grok-routine", "wake-ups for Grok Bot", settings)?);
+                plan.next(self.enable("grok-routine", "wake-ups by webhook", settings)?);
                 return Ok(plan);
             }
             config::save_block(self.app, block_name, settings)?;

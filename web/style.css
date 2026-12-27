@@ -669,7 +669,6 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .strand .avatar { transition: translate var(--slow) var(--bounce); }
 }
 
-@media (min-width: 700px) { .pair > :has([name=remote]) { grid-column: span 2; } }
 
 /* ---- Narrow screens ---- */
 @media (max-width: 1000px) {

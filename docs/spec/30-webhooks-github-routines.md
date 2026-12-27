@@ -1016,6 +1016,9 @@ Status rows: `name`, `project`, `auth`, `header`, `primary`, `source`, `url_env`
 `untested`, `tested` or a failure as in E.5, followed by ` (last success: <ISO time>)` once there was one. A new URL or secret resets it to
 `untested`.
 
+`connect(what="wake", choose={auth, header, webhook_url, webhook_secret, replace})` does the same for any other agent, under its
+own name: `auth` is `key` unless said otherwise, a webhook without a key gets a random one, and removing the agent removes the webhook.
+
 `connect(what="grok-bot", choose={name, auth, header, webhook_url, webhook_secret, replace})`: gives routine-creation steps and the prompt (as E.5 with
 `grok`), saves a routine when auth is known, links for the missing or rejected value, then a test `send`.
 `webhook_url` and `webhook_secret` save the values at once, so that the bot can finish without the owner; another value than the saved one needs `replace`.

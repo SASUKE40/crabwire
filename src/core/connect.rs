@@ -179,6 +179,7 @@ fn canonical(what: &str, choose: &mut Map<String, Value>) -> String {
     let same = match what {
         "claude-routine" | "routine" => "claude-project",
         "grok-routine" => "grok-bot",
+        "wake-webhook" | "listen" => "wake",
         "capy" | "captain" => "capy-captain",
         "feishu" => "lark",
         "dot" => "dots",
@@ -213,6 +214,7 @@ impl Setup<'_> {
             "github" => self.github(),
             "claude-project" => self.claude_project().await,
             "grok-bot" => self.grok_bot(),
+            "wake" => self.wake(),
             "capy-captain" => self.capy_captain().await,
             "dots" => self.dots(),
             "cursor" => self.cursor(),
@@ -328,14 +330,16 @@ impl Setup<'_> {
 
     /// What anyone but the unrestricted owner sees: their own sign-in, or whom to ask.
     fn for_others(&self) -> Result<Plan> {
-        let agent = self.text("agent")?.map(|a| a.to_lowercase()).unwrap_or_else(|| self.what.clone());
+        let own = if self.what == "wake" { &self.who.agent } else { &self.what };
+        let agent = self.text("agent")?.map(|a| a.to_lowercase()).unwrap_or_else(|| own.clone());
         if agent == self.who.agent {
             let mut plan = Plan { done: vec![format!("You are signed in as {agent}.")], ..Plan::default() };
-            if self.what == "grok-bot" {
-                plan.next(Step::person(
-                    "Nothing wakes you yet. A webhook does, and it needs owner access: ask the owner to call \
-                     connect(what=\"grok-bot\") from an agent that has it. Until then, keep calling wait.",
-                ));
+            if matches!(self.what.as_str(), "grok-bot" | "wake") {
+                plan.next(Step::person(format!(
+                    "No webhook wakes you yet. Setting one up needs owner access: ask the owner to turn it on for you, \
+                     then call connect(what=\"{}\") again. Until then, listen through MCP events, else keep calling wait.",
+                    self.what
+                )));
             }
             return Ok(plan);
         }

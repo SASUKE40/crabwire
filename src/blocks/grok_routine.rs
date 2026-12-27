@@ -174,7 +174,23 @@ pub fn belongs_to(app: &SharedApp, block: &str, routine: &str, agent: &str) -> R
     Ok(())
 }
 
-/// The routines of a removed agent are left to `grok` again.
+/// Webhooks that agents in other apps than Grok set up for themselves. They go with their agent.
+pub fn webhooks_of(app: &SharedApp, agent: &str) -> Result<Vec<(String, String)>> {
+    let mut out = vec![];
+    if agent.starts_with(AGENT) {
+        return Ok(out);
+    }
+    for cfg in routines::of_kind(app, KIND_NAME) {
+        for e in entries(app, &cfg)?.into_iter().filter(|e| e.agent == agent) {
+            if is_stored(app, &cfg, &e.name)? {
+                out.push((cfg.name.clone(), e.name));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The routines of a removed bot are left to `grok` again.
 pub fn remove_agent(tx: &Transaction, agent: &str) -> Result<()> {
     tx.execute("DELETE FROM grok_routine_agents WHERE agent=?1", [agent])?;
     Ok(())
@@ -394,9 +410,10 @@ fn report_rejected(app: &SharedApp, cfg: &BlockCfg, e: &Entry, is_url: bool) {
         Ok(Some(link)) => format!("Enter a new one here: {link}"),
         // The notice with the earlier link is still open.
         Ok(None) => return,
-        Err(e) => {
-            tracing::debug!("no link for a rejected credential: {e}");
-            "Enter a new one with connect(what=\"grok-bot\").".into()
+        Err(error) => {
+            tracing::debug!("no link for a rejected credential: {error}");
+            let what = if e.agent.starts_with(AGENT) { "grok-bot" } else { "wake" };
+            format!("Enter a new one with connect(what=\"{what}\").")
         }
     };
     let text = format!("The webhook of {} refused its {what}. {next}", e.agent);
