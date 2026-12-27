@@ -6,7 +6,7 @@ export default {
   skip: "Przejdź do treści", jump: "Przejdź do", loading: "Wczytywanie", nothing: "Brak wyników.", notfound: "Nic tu nie ma.",
   stale: "Dane są nieaktualne. Ponawianie próby.", retry: "Spróbuj ponownie", report: "Zgłoś problem", "time.now": "teraz",
   copy: "Kopiuj", "copy.done": "Skopiowano", "copy.failed": "Nie udało się skopiować. Zaznacz tekst i skopiuj go ręcznie.", "copy.address": "Kopiuj adres",
-  close: "Zamknij", cancel: "Anuluj", save: "Zapisz", saved: "Zapisano", unchanged: "Nic się nie zmieniło.", discard: "Nie zapisuj", remove: "Usuń",
+  close: "Zamknij", "confirm.again": "Naciśnij ponownie, aby potwierdzić", cancel: "Anuluj", save: "Zapisz", saved: "Zapisano", unchanged: "Nic się nie zmieniło.", discard: "Nie zapisuj", remove: "Usuń",
   removed: "Usunięto", delete: "Usuń", edit: "Edytuj", rename: "Zmień nazwę", add: "Dodaj", clear: "Wyczyść wybór", undo: "Cofnij",
   pages: "Strony", page: "Strona {number}", "page.previous": "Poprzednia strona", "page.next": "Następna strona",
   open: "Otwórz", read: "Przeczytaj", send: "Wyślij", approve: "Zatwierdź", reject: "Odrzuć", claim: "Dokończ", choose: "Wybierz",

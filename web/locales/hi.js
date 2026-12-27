@@ -6,7 +6,7 @@ export default {
   skip: "सीधे कॉन्टेंट पर जाएं", jump: "यहां जाएं", loading: "लोड हो रहा है", nothing: "कोई नतीजा नहीं मिला।", notfound: "यहां कुछ नहीं है।",
   stale: "जानकारी पुरानी है। फिर से कोशिश हो रही है।", retry: "फिर से कोशिश करें", report: "समस्या की रिपोर्ट करें", "time.now": "अभी",
   copy: "कॉपी करें", "copy.done": "कॉपी हो गया", "copy.failed": "कॉपी नहीं हो सका। टेक्स्ट चुनकर खुद कॉपी करें।", "copy.address": "पता कॉपी करें",
-  close: "बंद करें", cancel: "रद्द करें", save: "सेव करें", saved: "सेव हो गया", unchanged: "कुछ नहीं बदला।", discard: "बदलाव छोड़ें", remove: "हटाएं",
+  close: "बंद करें", "confirm.again": "पुष्टि के लिए फिर से दबाएँ", cancel: "रद्द करें", save: "सेव करें", saved: "सेव हो गया", unchanged: "कुछ नहीं बदला।", discard: "बदलाव छोड़ें", remove: "हटाएं",
   removed: "हटा दिया गया", delete: "मिटाएं", edit: "बदलाव करें", rename: "नाम बदलें", add: "जोड़ें", clear: "चुनाव हटाएं", undo: "वापस लें",
   pages: "पेज", page: "पेज {number}", "page.previous": "पिछला पेज", "page.next": "अगला पेज",
   open: "खोलें", read: "पढ़ें", send: "भेजें", approve: "मंज़ूरी दें", reject: "नामंज़ूर करें", claim: "पूरा करें", choose: "चुनें",

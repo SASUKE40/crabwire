@@ -4,7 +4,7 @@ import { post } from "./api.js";
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { any, bool, list, maybe, num, shape, str } from "./shape.js";
-import { avatar, button, code, confirm, dialog, field, form, input, lamp, loaded, platformName, save, section, time, toast } from "./ui.js";
+import { avatar, button, code, confirmRemoval, dialog, field, form, input, lamp, loaded, platformName, save, section, time, toast } from "./ui.js";
 
 const ADDRESS = "/api/memory/cloud";
 const CLOUD = shape({
@@ -41,7 +41,7 @@ export function cloud(page) {
   const row = (redirect) => (s) => {
     const name = platformName(s.service);
     const stop = async () => {
-      if (await confirm(t("cloud.stop.ask", { name }), t("cloud.stop"), t("cloud.stop.text"))) await save(post(`${ADDRESS}/${s.service}/disconnect`), null, ADDRESS);
+      if (await confirmRemoval(t("cloud.stop.ask", { name }), t("cloud.stop"), t("cloud.stop.text"))) await save(post(`${ADDRESS}/${s.service}/disconnect`), null, ADDRESS);
     };
     const again = s.last_error?.includes("sign-in");
     return h("li", { key: s.service }, h("div", {},

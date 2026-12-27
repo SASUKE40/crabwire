@@ -204,6 +204,8 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .btn.small { min-height: 34px; padding: 3px 12px; border-radius: 8px; font-size: var(--t-s); color: inherit; }
 .band .btn.danger { background: var(--paper); }
 .btn.danger.small { color: var(--bad); }
+.btn.danger.armed { background: var(--bad); color: var(--paper); animation: armed var(--slow) var(--out); }
+@keyframes armed { 25% { translate: -5px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
 .btn .icon { width: 17px; height: 17px; }
 :is(.btn, .switch, input, select, textarea):disabled { opacity: .5; cursor: not-allowed; }
 .btn:disabled { pointer-events: none; }
@@ -363,12 +365,11 @@ a.project:hover { text-decoration: underline; }
 .card h3 a:focus-visible { outline: 0; box-shadow: none; }
 .card h3 a:focus-visible::after { outline: var(--halo); outline-offset: 1px; box-shadow: var(--ring); }
 @media (hover: hover) { .card:hover { translate: 0 -4px; } }
-/* Whoever is in a project stands on its floor. */
-.stand { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-top: auto; min-height: 44px; }
+.stand { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: auto; min-height: 44px; padding-bottom: 14px; }
 .stand ul { display: flex; flex-wrap: wrap; gap: 6px; }
 .stand .avatar { display: grid; width: 40px; height: 40px; }
 .stand .avatar.logo { outline: 0; }
-.stand p { padding-bottom: 9px; font-weight: 600; text-align: end; }
+.stand p { font-weight: 600; text-align: end; }
 .loose { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 8px 28px; }
 .loose li > * { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 10px; margin: 0 -10px; border-radius: 12px; text-decoration: none; }
 .loose .avatar { grid-row: span 2; }
@@ -646,7 +647,7 @@ dialog > header .ghost .icon { width: 19px; height: 19px; }
   .code .copy:hover { background: rgb(255 255 255 / .1); }
   .btn:hover { background-color: color-mix(in srgb, var(--tint-deep), currentColor 12%); }
   .band .btn.danger:hover { background-color: color-mix(in srgb, var(--paper), var(--bad) 12%); }
-  .btn.danger:not(.band *):hover, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet):hover { background-color: color-mix(in srgb, currentColor 22%, transparent); }
+  .btn.danger:not(.band *, .armed):hover, :is(.band, .side, .prompt, .ask, .thread) .btn:not(.main, .quiet):hover { background-color: color-mix(in srgb, currentColor 22%, transparent); }
   .btn.main:hover { background-color: color-mix(in srgb, var(--ink) 84%, var(--paper)); }
   .savebar .btn.main:hover { background-color: color-mix(in srgb, var(--paper) 84%, var(--ink)); }
   .btn.quiet:hover { background: color-mix(in srgb, currentColor 11%, transparent); }

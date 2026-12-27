@@ -7,7 +7,7 @@ import { titled } from "../names.js";
 import { icon } from "../icons.js";
 import { setup } from "../setup.js";
 import { bool, list, maybe, shape, str } from "../shape.js";
-import { avatar, confirm, empty, heading, lamp, link, loaded, platformName, registrant, run, save, table, tabs, time, toast } from "../ui.js";
+import { avatar, confirmRemoval, empty, heading, lamp, link, loaded, platformName, registrant, run, save, table, tabs, time, toast } from "../ui.js";
 
 const WHO = maybe(shape({ kind: str }));
 const TARGET = shape({ id: str, name: str, block: str, online: bool, projects: maybe(list(str)), project: maybe(str), registrant: WHO });
@@ -30,7 +30,7 @@ export function wakeState(status) {
 
 /** Asks, removes, and leaves `page` when it shows what is gone. */
 async function drop(name, text, address, page) {
-  if (!(await confirm(t("remove.ask", { name: titled(name) }), t("remove"), text))) return;
+  if (!(await confirmRemoval(t("remove.ask", { name: titled(name) }), t("remove"), text))) return;
   await save(post(address), t("removed"), ...TOUCHED);
   page?.go("/agents");
   await changed("/api/agents");
@@ -41,12 +41,12 @@ export const removeAgent = (name, page) => drop(name, t("agents.remove.text"), p
 /** Removes what wakes `agent`. What the configuration file sets cannot be removed here. */
 export async function removeWebhook({ name, kind, block }, agent) {
   const base = /grok/.test(`${kind} ${block}`) ? path`/api/grok-routines/${name}/remove` : path`/api/routines/${name}/remove`;
-  if (!(await confirm(t("webhook.remove.ask", { name: titled(agent) }), t("remove"), t("webhook.remove.text")))) return;
+  if (!(await confirmRemoval(t("webhook.remove.ask", { name: titled(agent) }), t("remove"), t("webhook.remove.text")))) return;
   await save(post(query(base, block ? { block } : {})), t("removed"), ...TOUCHED, "/api/agents");
 }
 
 export async function revokeKey(id, label) {
-  if (!(await confirm(t("tokens.revoke.ask", { name: label }), t("tokens.revoke"), t("tokens.revoke.text")))) return;
+  if (!(await confirmRemoval(t("tokens.revoke.ask", { name: label }), t("tokens.revoke"), t("tokens.revoke.text")))) return;
   await save(post(path`/api/pairing/keys/${id}/revoke`), t("tokens.revoked"), "/api/agents", "/api/board");
 }
 

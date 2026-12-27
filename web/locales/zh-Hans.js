@@ -6,7 +6,7 @@ export default {
   skip: "跳到正文", jump: "前往", loading: "正在加载", nothing: "没有匹配的结果。", notfound: "这里什么都没有。",
   stale: "数据不是最新的，正在重试。", retry: "重试", report: "反馈问题", "time.now": "刚刚",
   copy: "复制", "copy.done": "已复制", "copy.failed": "复制失败，请选中文字后手动复制。", "copy.address": "复制地址",
-  close: "关闭", cancel: "取消", save: "保存", saved: "已保存", unchanged: "没有任何更改。", discard: "放弃", remove: "移除",
+  close: "关闭", "confirm.again": "再按一次确认", cancel: "取消", save: "保存", saved: "已保存", unchanged: "没有任何更改。", discard: "放弃", remove: "移除",
   removed: "已移除", delete: "删除", edit: "编辑", rename: "重命名", add: "添加", clear: "清除", undo: "撤销",
   pages: "页码", page: "第 {number} 页", "page.previous": "上一页", "page.next": "下一页",
   open: "打开", read: "查看", send: "发送", approve: "批准", reject: "拒绝", claim: "完成", choose: "请选择",

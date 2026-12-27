@@ -11,7 +11,7 @@ import { icon } from "../icons.js";
 import { markdown } from "../markdown.js";
 import { any, dict, list, maybe, num, shape, str } from "../shape.js";
 import {
-  button, confirm, empty, facts, field, form, formDialog, heading, input, loaded, notFound, save, select, tabs, time,
+  button, confirm, confirmRemoval, empty, facts, field, form, formDialog, heading, input, loaded, notFound, save, select, tabs, time,
 } from "../ui.js";
 import { forget, paged } from "../paged.js";
 import { PROJECTS } from "./projects.js";
@@ -89,7 +89,7 @@ async function promote(page, note) {
 }
 
 async function remove(page, note) {
-  if (!(await confirm(t("note.delete.ask", { name: note.title || note.key || note.path }), t("delete")))) return;
+  if (!(await confirmRemoval(t("note.delete.ask", { name: note.title || note.key || note.path }), t("delete")))) return;
   await del(path`/api/memory/${note.id}`);
   forget("/api/memory");
   page.go(query("/memory", { scope: note.scope }), { replace: true });

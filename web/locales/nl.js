@@ -6,7 +6,7 @@ export default {
   skip: "Naar inhoud", jump: "Ga naar", loading: "Laden", nothing: "Niets gevonden.", notfound: "Hier is niets.",
   stale: "Niet actueel. Nieuwe poging bezig.", retry: "Opnieuw proberen", report: "Probleem melden", "time.now": "nu",
   copy: "Kopiëren", "copy.done": "Gekopieerd", "copy.failed": "Kopiëren lukt niet. Selecteer de tekst en kopieer die zelf.", "copy.address": "Adres kopiëren",
-  close: "Sluiten", cancel: "Annuleren", save: "Opslaan", saved: "Opgeslagen", unchanged: "Niets gewijzigd.", discard: "Niet opslaan", remove: "Verwijderen",
+  close: "Sluiten", "confirm.again": "Druk nog eens om te bevestigen", cancel: "Annuleren", save: "Opslaan", saved: "Opgeslagen", unchanged: "Niets gewijzigd.", discard: "Niet opslaan", remove: "Verwijderen",
   removed: "Verwijderd", delete: "Verwijderen", edit: "Bewerken", rename: "Naam wijzigen", add: "Toevoegen", clear: "Deselecteren", undo: "Ongedaan maken",
   pages: "Pagina’s", page: "Pagina {number}", "page.previous": "Vorige pagina", "page.next": "Volgende pagina",
   open: "Openen", read: "Lezen", send: "Versturen", approve: "Goedkeuren", reject: "Afwijzen", claim: "Afronden", choose: "Kiezen",

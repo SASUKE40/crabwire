@@ -4,7 +4,7 @@ import { path, post } from "./api.js";
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { any, bool, list, maybe, shape, str } from "./shape.js";
-import { avatar, button, confirm, errorText, field, input, loaded, outside, section, select, toast, toggle } from "./ui.js";
+import { avatar, button, confirmRemoval, errorText, field, input, loaded, outside, section, select, toast, toggle } from "./ui.js";
 
 const LOOK = shape({
   name: maybe(str), icon_url: maybe(str), can_edit: bool, can_edit_icon: maybe(bool), permissions_url: maybe(str), overridden: maybe(bool),
@@ -58,7 +58,7 @@ export function identity(page, block) {
         toast(t("saved"));
         page.redraw();
       };
-      const reset = async () => { if (await confirm(t("identity.reset.ask"), t("identity.reset"))) await send({ reset: true }); };
+      const reset = async () => { if (await confirmRemoval(t("identity.reset.ask"), t("identity.reset"))) await send({ reset: true }); };
       const shown = draft.url ? h("img", { class: "face", src: draft.url, alt: "" })
         : ICON.test(look.icon_url ?? "") ? h("img", { class: "face", src: look.icon_url, alt: "" }) : avatar(look.name ?? block);
       const name = draft.name ?? look.name ?? "";

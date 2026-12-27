@@ -6,7 +6,7 @@ export default {
   skip: "التخطي إلى المحتوى", jump: "انتقال", loading: "جارٍ التحميل", nothing: "لا توجد نتائج.", notfound: "لا يوجد شيء هنا.",
   stale: "البيانات ليست محدّثة. تجري إعادة المحاولة.", retry: "إعادة المحاولة", report: "الإبلاغ عن مشكلة", "time.now": "الآن",
   copy: "نسخ", "copy.done": "تم النسخ", "copy.failed": "تعذّر النسخ. حدّد النص وانسخه بنفسك.", "copy.address": "نسخ العنوان",
-  close: "إغلاق", cancel: "إلغاء", save: "حفظ", saved: "تم الحفظ", unchanged: "لم يتغير شيء.", discard: "تجاهل", remove: "إزالة",
+  close: "إغلاق", "confirm.again": "اضغط مجددًا للتأكيد", cancel: "إلغاء", save: "حفظ", saved: "تم الحفظ", unchanged: "لم يتغير شيء.", discard: "تجاهل", remove: "إزالة",
   removed: "تمت الإزالة", delete: "حذف", edit: "تعديل", rename: "إعادة التسمية", add: "إضافة", clear: "إلغاء التحديد", undo: "تراجع",
   pages: "الصفحات", page: "الصفحة {number}", "page.previous": "الصفحة السابقة", "page.next": "الصفحة التالية",
   open: "فتح", read: "قراءة", send: "إرسال", approve: "موافقة", reject: "رفض", claim: "إكمال", choose: "اختيار",

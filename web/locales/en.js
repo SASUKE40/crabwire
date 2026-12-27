@@ -7,7 +7,7 @@ export default {
   skip: "Skip to content", jump: "Go to", loading: "Loading", nothing: "Nothing matches.", notfound: "There is nothing here.",
   stale: "Not up to date. Trying again.", retry: "Try again", report: "Report a problem", "time.now": "now",
   copy: "Copy", "copy.done": "Copied", "copy.failed": "Could not copy. Select the text and copy it yourself.", "copy.address": "Copy address",
-  close: "Close", cancel: "Cancel", save: "Save", saved: "Saved", unchanged: "Nothing changed.", discard: "Discard", remove: "Remove",
+  close: "Close", "confirm.again": "Press again to confirm", cancel: "Cancel", save: "Save", saved: "Saved", unchanged: "Nothing changed.", discard: "Discard", remove: "Remove",
   removed: "Removed", delete: "Delete", edit: "Edit", rename: "Rename", add: "Add", clear: "Clear", undo: "Undo",
   pages: "Pages", page: "Page {number}", "page.previous": "Previous page", "page.next": "Next page",
   open: "Open", read: "Read", send: "Send", approve: "Approve", reject: "Reject", claim: "Finish", choose: "Choose",

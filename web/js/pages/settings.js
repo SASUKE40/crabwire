@@ -7,7 +7,7 @@ import { icon } from "../icons.js";
 import { passkeys } from "../passkeys.js";
 import { any, bool, list, maybe, num, shape, str } from "../shape.js";
 import {
-  PLATFORMS, avatar, button, choice, code, confirm, copier, heading, input, lamp, link, loaded, platformName, run, save,
+  PLATFORMS, avatar, button, choice, code, confirmRemoval, copier, heading, input, lamp, link, loaded, platformName, run, save,
   section, select, tabs, toast, toggle,
 } from "../ui.js";
 import { about } from "./about.js";
@@ -49,7 +49,7 @@ export const connections = (page) => h("ul", { class: "rows" }, PLATFORMS.map((p
 // ---- Companions ----
 
 const removeCompanion = (companion) => async () => {
-  if (!(await confirm(t("companion.revoke.ask", { name: companion.name || companion.id }), t("tokens.revoke")))) return;
+  if (!(await confirmRemoval(t("companion.revoke.ask", { name: companion.name || companion.id }), t("tokens.revoke")))) return;
   await save(post(path`/api/companions/${companion.id}/revoke`), t("tokens.revoked"), "/api/companions");
 };
 

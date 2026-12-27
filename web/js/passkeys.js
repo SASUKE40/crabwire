@@ -4,7 +4,7 @@ import { del, forgetSession, path, post } from "./api.js";
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 import { list, maybe, any, shape, str } from "./shape.js";
-import { button, confirm, field, formDialog, input, save, section, time } from "./ui.js";
+import { button, confirmRemoval, field, formDialog, input, save, section, time } from "./ui.js";
 
 const ADDRESS = "/auth/passkeys";
 const KEYS = list(shape({ id: str, name: str, created_at: any, last_used_at: maybe(any) }));
@@ -32,7 +32,7 @@ const addDialog = () => formDialog(t("passkey.add"),
   field(t("name"), input("name", { value: t("passkey"), required: true, maxlength: 100, autofocus: true })), t("passkey.add"), (v) => add(v.name.trim()));
 
 async function remove(key) {
-  if (!(await confirm(t("remove.ask", { name: key.name }), t("remove")))) return;
+  if (!(await confirmRemoval(t("remove.ask", { name: key.name }), t("remove")))) return;
   await save(del(path`/auth/passkeys/${key.id}`), t("removed"), ADDRESS);
   forgetSession();
 }

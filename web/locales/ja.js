@@ -6,7 +6,7 @@ export default {
   skip: "本文へ移動", jump: "移動", loading: "読み込み中", nothing: "見つかりませんでした。", notfound: "ページが見つかりません。",
   stale: "最新の情報ではありません。再試行しています。", retry: "再試行", report: "問題を報告", "time.now": "たった今",
   copy: "コピー", "copy.done": "コピーしました", "copy.failed": "コピーできませんでした。テキストを選択してコピーしてください。", "copy.address": "アドレスをコピー",
-  close: "閉じる", cancel: "キャンセル", save: "保存", saved: "保存しました", unchanged: "変更はありません。", discard: "変更を破棄", remove: "削除",
+  close: "閉じる", "confirm.again": "もう一度押して確定", cancel: "キャンセル", save: "保存", saved: "保存しました", unchanged: "変更はありません。", discard: "変更を破棄", remove: "削除",
   removed: "削除しました", delete: "削除", edit: "編集", rename: "名前を変更", add: "追加", clear: "選択を解除", undo: "元に戻す",
   pages: "ページ", page: "{number} ページ", "page.previous": "前のページ", "page.next": "次のページ",
   open: "開く", read: "表示", send: "送信", approve: "承認", reject: "却下", claim: "設定を完了", choose: "選択",

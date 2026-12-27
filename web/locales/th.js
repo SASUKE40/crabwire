@@ -6,7 +6,7 @@ export default {
   skip: "ข้ามไปยังเนื้อหา", jump: "ไปที่", loading: "กำลังโหลด", nothing: "ไม่พบรายการที่ตรงกัน", notfound: "ไม่มีอะไรที่นี่",
   stale: "ข้อมูลยังไม่ล่าสุด กำลังลองใหม่", retry: "ลองใหม่", report: "รายงานปัญหา", "time.now": "ตอนนี้",
   copy: "คัดลอก", "copy.done": "คัดลอกแล้ว", "copy.failed": "คัดลอกไม่ได้ ให้เลือกข้อความแล้วคัดลอกเอง", "copy.address": "คัดลอกที่อยู่",
-  close: "ปิด", cancel: "ยกเลิก", save: "บันทึก", saved: "บันทึกแล้ว", unchanged: "ไม่มีอะไรเปลี่ยนแปลง", discard: "ทิ้ง", remove: "ลบ",
+  close: "ปิด", "confirm.again": "กดอีกครั้งเพื่อยืนยัน", cancel: "ยกเลิก", save: "บันทึก", saved: "บันทึกแล้ว", unchanged: "ไม่มีอะไรเปลี่ยนแปลง", discard: "ทิ้ง", remove: "ลบ",
   removed: "ลบแล้ว", delete: "ลบ", edit: "แก้ไข", rename: "เปลี่ยนชื่อ", add: "เพิ่ม", clear: "เลิกเลือก", undo: "เลิกทำ",
   pages: "หน้า", page: "หน้า {number}", "page.previous": "หน้าก่อน", "page.next": "หน้าถัดไป",
   open: "เปิด", read: "อ่าน", send: "ส่ง", approve: "อนุมัติ", reject: "ปฏิเสธ", claim: "ตั้งค่าต่อ", choose: "เลือก",

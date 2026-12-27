@@ -6,7 +6,7 @@ export default {
   skip: "İçeriğe geç", jump: "Sayfaya git", loading: "Yükleniyor", nothing: "Eşleşen bir şey yok.", notfound: "Burada bir şey yok.",
   stale: "Güncel değil. Tekrar deneniyor.", retry: "Tekrar dene", report: "Sorun bildir", "time.now": "şimdi",
   copy: "Kopyala", "copy.done": "Kopyalandı", "copy.failed": "Kopyalanamadı. Metni seçip kendiniz kopyalayın.", "copy.address": "Adresi kopyala",
-  close: "Kapat", cancel: "Vazgeç", save: "Kaydet", saved: "Kaydedildi", unchanged: "Değişiklik yok.", discard: "Değişiklikleri at", remove: "Kaldır",
+  close: "Kapat", "confirm.again": "Onaylamak için yeniden bas", cancel: "Vazgeç", save: "Kaydet", saved: "Kaydedildi", unchanged: "Değişiklik yok.", discard: "Değişiklikleri at", remove: "Kaldır",
   removed: "Kaldırıldı", delete: "Sil", edit: "Düzenle", rename: "Yeniden adlandır", add: "Ekle", clear: "Temizle", undo: "Geri al",
   pages: "Sayfalar", page: "Sayfa {number}", "page.previous": "Önceki sayfa", "page.next": "Sonraki sayfa",
   open: "Aç", read: "Oku", send: "Gönder", approve: "Onayla", reject: "Reddet", claim: "Tamamla", choose: "Seç",

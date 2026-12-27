@@ -141,6 +141,26 @@ export function confirm(title, action, text) {
   ]).then(Boolean);
 }
 
+/** For what is gone afterwards: the same button has to be pressed twice, with a moment in between. */
+export function confirmRemoval(title, action, text) {
+  let since = 0;
+  return dialog(title, (close, draw) => {
+    const press = () => {
+      if (since && performance.now() - since > 500) return close(true);
+      since ||= performance.now();
+      draw();
+    };
+    return [
+      text && h("p", {}, text),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: `btn danger ${since ? "armed" : ""}`, "aria-live": "polite", onclick: press,
+          // A key that is held down presses the button over and over.
+          onkeydown: (event) => event.repeat && event.preventDefault() }, since ? t("confirm.again") : action),
+        button(t("cancel"), () => close(false), { kind: "quiet", autofocus: true })),
+    ];
+  }).then(Boolean);
+}
+
 /** A form in a dialog. `fields` are elements with names; `submit(values)` may throw, which keeps the dialog open. */
 export function formDialog(title, fields, action, submit) {
   return dialog(title, (close) => form(fields, action, async (values) => close((await submit(values)) ?? true)));

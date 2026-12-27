@@ -6,7 +6,7 @@ export default {
   skip: "본문으로 이동", jump: "이동", loading: "불러오는 중", nothing: "검색 결과가 없어요.", notfound: "페이지를 찾을 수 없어요.",
   stale: "최신 정보가 아니에요. 다시 시도하고 있어요.", retry: "다시 시도", report: "문제 신고", "time.now": "방금",
   copy: "복사", "copy.done": "복사했어요", "copy.failed": "복사하지 못했어요. 텍스트를 선택해 직접 복사해 주세요.", "copy.address": "주소 복사",
-  close: "닫기", cancel: "취소", save: "저장", saved: "저장했어요", unchanged: "바뀐 내용이 없어요.", discard: "변경 취소", remove: "삭제",
+  close: "닫기", "confirm.again": "한 번 더 누르면 확인됩니다", cancel: "취소", save: "저장", saved: "저장했어요", unchanged: "바뀐 내용이 없어요.", discard: "변경 취소", remove: "삭제",
   removed: "삭제했어요", delete: "삭제", edit: "수정", rename: "이름 변경", add: "추가", clear: "선택 해제", undo: "실행 취소",
   pages: "페이지", page: "{number}페이지", "page.previous": "이전 페이지", "page.next": "다음 페이지",
   open: "열기", read: "보기", send: "보내기", approve: "승인", reject: "거절", claim: "설정 마치기", choose: "선택",

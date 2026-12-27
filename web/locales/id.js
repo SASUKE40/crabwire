@@ -6,7 +6,7 @@ export default {
   skip: "Langsung ke konten", jump: "Buka", loading: "Memuat", nothing: "Tidak ada yang cocok.", notfound: "Tidak ada apa-apa di sini.",
   stale: "Belum terbaru. Mencoba lagi.", retry: "Coba lagi", report: "Laporkan masalah", "time.now": "baru saja",
   copy: "Salin", "copy.done": "Disalin", "copy.failed": "Tidak bisa menyalin. Pilih teksnya lalu salin sendiri.", "copy.address": "Salin alamat",
-  close: "Tutup", cancel: "Batal", save: "Simpan", saved: "Disimpan", unchanged: "Tidak ada yang berubah.", discard: "Buang perubahan", remove: "Hapus",
+  close: "Tutup", "confirm.again": "Tekan lagi untuk konfirmasi", cancel: "Batal", save: "Simpan", saved: "Disimpan", unchanged: "Tidak ada yang berubah.", discard: "Buang perubahan", remove: "Hapus",
   removed: "Dihapus", delete: "Hapus", edit: "Edit", rename: "Ganti nama", add: "Tambah", clear: "Bersihkan", undo: "Urungkan",
   pages: "Halaman", page: "Halaman {number}", "page.previous": "Halaman sebelumnya", "page.next": "Halaman berikutnya",
   open: "Buka", read: "Baca", send: "Kirim", approve: "Setujui", reject: "Tolak", claim: "Selesaikan", choose: "Pilih",

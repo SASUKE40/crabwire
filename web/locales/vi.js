@@ -6,7 +6,7 @@ export default {
   skip: "Chuyển đến nội dung", jump: "Đi tới", loading: "Đang tải", nothing: "Không có kết quả nào.", notfound: "Không có gì ở đây.",
   stale: "Dữ liệu đã cũ. Đang thử lại.", retry: "Thử lại", report: "Báo lỗi", "time.now": "vừa xong",
   copy: "Sao chép", "copy.done": "Đã sao chép", "copy.failed": "Không sao chép được. Hãy chọn văn bản rồi tự sao chép.", "copy.address": "Sao chép địa chỉ",
-  close: "Đóng", cancel: "Hủy", save: "Lưu", saved: "Đã lưu", unchanged: "Không có gì thay đổi.", discard: "Bỏ thay đổi", remove: "Xóa",
+  close: "Đóng", "confirm.again": "Nhấn lần nữa để xác nhận", cancel: "Hủy", save: "Lưu", saved: "Đã lưu", unchanged: "Không có gì thay đổi.", discard: "Bỏ thay đổi", remove: "Xóa",
   removed: "Đã xóa", delete: "Xóa", edit: "Sửa", rename: "Đổi tên", add: "Thêm", clear: "Bỏ chọn", undo: "Hoàn tác",
   pages: "Trang", page: "Trang {number}", "page.previous": "Trang trước", "page.next": "Trang sau",
   open: "Mở", read: "Đọc", send: "Gửi", approve: "Duyệt", reject: "Từ chối", claim: "Hoàn tất", choose: "Chọn",

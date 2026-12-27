@@ -6,7 +6,7 @@ export default {
   skip: "跳到主要內容", jump: "前往", loading: "載入中", nothing: "找不到符合的結果。", notfound: "這裡什麼都沒有。",
   stale: "資料不是最新的，正在重試。", retry: "再試一次", report: "回報問題", "time.now": "剛剛",
   copy: "複製", "copy.done": "已複製", "copy.failed": "無法複製，請選取文字後自行複製。", "copy.address": "複製網址",
-  close: "關閉", cancel: "取消", save: "儲存", saved: "已儲存", unchanged: "沒有任何變更。", discard: "捨棄", remove: "移除",
+  close: "關閉", "confirm.again": "再按一次確認", cancel: "取消", save: "儲存", saved: "已儲存", unchanged: "沒有任何變更。", discard: "捨棄", remove: "移除",
   removed: "已移除", delete: "刪除", edit: "編輯", rename: "重新命名", add: "新增", clear: "清除", undo: "復原",
   pages: "頁碼", page: "第 {number} 頁", "page.previous": "上一頁", "page.next": "下一頁",
   open: "開啟", read: "查看", send: "傳送", approve: "核准", reject: "拒絕", claim: "完成", choose: "請選擇",
